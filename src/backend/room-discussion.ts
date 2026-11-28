@@ -770,14 +770,20 @@ ${JSON.stringify(payload)}`;
     if(!asked||!member){this.save({...d,mentionQueue:d.mentionQueue!.slice(1)});return;}
     if(this.host.quotaPreference?.(member.id)===0||d.skippedMembers?.[member.id]){this.save(this.failedMember(d,member.id,d.skippedMembers?.[member.id]?.reason??'点名成员额度已用尽，已跳过。',undefined,false,true));return;}
     if(this.atBudget(d)){this.save({...d,phase:'budget',workWaiting:false,mentionQueue:[],reason:'本次讨论预算不足，请核对后继续。'});return;}
+    const referenced = asked.inReplyTo ? this.store.get<RoomMessage>('room_messages', asked.inReplyTo) : undefined;
+    const quote = referenced && referenced.threadId === asked.threadId &&
+      referenced.threadId === this.store.currentRoomThread().id &&
+      referenced.status === 'done' && !referenced.system && !referenced.discussionControl && !referenced.contextOnly
+      ? referenced : undefined;
+    const inputMessages = quote ? [asked, quote] : [asked];
     const turn=randomUUID(),revision=d.revision;
-    const prompt=()=>`你正在执行 FountAIn 项目任务，这次只在项目会议室单独回复被 @ 的这一条消息。只依据下方消息和看板真实状态回答，不读其他聊天，不接入或修改任务会话，不使用工具、执行命令或改文件。消息涉及改需求时，提醒用户走驳回、修改方案或换人，不自行改任务。只回复一次，不安排接话、不发起讨论、不提出收尾。\n只返回 JSON，version:1，turn、revision 原样带回，action:"speak"，body 为回复；不要带 next、questions、answers、proposalId 或 emoji。\nFOUNTAIN_CONTEXT\n${JSON.stringify({version:1,turn,revision,you:member.id,phase:'working-mention',message:discussionMessage(asked),taskStatus:this.host.taskStatus?.(member.id)})}`;
+    const prompt=()=>`你正在执行 FountAIn 项目任务，这次只在项目会议室单独回复被 @ 的这一条消息。只依据下方用户消息、附带的引用和看板真实状态回答，不读其他聊天。引用是供理解问题的聊天记录，不接入或修改任务会话，不使用工具、执行命令或改文件。消息涉及改需求时，提醒用户走驳回、修改方案或换人，不自行改任务。只回复一次，不安排接话、不发起讨论、不提出收尾。\n只返回 JSON，version:1，turn、revision 原样带回，action:"speak"，body 为回复；不要带 next、questions、answers、proposalId 或 emoji。\nFOUNTAIN_CONTEXT\n${JSON.stringify({version:1,turn,revision,you:member.id,phase:'working-mention',message:discussionMessage(asked),quote:quote?{...discussionMessage(quote),text:quote.text.slice(0,12000)}:undefined,taskStatus:this.host.taskStatus?.(member.id)})}`;
     let message={...this.message(d,member.id,'','speaking'),inReplyTo:asked.id,discussionTurn:turn};
     // Dequeue before native delivery; unknown, stop and restart must not resend this request.
     this.save({...d,calls:d.calls+1,speechCalls:(d.speechCalls??0)+1,mentionQueue:d.mentionQueue!.slice(1)},message,{active:true,speaking:member.id});
     const current=()=>{const latest=this.get();return Boolean(this.host.alive()&&this.host.quotaPreference?.(member.id)!==0&&latest?.id===d.id&&active(latest)&&!latest.stoppedMembers?.includes(member.id)&&!latest.skippedMembers?.[member.id]&&this.store.get('room_messages',asked.id));};
     let result:Awaited<ReturnType<DiscussionHost['turn']>>;
-    try{result=await this.turn(member,prompt(),runId=>{message={...message,runId};this.store.put('room_messages',message.id,message);this.host.changed();},{mention:true,freshPrompt:()=>prompt(),shouldStart:current,attachments:()=>this.host.attachments?.(member,[asked]).images??[]});}catch(error){result={text:'',status:'failed',error:(error as Error).message};}
+    try{result=await this.turn(member,prompt(),runId=>{message={...message,runId};this.store.put('room_messages',message.id,message);this.host.changed();},{mention:true,freshPrompt:()=>prompt(),shouldStart:current,attachments:()=>this.host.attachments?.(member,inputMessages).images??[]});}catch(error){result={text:'',status:'failed',error:(error as Error).message};}
     const latest=this.get();if(!latest||latest.id!==d.id)return;
     if(this.store.roomState().restingMemberIds?.includes(member.id)||!latest.members.includes(member.id)&&latest.stoppedMembers?.includes(member.id)){
       this.save(latest,{...message,text:'',status:'stopped',discussionStale:true});return;
