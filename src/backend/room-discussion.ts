@@ -1,5 +1,5 @@
 import {MATERIAL_CHARS,meetingHistory} from './meeting-history';
-import { isVisibleQuote, readRoomQuote } from './room-quote';
+import { isVisibleQuote, readRoomQuote, recentRoomContext } from './room-quote';
 import { randomUUID } from 'node:crypto';
 import type { Attachment, MemberProfile, RoomMessage, RoomState,Run,Session } from '../shared/types';
 import type { DiscussionReply, HandBallot, RoomDiscussion } from '../shared/discussion';
@@ -765,14 +765,15 @@ ${JSON.stringify(payload)}`;
   }
   private async replyToWorkingMention(d:RoomDiscussion){
     const request=d.mentionQueue![0],asked=this.store.get<RoomMessage>('room_messages',request.messageId),member=this.store.members().find(member=>member.id===request.memberId);
-    if(!asked||!member){this.save({...d,mentionQueue:d.mentionQueue!.slice(1)});return;}
+    const thread = this.store.currentRoomThread();
+    if(!asked||!member||asked.threadId!==thread.id){this.save({...d,mentionQueue:d.mentionQueue!.slice(1)});return;}
     if(this.host.quotaPreference?.(member.id)===0||d.skippedMembers?.[member.id]){this.save(this.failedMember(d,member.id,d.skippedMembers?.[member.id]?.reason??'点名成员额度已用尽，已跳过。',undefined,false,true));return;}
     if(this.atBudget(d)){this.save({...d,phase:'budget',workWaiting:false,mentionQueue:[],reason:'本次讨论预算不足，请核对后继续。'});return;}
-    const quote = asked.threadId === this.store.currentRoomThread().id
-      ? readRoomQuote(this.store, asked.threadId, asked.inReplyTo) : undefined;
+    const quote = readRoomQuote(this.store, thread.id, asked.inReplyTo);
+    const recent = recentRoomContext(this.store.allRoomMessages(thread.id), asked, quote?.id);
     const inputMessages = quote ? [asked, quote] : [asked];
     const turn=randomUUID(),revision=d.revision;
-    const prompt=()=>`你正在执行 FountAIn 项目任务，这次只在项目会议室单独回复被 @ 的这一条消息。只依据下方用户消息、附带的引用和看板真实状态回答，不读其他聊天。引用是供理解问题的聊天记录，不接入或修改任务会话，不使用工具、执行命令或改文件。消息涉及改需求时，提醒用户走驳回、修改方案或换人，不自行改任务。只回复一次，不安排接话、不发起讨论、不提出收尾。\n只返回 JSON，version:1，turn、revision 原样带回，action:"speak"，body 为回复；不要带 next、questions、answers、proposalId 或 emoji。\nFOUNTAIN_CONTEXT\n${JSON.stringify({version:1,turn,revision,you:member.id,phase:'working-mention',message:discussionMessage(asked),quote:quote?{...discussionMessage(quote),text:quote.text.slice(0,12000)}:undefined,taskStatus:this.host.taskStatus?.(member.id)})}`;
+    const prompt=()=>`这次只回复项目会议室里被 @ 的用户消息。引用和本话题近期公开对话是理解追问的材料；优先结合引用和前面的问答理解「刚才」「这个」指什么，再根据看板核对任务当前状态。当前问题仍不明确时，只问需要澄清的一点。保持这次回复只读，不接入任务会话，不使用工具、不执行命令或改文件。消息涉及改需求时，提醒用户走驳回、修改方案或换人，不自行改任务。只回复一次，不安排接话、不发起讨论、不提出收尾。\n只返回 JSON，version:1，turn、revision 原样带回，action:"speak"，body 为回复；不要带 next、questions、answers、proposalId 或 emoji。\nFOUNTAIN_CONTEXT\n${JSON.stringify({version:1,turn,revision,you:member.id,phase:'working-mention',message:discussionMessage(asked),quote:quote?{...discussionMessage(quote),text:quote.text.slice(0,12000)}:undefined,recent,taskStatus:this.host.taskStatus?.(member.id)})}`;
     let message={...this.message(d,member.id,'','speaking'),inReplyTo:asked.id,discussionTurn:turn};
     // Dequeue before native delivery; unknown, stop and restart must not resend this request.
     this.save({...d,calls:d.calls+1,speechCalls:(d.speechCalls??0)+1,mentionQueue:d.mentionQueue!.slice(1)},message,{active:true,speaking:member.id});

@@ -22,3 +22,20 @@ export function quotedRoomContext(message?: RoomMessage) {
     text: message.text.slice(0, 12000),
   });
 }
+
+export function recentRoomContext(messages: RoomMessage[], asked: RoomMessage, quoteId?: string) {
+  const threadId = asked.threadId;
+  if (!threadId) return [];
+  const position = messages.findIndex(message => message.id === asked.id);
+  if (position < 0) return [];
+  return messages.slice(0, position)
+    .filter(message => message.id !== quoteId && isVisibleQuote(message, threadId) && message.text.trim())
+    .slice(-8)
+    .map(message => ({
+      id: message.id,
+      author: message.author,
+      name: message.authorName,
+      text: message.text.slice(0, 1500),
+      replyTo: message.inReplyTo,
+    }));
+}
