@@ -5,6 +5,7 @@ import {useEffect,useState} from 'react';
 const RATING={meets:'符合',partly:'部分符合 · 建议',not:'不符合'};
 export function ReviewDetails({assessments,strengths,sources,owner,projectId,invoke,artifactId}:{assessments?:CriterionAssessment[];strengths?:string[];sources?:Evidence[];owner?:string[];projectId:string;invoke:Invoke;artifactId?:string}){
   const [excerpt,setExcerpt]=useState(''),[error,setError]=useState('');
+  const unmatchedCommands = sources?.filter(e => (e.kind === 'command' || e.commandKindInferred) && e.source !== 'observed') ?? [];
   useEffect(()=>{setExcerpt('');setError('');},[artifactId,projectId]);
   async function open(location:string){
     const file=location.replace(/(?::\d+(?:-\d+)?|#L\d+(?:-L?\d+)?)$/,'');
@@ -20,6 +21,7 @@ export function ReviewDetails({assessments,strengths,sources,owner,projectId,inv
       <small> · {e.sourceVerification==='verified'?'已核对本机原文':e.sourceVerification==='mismatch'?'引用不一致':'未核实来源'} · {e.location}</small>
       <blockquote>{e.excerpt}</blockquote><p className="task-meta">{e.sourceNote}</p>
     </li>)}</ul></section>:null}
+    {unmatchedCommands.length > 0 && <details><summary>{unmatchedCommands.length} 条命令说明未匹配执行记录</summary><ul>{unmatchedCommands.map((e, i) => <li key={i}>{e.description}</li>)}</ul></details>}
     {error&&<p role="alert" className="task-meta bad">{error}</p>}{excerpt&&<details open><summary>本次成果版本里的来源原文 <button className="link-button" onClick={()=>setExcerpt('')}>收起</button></summary><pre>{excerpt}</pre></details>}
   </div>;
 }

@@ -2,16 +2,15 @@ import type {Evidence} from '../shared/project-flow';
 import type {TimelineEvent} from '../shared/types';
 import { observeTool } from '../shared/work-log';
 
-interface ToolData {command?:string;input?:{command?:string};rawInput?:{command?:string};id?:string|number;tool_use_id?:string|number;toolCallId?:string|number;exitCode?:number;status?:string;type?:string;is_error?:boolean}
-const data=(event:TimelineEvent)=>event.data&&typeof event.data==='object'?event.data as ToolData:undefined;
 export const eventCommand=(event:TimelineEvent)=>observeTool(event)?.command;
 const exitCode=(event:TimelineEvent)=>observeTool(event)?.exitCode;
 const failed=(event:TimelineEvent)=>observeTool(event)?.phase==='failed';
-const sameId=(a:unknown,b:unknown)=>a!==undefined&&a!==''&&a===b;
 function completes(start:TimelineEvent,end:TimelineEvent){
-  const s=data(start),d=data(end);if(!s||!d||start.runId!==end.runId)return false;
-  const terminal=['completed','failed'].includes(observeTool(end)?.phase??'');
-  return terminal&&(start.id===end.id||sameId(s.id,d.id)||d.type==='tool_result'&&sameId(s.id,d.tool_use_id)||sameId(s.toolCallId,d.toolCallId));
+  if(start.runId!==end.runId)return false;
+  const s=observeTool(start),d=observeTool(end);
+  if(!s||!d||!['completed','failed'].includes(d.phase))return false;
+  if(s.nativeTurnId&&d.nativeTurnId&&s.nativeTurnId!==d.nativeTurnId)return false;
+  return start.id===end.id||Boolean(s.toolCallId&&s.toolCallId===d.toolCallId);
 }
 
 /** Decode one serialized argv value, including adjacent quoted segments. Never evaluate shell syntax. */
@@ -147,33 +146,22 @@ function summarizedEllipsisStart(evidence: Evidence, events: TimelineEvent[]) {
   return matches.length === 1 ? matches : [];
 }
 
-/** When a reviewer writes a Chinese prose summary in `command` instead of literal argv, bind to actual completed commands in this run. */
+/** A prose description may cite a completed invocation directly. */
 function proseCommandFallback(evidence: Evidence, events: TimelineEvent[]) {
   const reported = typeof evidence.command === 'string' ? evidence.command.trim() : '';
-  if (!reported || !/[\u4e00-\u9fff]{4,}/.test(reported) || /<<|\b[\w./\\-]+\.py\b/i.test(reported)) return [];
+  if (!reported || !evidence.eventIds.length || !/[\u4e00-\u9fff]{4,}/.test(reported) ||
+    /<<|^\s*(?:[\w./\\-]+\s+-|[\w./\\-]+\.(?:py|exe)\b)/i.test(reported)) return [];
   const commandStarts = events.filter(event => {
     const native = eventCommand(event);
-    return typeof native === 'string' && events.some(end => completes(event, end) && !failed(end));
+    return typeof native === 'string' && events.some(end => completes(event, end));
   });
-  if (!commandStarts.length) return [];
-  const referenced = commandStarts.filter(start =>
+  return commandStarts.filter(start =>
     events.some(end => completes(start, end) && (evidence.eventIds.includes(start.id) || evidence.eventIds.includes(end.id))),
   );
-  if (referenced.length) return referenced;
-  const lower = reported.toLowerCase();
-  const toolMatch = commandStarts.filter(start => {
-    const native = (eventCommand(start) ?? '').toLowerCase();
-    if (lower.includes('python') && /\bpython(?:3|\.exe)?\b/.test(native)) return true;
-    if (lower.includes('node') && /\bnode(?:\.exe)?\b/.test(native)) return true;
-    if (lower.includes('git') && /\bgit(?:\.exe)?\b/.test(native)) return true;
-    if (lower.includes('pytest') && /\bpytest\b/.test(native)) return true;
-    return false;
-  });
-  return toolMatch.length ? toolMatch : commandStarts;
 }
 
-/** Match a truncated command prefix (>= 24 chars) or explicitly referenced completed command event. */
-function prefixOrReferencedCommandStart(evidence: Evidence, events: TimelineEvent[]) {
+/** Match a uniquely identifiable truncated command prefix, never a wholly different referenced command. */
+function prefixCommandStart(evidence: Evidence, events: TimelineEvent[]) {
   const norm = typeof evidence.command === 'string' ? normalizedCommandBody(evidence.command) : '';
   if (!norm) return [];
   const commandStarts = events.filter(event => {
@@ -181,10 +169,6 @@ function prefixOrReferencedCommandStart(evidence: Evidence, events: TimelineEven
     return typeof native === 'string' && events.some(end => completes(event, end));
   });
   if (!commandStarts.length) return [];
-  const referenced = commandStarts.filter(start =>
-    events.some(end => completes(start, end) && (evidence.eventIds.includes(start.id) || evidence.eventIds.includes(end.id))),
-  );
-  if (referenced.length === 1) return referenced;
   if (norm.length >= 24 && !/<<|\b[\w./\\-]+\.py\b/i.test(norm)) {
     const prefixMatches = commandStarts.filter(start => {
       const body = normalizedCommandBody(eventCommand(start) ?? '');
@@ -213,15 +197,17 @@ export function bindFlowEvidence(evidence:Evidence[],allEvents:TimelineEvent[],r
       : pythonStarts.length ? pythonStarts
       : ellipsisStarts.length ? ellipsisStarts
       : proseStarts.length ? proseStarts
-      : prefixOrReferencedCommandStart(e, events);
+      : prefixCommandStart(e, events);
     const completed=events.filter(end=>starts.some(start=>completes(start,end)));
+    const referenced=completed.filter(end=>e.eventIds.includes(end.id)||starts.some(start=>e.eventIds.includes(start.id)&&completes(start,end)));
+    const candidates=referenced.length?referenced:completed;
     // Prefer a recorded matching invocation; otherwise keep a completion whose code is unavailable.
-    const matching=e.exitCode===undefined?completed:completed.filter(event=>exitCode(event)===e.exitCode&&!(e.exitCode===0&&failed(event)));
-    const unknown=completed.filter(event=>exitCode(event)===undefined&&!(e.exitCode===0&&failed(event)));
-    const selected=matching.length?matching:unknown.length?unknown:completed,end=selected.at(-1),observed=end?exitCode(end):undefined;
+    const matching=e.exitCode===undefined?candidates:candidates.filter(event=>exitCode(event)===e.exitCode&&!(e.exitCode===0&&failed(event)));
+    const unknown=candidates.filter(event=>exitCode(event)===undefined&&!(e.exitCode===0&&failed(event)));
+    const selected=matching.length?matching:unknown.length?unknown:candidates,end=selected.at(-1),observed=end?exitCode(end):undefined;
     return {...e,eventIds:selected.map(event=>event.id),source:completed.length?'observed':'reported',
-      ...(end?{executionStatus:failed(end)?'failed' as const:'completed' as const}:{}),
-      ...(observed===undefined?{}:{observedExitCode:observed}),
-      ...(e.exitCode===undefined?{}:{exitCodeSource:observed===e.exitCode?'observed' as const:'reported' as const})};
+      executionStatus:end?(failed(end)?'failed':'completed'):undefined,
+      observedExitCode:observed,
+      exitCodeSource:e.exitCode===undefined?undefined:observed===e.exitCode?'observed':'reported'};
   });
 }

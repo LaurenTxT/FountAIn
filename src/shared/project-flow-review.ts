@@ -2,11 +2,17 @@ import {FlowError,type Evidence,type ReviewPayload,type ReviewFinding} from './p
 import {criterionKind,criterionText,type CompletionCriterion} from './project-flow';
 import {assertFlowFormatUnambiguous} from './flow-format';
 
+export const MISSING_COMMAND_COMPLETION = '命令缺少实际完成记录：';
+
+export function onlyMissingCommandCompletion(reasons?: string[]) {
+  return Boolean(reasons?.length && reasons.every(reason => reason.startsWith(MISSING_COMMAND_COMPLETION)));
+}
+
 export function commandEvidenceProblem(e:Evidence){
   if(e.kind!=='command'&&!e.commandKindInferred)return;
   if(e.source!=='observed')return 'missing-completion';
   if(e.exitCode!==undefined&&e.observedExitCode!==undefined&&e.exitCode!==e.observedExitCode)return 'exit-code-mismatch';
-  if(e.exitCode===0&&e.executionStatus==='failed')return 'failed-execution';
+  if((e.exitCode===undefined||e.exitCode===0)&&e.executionStatus==='failed')return 'failed-execution';
 }
 export function inferredCommandNotes(evidence:Evidence[]){return evidence.filter(e=>e.commandKindInferred&&commandEvidenceProblem(e)).map(e=>'命令尚未核实：'+e.command+'；保留成员原报告，尚无相符的成功执行依据。');}
 /** Keep an unverified numeric claim visible without inventing a native exit code. */
@@ -65,10 +71,20 @@ export function assessReview(payload:ReviewPayload,required:string[],deferred:st
   const missing=required.filter(c=>!payload.criteriaResults.some(r=>r.criterion===c&&r.verified&&Boolean(r.evidence.trim())));
   const unbound=payload.evidence.filter(e=>commandEvidenceProblem(e)==='missing-completion');
   const conflicting=payload.evidence.filter(e=>['exit-code-mismatch','failed-execution'].includes(commandEvidenceProblem(e)??''));
+  const hasInspection = payload.evidence.some(e => e.kind === 'inspection' && !e.commandKindInferred &&
+    Boolean(e.description.trim() && e.result?.trim()));
+  const hasObservedEvidence = payload.evidence.some(e =>
+    e.kind === 'source' && e.sourceVerification === 'verified' ||
+    e.source === 'observed' && (e.kind === 'inspection' && !e.commandKindInferred ||
+      e.kind === 'command' && e.executionStatus === 'completed' && !commandEvidenceProblem(e)));
+  // Supporting command summaries remain reported when independently checked criteria already have evidence.
+  const needsCommandEvidence = unbound.length > 0 &&
+    !(payload.verdict === 'pass' && payload.verificationComplete && !missing.length &&
+      hasInspection && hasObservedEvidence);
   const onlyDeferredIncomplete=deferred.length>0&&!missing.length&&payload.criteriaResults.some(r=>deferred.includes(r.criterion)&&!r.verified)&&payload.criteriaResults.filter(r=>!r.verified).every(r=>deferred.includes(r.criterion));
   if(missing.length)reasons.push('未能核实：\n'+missing.map(c=>'• '+c).join('\n'));
   if(!payload.verificationComplete&&required.length&&!onlyDeferredIncomplete)reasons.push('必要验证尚未完成。');
-  if(unbound.length)reasons.push('命令缺少实际完成记录：'+unbound.map(e=>e.command).join('、'));
+  if(needsCommandEvidence)reasons.push(MISSING_COMMAND_COMPLETION+unbound.map(e=>e.command).join('、'));
   if(conflicting.length)reasons.push('退出码声明与原生执行结果矛盾：'+conflicting.map(e=>e.command).join('、'));
   const mismatches=payload.evidence.filter(e=>e.kind==='source'&&e.sourceVerification==='mismatch');
   if(mismatches.length)reasons.push('来源引用与本机原文不一致：'+mismatches.map(e=>e.title).join('、'));

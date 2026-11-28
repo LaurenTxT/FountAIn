@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bindFlowEvidence } from '../src/backend/project-flow-evidence';
-import { commandEvidenceProblem } from '../src/shared/project-flow-review';
-import type { Evidence } from '../src/shared/project-flow';
+import { assessReview, commandEvidenceProblem } from '../src/shared/project-flow-review';
+import type { Evidence, ReviewPayload } from '../src/shared/project-flow';
 import type { TimelineEvent } from '../src/shared/types';
 
 const header = "python -I - <<'EOF'";
@@ -48,4 +48,40 @@ test('script evidence can refer to the final command of a native tool call', () 
   assert.equal(commandEvidenceProblem(linked), undefined);
   assert.equal(bindFlowEvidence([claim], [native], ['review'])[0].source, 'reported');
   assert.equal(bindFlowEvidence([evidence('python -I other.py（脚本：检查链接）')], [native, done], ['review'])[0].source, 'reported');
+});
+
+test('a real receipt links across provider field names and cannot be swapped for another invocation', () => {
+  const [start, end] = invocation('a', 'report.txt');
+  const acpStart = { ...start, data: { itemId: 'a', args: { CommandLine: 'python check.py' }, status: 'running' } };
+  const acpEnd = { ...end, data: { toolCallId: 'a', status: 'completed', rawOutput: { exit_code: 0 } } };
+  const result = bindFlowEvidence([
+    evidence('核对 Markdown 文档链接', ['a-end']),
+    evidence('python other.py', ['a-end']),
+    evidence('核对 Markdown 文档链接'),
+  ], [acpStart, acpEnd], ['review']);
+  assert.deepEqual(result.map(item => item.source), ['observed', 'reported', 'reported']);
+  assert.equal(result[0].observedExitCode, 0);
+  const failed = { ...acpEnd, id: 'failed-end', data: { ...acpEnd.data, status: 'failed', rawOutput: { exit_code: 1 } } };
+  const [selectedFailure] = bindFlowEvidence([evidence('python check.py', ['failed-end'])], [acpStart, acpEnd, failed], ['review']);
+  assert.equal(commandEvidenceProblem(selectedFailure), 'exit-code-mismatch');
+});
+
+test('an abbreviated supporting command does not block complete review with independent evidence', () => {
+  const [observed] = bindFlowEvidence([evidence(header + ' （输出 report.txt）')], invocation('a', 'report.txt'), ['review']);
+  const summary = evidence('python -c "check remaining links"');
+  const observation: Evidence = {
+    kind: 'inspection', description: 'index.md lines 4–8', result: 'Checked the three linked documents',
+    eventIds: [], source: 'reported',
+  };
+  const payload: ReviewPayload = {
+    verdict: 'pass', verificationComplete: true, findings: [],
+    criteriaResults: [{ criterion: 'Index links open', verified: true, evidence: 'Opened all three linked documents' }],
+    evidence: [observed, summary, observation],
+  };
+  assert.equal(assessReview(payload, ['Index links open']).outcome, 'pass');
+  assert.equal(summary.source, 'reported');
+  assert.equal(assessReview({ ...payload, evidence: [summary, observation] }, ['Index links open']).outcome, 'inconclusive');
+  assert.equal(assessReview({ ...payload, criteriaResults: [] }, ['Index links open']).outcome, 'inconclusive');
+  const failed = { ...observed, observedExitCode: 1, executionStatus: 'failed' as const };
+  assert.equal(assessReview({ ...payload, evidence: [...payload.evidence, failed] }, ['Index links open']).outcome, 'inconclusive');
 });

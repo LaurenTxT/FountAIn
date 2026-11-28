@@ -101,6 +101,7 @@ import {
   assertReviewMeaning,
   commandEvidenceProblem,
   memberCriteria,
+  onlyMissingCommandCompletion,
   rejectUserCriteria,
 } from "../shared/project-flow-review";
 import { criterionText, criterionKind } from "../shared/project-flow";
@@ -1021,7 +1022,10 @@ export class ProjectFlowController {
       const continuationNote = typeof evidence === "string" && evidence.trim()
         ? "\n【用户选择接着做时的要求】\n" + evidence.trim() + "\n沿用已有核验，优先处理这条要求。若仍须核实必要条件，只补最小范围；需要改变正式验收标准时，请交给用户决定。"
         : "";
-      let result = await this.host.run(op.sessionId!, prompt + continuationNote, op.id);
+      const reviewEvidenceNote = ["review", "integration-check", "peer-review", "requested-check", "adjudication"].includes(kind)
+        ? "\n【复核证据】可以用简写描述检查。能引用执行记录时填写对应 eventIds，或保留足以识别它的命令片段。直接阅读文件得到的依据用 inspection，写明文件、位置和实际观察。记录实际结果；只有工具给出退出码才填。已有验证结果足够时，避免重复执行。"
+        : "";
+      let result = await this.host.run(op.sessionId!, prompt + continuationNote + reviewEvidenceNote, op.id);
       if (result.status === "rate_limited") {
         const task = this.store.get<Task>("flow_tasks", op.targetId);
         const integration = this.store.get<Integration>("flow_integrations", op.targetId);
@@ -4945,6 +4949,9 @@ export class ProjectFlowController {
           ? (round.peerReviewerMemberId ??
             flow.memberIds.find((id) => id !== this.lead(round)))
           : this.lead(round);
+    const review = task ? this.savedTaskReview(task)
+      : peer ? (target as Integration).peerReview : target as Integration;
+    const evidenceOnly = onlyMissingCommandCompletion(review?.outcomeReasons);
     if (
       this.store
         .list<Decision>("flow_decisions")
@@ -4969,13 +4976,14 @@ export class ProjectFlowController {
           id !== currentMemberId &&
           id !== (task?.memberId ?? (peer ? this.lead(round) : undefined)),
       ),
-      title: task ? "任务复核需要进一步核实" : "整轮检查需要进一步核实",
+      title: evidenceOnly ? "复核报告中的命令无法和执行记录对应"
+        : task ? "任务复核需要进一步核实" : "整轮检查需要进一步核实",
       reason,
       options: task
-        ? ["重新复核", "换人复核", "退回补充依据"]
+        ? [evidenceOnly ? "核对已有记录" : "重新复核", "换人复核", "退回补充依据"]
         : peer
-          ? ["重新检查", "换人复核", "我来判断"]
-          : ["重新检查", "换负责人检查", "我来判断"],
+          ? [evidenceOnly ? "核对已有记录" : "重新检查", "换人复核", "我来判断"]
+          : [evidenceOnly ? "核对已有记录" : "重新检查", "换负责人检查", "我来判断"],
       eligibleTaskIds: [],
       sourceVersions: task
         ? [
@@ -6956,6 +6964,9 @@ export class ProjectFlowController {
     let selected: string[] = [];
     let reusedReview = false;
     let reusedIntegration = false;
+    const noteMissingEvidence = () => this.update("flow_decisions", decision, {
+      evidenceRecheckNote: "已核对保存的执行记录，仍有命令无法确认完成。未重新调用成员。可换人补证据，整轮复核也可选择「我来判断」。",
+    });
     if (decision.additionId) {
       const proposal = this.need<TaskAddition>(
         "flow_task_additions",
@@ -7303,7 +7314,12 @@ export class ProjectFlowController {
             blockedReason: undefined,
             statusBeforeBlock: undefined,
           });
-        } else if (choice === "重新复核" && this.recheckSavedReviewEvidence(task)) {
+        } else if (choice === "核对已有记录" || choice === "重新复核" &&
+            onlyMissingCommandCompletion(this.savedTaskReview(task)?.outcomeReasons)) {
+          if (!this.recheckSavedReviewEvidence(task)) {
+            noteMissingEvidence();
+            return;
+          }
           reusedReview = true;
         } else {
           const reviewer =
@@ -7342,7 +7358,22 @@ export class ProjectFlowController {
               source: "user-tested",
             },
           });
-        else if (decision.stage === "peer-review") {
+        else if (choice === "核对已有记录" || choice === "重新检查" &&
+            onlyMissingCommandCompletion((decision.stage === "peer-review" ? integration.peerReview : integration)?.outcomeReasons)) {
+          if (decision.stage === "peer-review") {
+            if (!this.recheckSavedPeerEvidence(round, integration)) {
+              noteMissingEvidence();
+              return;
+            }
+            reusedReview = true;
+          } else {
+            if (!this.prepareSavedIntegrationReview(integration)) {
+              noteMissingEvidence();
+              return;
+            }
+            reusedIntegration = true;
+          }
+        } else if (decision.stage === "peer-review") {
           const reviewer =
             choice === "换人复核"
               ? this.selectedMember(
@@ -7360,8 +7391,6 @@ export class ProjectFlowController {
             status: "checking",
             peerReviewerMemberId: reviewer,
           });
-        } else if (choice === "重新检查" && this.prepareSavedIntegrationReview(integration)) {
-          reusedIntegration = true;
         } else {
           const lead =
             choice === "换负责人检查"
@@ -7434,8 +7463,7 @@ export class ProjectFlowController {
   }
   private prepareSavedIntegrationReview(integration: Integration) {
     if (integration.outcome !== "inconclusive" || integration.verdict !== "pass" ||
-      !integration.checkRunId || !integration.outcomeReasons?.length ||
-      integration.outcomeReasons.some(reason => !reason.startsWith("命令缺少实际完成记录：")))
+      !integration.checkRunId || !onlyMissingCommandCompletion(integration.outcomeReasons))
       return false;
     const operation = this.store.list<FlowOperation>("flow_operations").find(op =>
       op.targetId === integration.id && op.kind === "integration-check" && op.state === "done" &&
@@ -7448,12 +7476,37 @@ export class ProjectFlowController {
     this.update("flow_operations", operation, { state: "blocked", recovery: "completed" });
     return true;
   }
-  private recheckSavedReviewEvidence(task: Task) {
-    const review = this.store.list<Review>("flow_reviews").filter(
+  private savedTaskReview(task: Task) {
+    return this.store.list<Review>("flow_reviews").filter(
       item => item.taskId === task.id && item.submissionId === task.latestSubmissionId,
     ).at(-1);
+  }
+  private recheckSavedPeerEvidence(round: Round, integration: Integration) {
+    const review = integration.peerReview;
+    if (review?.outcome !== "inconclusive" || review.verdict !== "pass" ||
+      !onlyMissingCommandCompletion(review.outcomeReasons) ||
+      review.memberId === this.lead(round)) return false;
+    const operation = this.store.list<FlowOperation>("flow_operations").find(op =>
+      op.targetId === integration.id && op.kind === "peer-review" && op.state === "done" &&
+      (op.correctionRunId ?? op.runId) === review.runId,
+    );
+    if (!operation) return false;
+    const runIds = [...new Set([review.runId, operation.runId].filter((id): id is string => Boolean(id)))];
+    const evidence = bindFlowEvidence(review.evidence, this.store.eventsForRuns(runIds), runIds);
+    if (evidence.some(item => commandEvidenceProblem(item))) return false;
+    this.store.transaction(() => {
+      this.update("flow_integrations", integration, {
+        status: "checking",
+        peerReview: { ...review, evidence, outcome: "pass", outcomeReasons: [] },
+      });
+      this.update("flow_rounds", round, { status: "checking" });
+    });
+    return true;
+  }
+  private recheckSavedReviewEvidence(task: Task) {
+    const review = this.savedTaskReview(task);
     if (review?.status !== "inconclusive" || review.verdict !== "pass" || !review.runId ||
-      !review.outcomeReasons?.length || review.outcomeReasons.some(reason => !reason.startsWith("命令缺少实际完成记录：")))
+      !onlyMissingCommandCompletion(review.outcomeReasons))
       return false;
     const operation = this.store.list<FlowOperation>("flow_operations").find(op =>
       op.targetId === task.id && op.kind === "review" && op.state === "done" &&

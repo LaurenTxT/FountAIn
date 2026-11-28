@@ -106,7 +106,7 @@ export interface Acceptance extends FlowRecord { roundId:string; integrationId:s
 export interface Decision extends FlowRecord { kind:'early-start'|'scope-change'|'replan'|'unresolved-review'|'unknown-result'|'meeting-request'|'review-choice'|'review-dispute'|'quota-wait'|'next-round'; roundId?:string; taskId?:string; title:string; reason:string; options:string[]; eligibleTaskIds:string[]; sourceVersions:VersionRef[]; answer?:{choice:string;taskIds:string[];opinion?:string;memberId?:string}; status:'open'|'answered'|'expired'|'cancelled'; allowedActions?:AllowedAction[] }
 export interface Decision { supplementId?:string }
 export interface Decision {additionId?:string}
-export interface Decision {stage?:'task'|'task-review'|'integration-fix'|'integration-check'|'peer-review';integrationId?:string;eligibleMemberIds?:string[];currentMemberId?:string}
+export interface Decision {stage?:'task'|'task-review'|'integration-fix'|'integration-check'|'peer-review';integrationId?:string;eligibleMemberIds?:string[];currentMemberId?:string;evidenceRecheckNote?:string}
 export interface Decision {submissionId?:string;quotaWaitId?:string}
 export interface Decision {disputeItems?:{finding:ReviewFinding;reason:string}[]}
 export interface Decision {disputeReturnAccounting?:DisputeReturnAccounting}
