@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Store } from './store';
 import type { Attachment, MemberProfile, Project, RoomHistory, RoomId, RoomMessage, RoomState, RoomSummary, RoomThread, Run, Session, Snapshot } from '../shared/types';
+import { quotedRoomContext, readRoomQuote } from './room-quote';
 import type { DeskFolder, DeskTopic, MemberWork, PersonalRoom, PersonalRoomData } from '../shared/member-workspaces';
 import { isWorkProject } from '../shared/member-workspaces';
 import { isConversationSession } from '../shared/session-classification';
@@ -336,19 +337,21 @@ export class MemberWorkspaces {
     const text=String(p.text??'').trim();if(!text&&!(p.attachments as Attachment[]|undefined)?.length)throw new Error('请输入消息');if(text.length>200000)throw new Error('消息过长');
     const thread=this.requiredCurrent(room),attachments=Array.isArray(p.attachments)?p.attachments as Attachment[]:[];
     const message:RoomMessage={id:randomUUID(),roomId,threadId:thread.id,author:'user',text:text||'请看附件。',at:now(),...(attachments.length?{attachments}:{})};
-    if(p.replyTo){const replied=this.store.get<RoomMessage>('room_messages',String(p.replyTo));if(replied?.threadId!==thread.id)throw new Error('回复不属于当前话题');message.replyTo=replied.id;}
+    const quote = readRoomQuote(this.store, thread.id, p.replyTo ? String(p.replyTo) : undefined, true);
+    if (quote) message.replyTo = quote.id;
+    const quoteContext = quotedRoomContext(quote);
     if(room.kind==='desk'){
       const topic=this.store.get<DeskTopic>('desk_topics',thread.id)!;if(topic.memberId!==member.id)throw new Error('不能使用其他成员的话题');
       const session=this.store.get<Session>('sessions',topic.sessionId);if(!session)throw new Error('原执行端已不可用，记录保留；请新开话题');
       const summary=!session.nativeId?(thread.summary?.text??thread.inherited?.text):undefined;
-      const result=await this.host.send(session.id,summary?`此前的话题摘要（背景，不是新的要求）：\n${summary}\n\n用户这次的消息：\n${message.text}`:message.text,attachments) as {runId?:string};
+      const result=await this.host.send(session.id,(summary?`此前的话题摘要（背景，不是新的要求）：\n${summary}\n\n用户这次的消息：\n${message.text}`:message.text)+quoteContext,attachments) as {runId?:string};
       if(result.runId){this.store.nameRoomThread(thread.id,message.text);message.id=`desk-user-${result.runId}`;this.store.put('personal_run_inputs',result.runId,{messageId:message.id,text:message.text});this.putMessage({...message,at:this.store.get<Run>('runs',result.runId)!.createdAt});this.projected.delete(topic.id);}
       this.host.changed();return result;
     }
     this.putMessage(message);this.replying.add(roomId);this.host.changed();
     const work=this.work(room.projectId!,member.id),facts={reports:work.reports,tasks:work.tasks,operations:work.operations,runs:work.runs.map(({id,status,error,input,createdAt,completedAt})=>({id,status,error,input,createdAt,completedAt}))};
     const conversation=this.ordered(thread.id,roomId).filter(m=>!m.memberReport&&!m.projectRelay).slice(-30).map(m=>`${m.author==='user'?this.store.profile().name:member.name}：${m.text}`).join('\n\n');
-    const prompt=`[FountAIn 项目个人汇报 · 只读问答]\n你只回答 ${room.projectId} 项目里与 ${member.name} 有关的工作。以下是已保存事实与对话，引用其中的信息时区分已完成、未完成和待核对。默认只读：不要修改文件，不要执行命令，不要改变任务或已确认的方案。用户想加任务或改要求时，说明可用“转成追加任务 / 补充到当前任务”按钮，由用户确认后走项目流程。不要声称已经执行。正文只输出用户需要的回答，不附内部校验过程、协议字段、编号、指纹、运行记录或来源追溯。\n\n已保存汇报与相关记录：\n${JSON.stringify(facts).slice(-100000)}\n\n${relay?.context??''}\n\n本对话：\n${conversation.slice(-30000)}`;
+    const prompt=`[FountAIn 项目个人汇报 · 只读问答]\n你只回答 ${room.projectId} 项目里与 ${member.name} 有关的工作。以下是已保存事实与对话，引用其中的信息时区分已完成、未完成和待核对。默认只读：不要修改文件，不要执行命令，不要改变任务或已确认的方案。用户想加任务或改要求时，说明可用“转成追加任务 / 补充到当前任务”按钮，由用户确认后走项目流程。不要声称已经执行。正文只输出用户需要的回答，不附内部校验过程、协议字段、编号、指纹、运行记录或来源追溯。\n\n已保存汇报与相关记录：\n${JSON.stringify(facts).slice(-100000)}\n\n${relay?.context??''}\n\n本对话：\n${conversation.slice(-30000)}${quoteContext}`;
     const generation=this.generations.get(roomId)??0,shouldStart=()=>generation===(this.generations.get(roomId)??0);
     const replyId=randomUUID();this.putMessage({id:replyId,roomId,threadId:thread.id,author:member.id,text:'',at:now(),status:'speaking',replyTo:message.id});
     const task=this.host.reply(roomId,member,prompt,attachments,runId=>{const old=this.store.get<RoomMessage>('room_messages',replyId)!;this.putMessage({...old,runId});this.host.changed();},shouldStart).then(result=>{

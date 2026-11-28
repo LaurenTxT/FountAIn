@@ -1,4 +1,5 @@
 import {MATERIAL_CHARS,meetingHistory} from './meeting-history';
+import { isVisibleQuote, readRoomQuote } from './room-quote';
 import { randomUUID } from 'node:crypto';
 import type { Attachment, MemberProfile, RoomMessage, RoomState,Run,Session } from '../shared/types';
 import type { DiscussionReply, HandBallot, RoomDiscussion } from '../shared/discussion';
@@ -192,8 +193,7 @@ export class RoomDiscussionController {
       if (naturalIds.length) mentions.ids = naturalIds;
     }
     // Treat unrecognized @tokens (e.g. emails or prose like "我@你") as plain text instead of blocking send.
-    const replyTo = params.replyTo ? this.store.get<RoomMessage>('room_messages', String(params.replyTo)) : undefined;
-    if (params.replyTo && (!replyTo || replyTo.threadId !== this.store.currentRoomThread().id || replyTo.discussionControl || replyTo.contextOnly)) throw new Error('只能回复当前话题中的可见消息');
+    const replyTo = readRoomQuote(this.store, this.store.currentRoomThread().id, params.replyTo ? String(params.replyTo) : undefined, true);
     if (!command && !params.materialContext && !mentions.ids.length && replyTo && team.some(member => member.id === replyTo.author)) {
       mentions.ids = [replyTo.author];
     }
@@ -284,9 +284,7 @@ export class RoomDiscussionController {
       if(addressedIds.length) pending=addressedIds;
     }
     if(!pending.length)throw new Error('所选成员暂时无法回答，请选择其他在场成员。');
-    const quoted=params.replyTo ? this.store.get<RoomMessage>('room_messages',String(params.replyTo)) : undefined;
-    if(params.replyTo&&(!quoted||quoted.threadId!==this.store.currentRoomThread().id||quoted.discussionControl||quoted.contextOnly))
-      throw new Error('只能引用当前话题里的可见消息。');
+    const quoted = readRoomQuote(this.store, this.store.currentRoomThread().id, params.replyTo ? String(params.replyTo) : undefined, true);
     const recipient=params.memberId == null ? undefined : this.store.members().find(member=>member.id===pending[0]);
     const revision=d.revision+1,message={...this.message(d,'user',text),inReplyTo:quoted?.id,discussionRevision:revision,
       localOwnerInput:true,ownerInterruption:recipient?{memberId:recipient.id,memberName:recipient.name}:{}};
@@ -574,7 +572,7 @@ export class RoomDiscussionController {
     const batch: RoomMessage[] = []; let size = 0;
     for (const message of unread) { if (batch.length && (batch.length >= 32 || size + message.text.length > 60000)) break; batch.push(message); size += message.text.length; }
     const caughtUp = batch.length === unread.length;
-    const referenced = [...new Set(batch.map(m => m.inReplyTo).filter(Boolean))].map(id => all.find(m => m.id === id)).filter((m): m is RoomMessage => Boolean(m && !m.discussionControl && m.status === 'done' && !batch.some(b => b.id === m.id)));
+    const referenced = [...new Set(batch.map(m => m.inReplyTo).filter(Boolean))].map(id => all.find(m => m.id === id)).filter((m): m is RoomMessage => isVisibleQuote(m, thread.id) && !batch.some(b => b.id === m.id));
     for(const candidate of all.filter(m=>m.roundtable?.kind==='candidate'&&m.status==='done'&&batch.some(b=>b.contextOnly&&b.text.includes(m.id))))if(!batch.some(m=>m.id===candidate.id)&&!referenced.some(m=>m.id===candidate.id))referenced.push(candidate);
     // Acknowledged messages already live in the member's native history. A fresh/stateless
     // executor requests a full replay through freshPrompt instead of silently losing context.
@@ -587,7 +585,7 @@ export class RoomDiscussionController {
     const history=meetingHistory({messages:view.messages.map(discussionMessage),references:view.references.map(discussionMessage),recent:view.recent.map(discussionMessage),background:view.background});
     const latest = this.store.get<RoomMessage>('room_messages',d.latestUserId);
     const priority = d.interruption ? this.store.get<RoomMessage>('room_messages',d.interruption.messageId) : undefined;
-    const quote = priority?.inReplyTo ? this.store.get<RoomMessage>('room_messages',priority.inReplyTo) : undefined;
+    const quote = readRoomQuote(this.store, this.store.currentRoomThread().id, priority?.inReplyTo);
     const materials = !d.interruption && d.phase==='talking' ? this.host.materialCatalog?.(latest?.text) : undefined;
     const autoKickoff = !d.interruption && d.phase==='talking' && Boolean(this.host.canAutoKickoff?.());
     const priorityQuestion=d.interruption ? '当前在回答用户打断提出的问题。优先回答这条用户消息，可核对它引用的发言；本轮只回答，不发起收尾、不点名接棒。' : '';
@@ -770,11 +768,8 @@ ${JSON.stringify(payload)}`;
     if(!asked||!member){this.save({...d,mentionQueue:d.mentionQueue!.slice(1)});return;}
     if(this.host.quotaPreference?.(member.id)===0||d.skippedMembers?.[member.id]){this.save(this.failedMember(d,member.id,d.skippedMembers?.[member.id]?.reason??'点名成员额度已用尽，已跳过。',undefined,false,true));return;}
     if(this.atBudget(d)){this.save({...d,phase:'budget',workWaiting:false,mentionQueue:[],reason:'本次讨论预算不足，请核对后继续。'});return;}
-    const referenced = asked.inReplyTo ? this.store.get<RoomMessage>('room_messages', asked.inReplyTo) : undefined;
-    const quote = referenced && referenced.threadId === asked.threadId &&
-      referenced.threadId === this.store.currentRoomThread().id &&
-      referenced.status === 'done' && !referenced.system && !referenced.discussionControl && !referenced.contextOnly
-      ? referenced : undefined;
+    const quote = asked.threadId === this.store.currentRoomThread().id
+      ? readRoomQuote(this.store, asked.threadId, asked.inReplyTo) : undefined;
     const inputMessages = quote ? [asked, quote] : [asked];
     const turn=randomUUID(),revision=d.revision;
     const prompt=()=>`你正在执行 FountAIn 项目任务，这次只在项目会议室单独回复被 @ 的这一条消息。只依据下方用户消息、附带的引用和看板真实状态回答，不读其他聊天。引用是供理解问题的聊天记录，不接入或修改任务会话，不使用工具、执行命令或改文件。消息涉及改需求时，提醒用户走驳回、修改方案或换人，不自行改任务。只回复一次，不安排接话、不发起讨论、不提出收尾。\n只返回 JSON，version:1，turn、revision 原样带回，action:"speak"，body 为回复；不要带 next、questions、answers、proposalId 或 emoji。\nFOUNTAIN_CONTEXT\n${JSON.stringify({version:1,turn,revision,you:member.id,phase:'working-mention',message:discussionMessage(asked),quote:quote?{...discussionMessage(quote),text:quote.text.slice(0,12000)}:undefined,taskStatus:this.host.taskStatus?.(member.id)})}`;

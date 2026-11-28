@@ -114,6 +114,7 @@ import { ZcodeAdapter } from "./adapters/zcode";
 import type { CatalogLoginState } from "../shared/executor-catalog";
 import { Store } from "./store";
 import { RoomDiscussionController } from "./room-discussion";
+import { quotedRoomContext, readRoomQuote } from "./room-quote";
 import { SddController } from "./sdd-flow";
 import { WorkspaceToolsController } from "./workspace-tools";
 import { TerminalManager } from "./terminal-manager";
@@ -5518,6 +5519,7 @@ export class Engine {
       (attachments.length ? "请看附件。" : "");
     if (!text) throw new Error("请输入要发送的内容");
     const replyTo = typeof params.replyTo === "string" ? params.replyTo : undefined;
+    const quote = readRoomQuote(this.roomStore, this.roomStore.currentRoomThread().id, replyTo, true);
     const state = this.roomStore.roomState();
     const activeSpeaker = state.active && state.speaking ? state.speaking : undefined;
     const requestedTarget = typeof params.memberId === "string" && params.memberId ? params.memberId : undefined;
@@ -5555,8 +5557,9 @@ export class Engine {
         (entry.ctx.session.memberId ?? entry.ctx.session.provider) === activeSpeaker,
     );
     if (running && !running[1].stopping && running[1].adapter.steer && !attachments.length) {
-      const steerPrompt = `【用户中途补充/插话】\n${text}\n请优先回答该问题，或将其与当前正在处理的内容一并处理。`;
+      const steerPrompt = `【用户中途补充/插话】\n${text}\n请优先回答该问题，或将其与当前正在处理的内容一并处理。${quotedRoomContext(quote)}`;
       const delivery = await this.steerActive(running[0], steerPrompt, randomUUID());
+      if (delivery === "unknown") throw new Error("即时发送结果待核对，未自动重发。");
       if (delivery === "current") {
         this.discussion.recordSteeredMessage(text, { replyTo });
         return { delivery: "steered", memberId: activeSpeaker };
@@ -5601,6 +5604,7 @@ export class Engine {
     if (!text) throw new Error("请输入要发送的内容");
     const replyTo = typeof params.replyTo === "string" ? params.replyTo : undefined;
     const view = await this.memberWorkspaces.get(roomId);
+    const quote = readRoomQuote(this.store, view.currentThreadId, replyTo, true);
     const memberId = roomId.startsWith("desk:") ? roomId.slice(5) : roomId.split(":")[2];
     if (!view.state.active) {
       return this.memberWorkspaces.send(roomId, { text, attachments, ...(replyTo ? { replyTo } : {}) });
@@ -5622,12 +5626,13 @@ export class Engine {
     // Immediate: try live mid-turn steer on the personal room's active run, else stop & send immediately.
     const running = [...this.active.entries()].find(
       ([, entry]) =>
-        (entry.ctx.session.roomId === roomId || (entry.ctx.session.memberId ?? entry.ctx.session.provider) === memberId) &&
+        (entry.ctx.session.roomId === roomId || entry.ctx.session.id === view.sessionId) &&
         !entry.stopping,
     );
     if (running && running[1].adapter.steer && !attachments.length) {
-      const steerPrompt = `【用户中途补充/插话】\n${text}\n请优先回答该问题，或将其与当前正在处理的内容一并处理。`;
+      const steerPrompt = `【用户中途补充/插话】\n${text}\n请优先回答该问题，或将其与当前正在处理的内容一并处理。${quotedRoomContext(quote)}`;
       const delivery = await this.steerActive(running[0], steerPrompt, randomUUID());
+      if (delivery === "unknown") throw new Error("即时发送结果待核对，未自动重发。");
       if (delivery === "current") {
         const thread = view.threads.find((t) => t.id === view.threadId);
         if (thread) {
