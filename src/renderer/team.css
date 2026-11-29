@@ -535,6 +535,16 @@ button.room-system.link:hover { border-color: var(--ink-3); color: var(--ink); }
 
 /* Live character portrait stage inside discussion / meeting / personal rooms */
 .room-stage-layout { flex: 1; display: flex; min-height: 0; min-width: 0; position: relative; }
+.room-meeting-suggestion { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-height: min(36vh, 260px); box-sizing: border-box; margin: 0 14px 10px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--surface); font-size: var(--fs-sm); line-height: 1.5; }
+.room-meeting-suggestion-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; flex: none; overflow-wrap: anywhere; }
+.room-meeting-suggestion-head strong { color: var(--ink); }
+.room-meeting-suggestion-head span { color: var(--ink-3); font-size: var(--fs-xs); }
+.room-meeting-suggestion-body { min-height: 0; overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain; }
+.room-meeting-suggestion-body p { margin: 0; color: var(--ink-2); }
+.room-meeting-suggestion-body p + p { margin-top: 6px; }
+.room-meeting-suggestion-body .room-meeting-suggestion-topic { color: var(--ink); font-weight: 600; }
+.room-meeting-suggestion .round-actions { flex: none; margin: 0; gap: 8px; }
+.room-meeting-suggestion .button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .room-stage-main { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; position: relative; }
 .room-portrait-stage { width: 256px; flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 16px 6px; min-height: 0; z-index: 1; }
 .room-stage-card { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: var(--r-lg); overflow: hidden; background: color-mix(in srgb, var(--m-paper, var(--surface)) 82%, transparent); backdrop-filter: blur(14px) saturate(1.08); border: 1px solid color-mix(in srgb, var(--m-line, var(--line)) 85%, transparent); box-shadow: var(--shadow-sm); transition: border-color .25s var(--ease), box-shadow .25s var(--ease); }

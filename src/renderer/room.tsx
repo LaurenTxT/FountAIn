@@ -890,15 +890,17 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       onAnswer={openAnswer}
       onHost={id=>void chooseHand('member',id)} onMention={member => quickMention(member.name)}
       onPause={() => void invoke('room.pause').catch(() => {})} onResume={() => void resumeDiscussion()} onEnd={() => void endDiscussion()} />}
-    {!archived && !personal && !surface?.readOnly && meetingSuggestion && <div className="meeting-card decision-card">
-      <div className="decision-card-head"><strong>{meetingSuggestion.method === 'sdd' ? '建议转入 SDD' : '建议转入开会'}</strong><span>{team.get(meetingSuggestion.memberId)?.name}</span></div>
-      <p className="decision-reason">{meetingSuggestion.topic}</p>
-      {meetingSuggestion.reason && <p>{meetingSuggestion.reason}</p>}
+    {!archived && !personal && !surface?.readOnly && meetingSuggestion && <section className="room-meeting-suggestion" aria-label="待审核的开会建议" aria-busy={reviewingMeeting}>
+      <div className="room-meeting-suggestion-head"><strong>{meetingSuggestion.method === 'sdd' ? '建议走 SDD' : '建议开会'}</strong><span>{team.get(meetingSuggestion.memberId)?.name} · 等你审核</span></div>
+      <div className="room-meeting-suggestion-body">
+        <p className="room-meeting-suggestion-topic">{meetingSuggestion.topic}</p>
+        {meetingSuggestion.reason && <p>{meetingSuggestion.reason}</p>}
+      </div>
       <div className="round-actions">
-        <button type="button" className="button small primary" disabled={reviewingMeeting || state.active} onClick={() => void reviewMeeting(true)}>{meetingSuggestion.method === 'sdd' ? '同意，打开 SDD' : '同意，开会'}</button>
+        <button type="button" className="button small primary" disabled={reviewingMeeting || state.active} onClick={() => void reviewMeeting(true)}>{reviewingMeeting ? '正在处理…' : meetingSuggestion.method === 'sdd' ? '同意，设置 SDD' : '同意，开会'}</button>
         <button type="button" className="button small secondary" disabled={reviewingMeeting || state.active} onClick={() => void reviewMeeting(false)}>先不转</button>
       </div>
-    </div>}
+    </section>}
     </div>
     <div className="room-stage-layout">
     <div className="room-stage-main">
