@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import type { ProviderInfo } from '../shared/types';
 import { MOOD_TEXT, Portrait, type Mood, type TeamMember } from './members';
@@ -43,16 +43,26 @@ export function TarotStage({
   const autoSpinRef = useRef(autoSpin);
   autoSpinRef.current = autoSpin;
 
-  useEffect(() => {
+  const hasMembers = members.length > 0;
+  useLayoutEffect(() => {
     const el = stageRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el) return;
+    const measure = () => {
+      const width = el.clientWidth;
+      if (width > 120) setStageWidth(width);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
     const ro = new ResizeObserver((entries) => {
       const w = entries[0]?.contentRect.width;
       if (w && w > 120) setStageWidth(w);
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [hasMembers]);
 
   useEffect(() => {
     if (members.length <= 1) return;
