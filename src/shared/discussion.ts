@@ -39,6 +39,7 @@ export interface RoomDiscussion {
   /** Remarks since the user last spoke or since the last proposal to wind down; a chat may propose only after enough of them. */
   sinceProposal?: number;
   meetingSuggestion?: { messageId: string; memberId: string; topic: string; reason?: string; method: 'meeting' | 'sdd' };
+  casualStall?: { topic: string; count: number };
   /** Call count of the last emoji added alongside a remark; keeps them occasional. */
   emojiAt?: number;
   /** Call count at which the current meeting round began; hands go up once everyone has spoken since. */
@@ -57,6 +58,7 @@ export interface DiscussionReply {
   questions?: { to: string; text: string }[]; answers?: string[];
   materialSearch?: string; copyMaterials?: string[];
   proposeKickoff?: { topic?: string; reason?: string; method?: 'sdd' };
+  casualStall?: string;
   /** Internal diagnostics, never copied from model-supplied fields. */
   formatWarnings?: string[]; reviewQuestions?: boolean;
   unverifiedVote?: boolean;
@@ -67,7 +69,7 @@ export const DISCUSSION_LABELS: Record<DiscussionPhase, string> = {
 };
 export function parseDiscussionReply(text: string, turn: string, revision: number): DiscussionReply {
   const value = discussionObject(text);
-  const keys = ['version','turn','revision','action','body','replyTo','next','proposalId','questions','answers','emoji','materialSearch','copyMaterials','proposeKickoff'];
+  const keys = ['version','turn','revision','action','body','replyTo','next','proposalId','questions','answers','emoji','materialSearch','copyMaterials','proposeKickoff','casualStall'];
   const vote = value.action === 'accept' || value.action === 'reject';
   let unverifiedVote = false;
   const warnings: string[] = [];
@@ -93,6 +95,10 @@ export function parseDiscussionReply(text: string, turn: string, revision: numbe
   if (!vote && invalidBody) throw new DiscussionFormatError('发言与讨论动作不一致。', true);
   if (!vote && silentControl) throw new DiscussionFormatError('沉默不能同时提出新的调度要求。');
   const reply: DiscussionReply = { version:1,turn,revision,action:value.action,body:value.body,formatWarnings:warnings };
+  if (value.action === 'speak' && value.turn === turn && value.revision === revision &&
+    typeof value.casualStall === 'string' && value.casualStall.trim()) {
+    reply.casualStall = value.casualStall.trim().slice(0, 100);
+  }
   if(vote&&(unverifiedVote||invalidBody||silentControl))reply.unverifiedVote=true;
   const warn = (text:string) => reply.formatWarnings!.push(text);
   if (value.materialSearch !== undefined || value.copyMaterials !== undefined) {

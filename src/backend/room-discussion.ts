@@ -268,7 +268,7 @@ export class RoomDiscussionController {
     const settingsBudget=params.maxCalls===undefined;
     const allowance=settingsBudget?discussionAllowance(d!.style==='chat'?'chat':'work',participants.length,this.host.callLimits?.()):bounded(params.maxCalls,d!.allowance,1000);
     const speechCalls=d!.speechCalls??Math.max(0,d!.calls-(d!.handCalls??0));
-    d = { ...this.leaveHostWait(d!), members: participants, revision: d!.revision + 1, proposal: keepMinutes?d!.proposal:undefined, sinceProposal: 0, priority: mentions.ids, passed: [], relevant: replyTo && participants.includes(replyTo.author) ? [replyTo.author] : [], noProgress: 0,
+    d = { ...this.leaveHostWait(d!), members: participants, revision: d!.revision + 1, proposal: keepMinutes?d!.proposal:undefined, sinceProposal: 0, casualStall: undefined, priority: mentions.ids, passed: [], relevant: replyTo && participants.includes(replyTo.author) ? [replyTo.author] : [], noProgress: 0,
       allowance,budgetKind:settingsBudget?'speech':'calls',speechCalls,limit:allowance?(settingsBudget?speechCalls:d!.calls)+allowance:0,
       ...(settingsBudget?{minutes:bounded(params.maxMinutes,0,1440),deadline:params.maxMinutes?Date.now()+bounded(params.maxMinutes,0,1440)*60000:0}:{}),
       meetingMinutes: d!.meetingMinutes ? {...d!.meetingMinutes,status:keepMinutes?(d!.meetingMinutes.status==='running'?'stopped':d!.meetingMinutes.status):'stale'} : undefined,
@@ -323,7 +323,7 @@ export class RoomDiscussionController {
     const revision=d.revision+1,message={...this.message(d,'user',text),inReplyTo:quoted?.id,discussionRevision:revision,
       localOwnerInput:true,ownerInterruption:recipient?{memberId:recipient.id,memberName:recipient.name}:{}};
     const returnPhase=d.phase==='paused'?'paused':d.phase==='waiting_user'?'waiting_user':'talking';
-    const next:RoomDiscussion={...this.leaveHostWait(d),revision,phase:'talking',proposal:undefined,latestUserId:message.id,
+    const next:RoomDiscussion={...this.leaveHostWait(d),revision,phase:'talking',proposal:undefined,latestUserId:message.id,casualStall:undefined,
       reason:'正在优先回答你的问题。',handRound:undefined,
       interruption:{messageId:message.id,pending,previousUserId:d.latestUserId,deferredQuestionIds:pendingOwnerQuestions(d).map(item=>item.id),returnPhase}};
     this.save(next,message);
@@ -338,7 +338,7 @@ export class RoomDiscussionController {
     const text=typeof params.text==='string'?params.text.trim():'';
     if(!text||text.length>12000)throw new Error('请填写 1 至 12000 字的回答。');
     const revision=d.revision+1, message={...this.message(d,'user',text),inReplyTo:question.messageId,discussionRevision:revision,localOwnerInput:true};
-    const next:RoomDiscussion={...d,revision,latestUserId:message.id,passed:[],noProgress:0,
+    const next:RoomDiscussion={...d,revision,latestUserId:message.id,passed:[],noProgress:0,casualStall:undefined,
       questions:d.questions.map(item=>item.id===question.id?{...item,answeredBy:message.id}:item)};
     if(!this.waitingForOwner(next)&&next.phase==='waiting_user'){
       next.phase='talking';next.reason=undefined;next.workWaiting=false;
@@ -403,6 +403,7 @@ export class RoomDiscussionController {
       workWaiting: false,
       proposal: undefined,
       sinceProposal: 0,
+      casualStall: undefined,
       passed: [],
       noProgress: 0,
       latestUserId: message.id,
@@ -439,8 +440,11 @@ export class RoomDiscussionController {
       localOwnerInput: true,
       ...(options.replyTo ? { inReplyTo: options.replyTo } : {}),
     };
-    this.store.put('room_messages', message.id, message);
-    this.host.changed();
+    if (d.casualStall) this.save({ ...d, casualStall: undefined }, message);
+    else {
+      this.store.put('room_messages', message.id, message);
+      this.host.changed();
+    }
     return message.id;
   }
   /** Consume the next queued 1-to-1 follow-up for the member who just finished speaking. */
@@ -638,9 +642,11 @@ export class RoomDiscussionController {
       attachments:this.attachmentView(member,view).text,
       projectWorkflow:this.host.taskStatus?.(member.id), materialCatalog:materials,
       remainingCalls: d.limit ? d.limit - d.calls : null, canPropose:d.style==='chat'?this.chatMayClose(d):false,roundRemaining:d.meetingRound?.pending,mentionedOnly:d.meetingRound?.mentionedOnly,waitAfterRound:d.style!=='chat',skippedMembers:Object.keys(d.skippedMembers??{}),
-      meetingStage:d.meetingRound?.handSelection?'selected-supplement':'response',supplementedMembers:d.meetingRound?.supplemented??[] };
+      meetingStage:d.meetingRound?.handSelection?'selected-supplement':'response',supplementedMembers:d.meetingRound?.supplemented??[],
+      casualStall: casual ? d.casualStall : undefined };
     if (casual) return `${CASUAL_ROOM_RULE}${titleHint}${priorityQuestion}
 短聊时一两句就好，有新视角再展开。当前房间资料只在理解对话需要时查阅，不改文件、不跑任务，也不擅自转到别的房间。只返回一个 JSON 对象，原样带回 version:1、turn、revision。action=speak 时把自然发言放 body；没新想法可以 pass，或用 react 附一个 emoji（👍 ❤️ 😄 👀 ❓），这两种 body 为空。可用 replyTo 引用给出的消息。canPropose=true 且话题已自然告一段落时，可用 propose 在 body 里说一句暂定方向或先聊到这儿。不要把暂定方向写成共识，也不用正式表决。附件只在注明已附上时可见。
+只有同一个卡点已经开始重复、这次没有新事实、新方案或可验证的下一步时，才在 speak 里附 casualStall，值为一句短的卡点名称。如果上下文已有 casualStall 且你说的是同一件事，沿用里面的 topic，并在 body 用一句话交代目前的暂定判断和还卡在哪。换个说法重复同一观点不算进展；真有新角度就正常说，不加这个字段。绝不要为收尾假装有共识。
 ${!d.meetingSuggestion && !d.interruption ? '如果方向已经值得单独起草方案，可在 speak 中附 proposeKickoff:{topic:"建议议题",reason:"为什么值得开会"}。只提出建议，等待用户同意再开。' + (this.host.casualSdd ? '若涉及多方核对需求或需要规范先行，可在同一建议中加 method:"sdd"。' : '') : ''}
 FOUNTAIN_CONTEXT
 ${JSON.stringify(context)}`;
@@ -1102,12 +1108,15 @@ ${JSON.stringify(payload)}`;
             meetingSuggestion: { topic, reason, messageId: message.id, memberId: author,
               method: method === 'sdd' && this.host.casualSdd ? 'sdd' : 'meeting' } };
         }
+        if (this.casual(d) && active(d) && !priorityTarget && view.caughtUp && substantive) {
+          d = this.updateCasualStall(d, reply.casualStall);
+        }
         // A chat ends on its own when every member, in turn, has nothing to add and nobody owes an answer.
         if (d.style === 'chat' && !substantive && active(d) && d.members.every(id => d!.passed?.includes(id)||d!.skippedMembers?.[id]||d!.stoppedMembers?.includes(id)||this.host.working?.(id)) && !requiredDiscussionSpeaker(d)) {
           d.phase = 'idle'; d.endedBy = 'members'; d.endedAt = new Date().toISOString(); d.reason = '大家暂时没有想接的话了，说点什么就能接着聊。';
         }
         if (d.noProgress >= Math.max(6, d.members.length * 3) && active(d)) { d.phase = 'paused'; d.proposal = undefined; d.reason = '连续多次没有新增内容，已暂停。可以补充方向后继续。'; }
-        this.save(d, message, waitingForAnswer || d.meetingSuggestion?.messageId === message.id ? {active:false,speaking:undefined} : d.style === 'chat' && substantive && active(d) ? { speaking: undefined } : {});
+        this.save(d, message, waitingForAnswer || d.meetingSuggestion?.messageId === message.id || d.phase === 'idle' ? {active:false,speaking:undefined} : d.style === 'chat' && substantive && active(d) ? { speaking: undefined } : {});
         if (this.consumePendingFollowUp(author, message.id)) continue;
         if (d.style === 'chat' && substantive && active(d)) await this.waitChatPace(id, d.revision);
       } catch (error) {
@@ -1117,8 +1126,16 @@ ${JSON.stringify(payload)}`;
       }
     }
   }
+  private updateCasualStall(d: RoomDiscussion, topic?: string): RoomDiscussion {
+    if (!topic) return { ...d, casualStall: undefined };
+    const normalize = (value: string) => value.toLowerCase().replace(/[\s，。；、,.;]/g, '');
+    const count = d.casualStall && normalize(d.casualStall.topic) === normalize(topic) ? d.casualStall.count + 1 : 1;
+    if (count >= 2)
+      return { ...this.endCasualChat(d), reason: '这个卡点暂时没有新的进展，先聊到这里。' };
+    return { ...d, casualStall: { topic, count } };
+  }
   private endCasualChat(d: RoomDiscussion): RoomDiscussion {
-    return { ...d, phase: 'idle', proposal: undefined, endedBy: 'members',
+    return { ...d, phase: 'idle', proposal: undefined, casualStall: undefined, endedBy: 'members',
       endedAt: new Date().toISOString(), reason: '先聊到这儿。你发条消息就能接着聊。' };
   }
   private acceptClosure(d:RoomDiscussion) {

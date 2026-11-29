@@ -75,3 +75,16 @@ test('casual validation keeps a suggestion and turns a blocking question into co
   assert.equal(ordinaryQuestion.action, 'speak');
   assert.equal(ordinaryQuestion.questions, undefined);
 });
+
+test('casual chat winds down only after two repeated remarks about the same unresolved point', () => {
+  const { controller, state } = setup('meeting');
+  const updateStall = (controller as unknown as {
+    updateCasualStall(d: RoomDiscussion, topic?: string): RoomDiscussion;
+  }).updateCasualStall.bind(controller);
+  const talking = { ...state().discussion!, phase: 'talking' as const };
+  const first = updateStall(talking, 'Evidence missing');
+  assert.equal(first.phase, 'talking');
+  assert.equal(updateStall(first, 'A different issue').phase, 'talking');
+  assert.equal(updateStall(first).casualStall, undefined);
+  assert.equal(updateStall(first, ' evidence missing. ').phase, 'idle');
+});
