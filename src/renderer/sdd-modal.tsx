@@ -26,6 +26,7 @@ export function SddModal({
   roster,
   reviewLevel,
   invoke,
+  initialRequirement,
   onClose,
   onLaunched,
 }: {
@@ -34,12 +35,13 @@ export function SddModal({
   roster: string[];
   reviewLevel: ReviewLevel;
   invoke: Invoke;
+  initialRequirement?: string;
   onClose: () => void;
   onLaunched: () => void;
 }) {
   const team = useTeam();
   const [state, setState] = useState<SddState | null>(null);
-  const [requirement, setRequirement] = useState('');
+  const [requirement, setRequirement] = useState(initialRequirement ?? '');
   const [leadId, setLeadId] = useState('');
   const [advisorId, setAdvisorId] = useState('');
   const [specDraft, setSpecDraft] = useState('');

@@ -120,6 +120,7 @@ export const RENDERER_METHODS: readonly string[] = [
   'room.end',
   'room.minutes',
   'room.question.answer',
+  'room.meeting.review',
   'room.question.interrupt',
   'attention.list',
   'attention.dismiss',

@@ -38,6 +38,7 @@ export interface RoomDiscussion {
   proposal?: { id: string; revision: number; proposer: string; accepted: string[]; skipped?:string[] };
   /** Remarks since the user last spoke or since the last proposal to wind down; a chat may propose only after enough of them. */
   sinceProposal?: number;
+  meetingSuggestion?: { messageId: string; memberId: string; topic: string; reason?: string; method: 'meeting' | 'sdd' };
   /** Call count of the last emoji added alongside a remark; keeps them occasional. */
   emojiAt?: number;
   /** Call count at which the current meeting round began; hands go up once everyone has spoken since. */
@@ -55,7 +56,7 @@ export interface DiscussionReply {
   emoji?: string;
   questions?: { to: string; text: string }[]; answers?: string[];
   materialSearch?: string; copyMaterials?: string[];
-  proposeKickoff?: { topic?: string; reason?: string };
+  proposeKickoff?: { topic?: string; reason?: string; method?: 'sdd' };
   /** Internal diagnostics, never copied from model-supplied fields. */
   formatWarnings?: string[]; reviewQuestions?: boolean;
   unverifiedVote?: boolean;
@@ -116,7 +117,7 @@ export function parseDiscussionReply(text: string, turn: string, revision: numbe
       const raw = value.proposeKickoff as Record<string, unknown>;
       const topic = typeof raw.topic === 'string' ? raw.topic.trim().slice(0, 600) : '';
       const reason = typeof raw.reason === 'string' ? raw.reason.trim().slice(0, 300) : '';
-      if (topic || reason) reply.proposeKickoff = { ...(topic ? { topic } : {}), ...(reason ? { reason } : {}) };
+      if (topic || reason) reply.proposeKickoff = { ...(topic ? { topic } : {}), ...(reason ? { reason } : {}), ...(raw.method === 'sdd' ? { method: 'sdd' } : {}) };
       else warn('已忽略空的立项提议。');
     } else {
       warn('已忽略无效的立项提议。');

@@ -123,7 +123,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
       window.removeEventListener('keydown', onKey);
     };
   }, [boardOpen]);
-  const [sddOpen, setSddOpen] = useState(false);
+  const [sddOpen, setSddOpen] = useState<boolean | string>(false);
   const [sddSummary, setSddSummary] = useState<SddState | null>(null);
   useEffect(() => {
     let alive = true;
@@ -714,7 +714,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
       <div className="modal-footer"><button type="button" className="button quiet" disabled={busy} onClick={()=>setMissingStudy(undefined)}>取消</button><button type="button" className="button primary" disabled={busy} onClick={()=>void initializeRoom()}>初始化任务房</button></div>
     </Modal>}
     {materials&&parentProject&&<ProjectMaterialsModal project={project} parent={parentProject} invoke={invoke} onClose={()=>setMaterials(false)}/>}
-    {sddOpen&&<SddModal project={project} snapshot={snapshot} roster={roster} reviewLevel={fresh?newReviewLevel:reviewLevel(flow!)} invoke={invoke} onClose={()=>setSddOpen(false)} onLaunched={()=>void load()}/>}
+    {sddOpen&&<SddModal project={project} snapshot={snapshot} roster={roster} reviewLevel={fresh?newReviewLevel:reviewLevel(flow!)} invoke={invoke} initialRequirement={typeof sddOpen === 'string' ? sddOpen : undefined} onClose={()=>setSddOpen(false)} onLaunched={()=>void load()}/>}
     {fanoutOpen&&<FanoutModal project={project} snapshot={snapshot} roster={roster} invoke={invoke} onClose={()=>setFanoutOpen(false)} onAdopted={()=>{setBoardView('code');}}/>}
     {studyDocs&&<Modal title={studyDocs.name+' · 房间文件'} subtitle="只读查看，不会改文件或触发派工。" onClose={()=>setStudyDocs(null)}><div className="modal-body study-room-documents"><details open><summary>ROOM_BRIEF.md · 门牌</summary><pre>{studyDocs.brief}</pre></details><details open><summary>HANDOFF.md · 交接</summary><pre>{studyDocs.handoff}</pre></details></div>{parentProject&&fresh&&<div className="modal-footer"><button className="button small secondary" type="button" disabled={busy} onClick={()=>void initializeRoom()}>补齐任务房结构</button></div>}</Modal>}
     {error && <p className="inline-notice error" role="alert">{error}<button type="button" className="icon-button" aria-label="关闭提示" title="关闭提示" onClick={() => setError('')}><X size={12} /></button></p>}
@@ -722,7 +722,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
     {data?.taskAdditions?.map(proposal=><p key={proposal.id} className="inline-notice" role="status"><button className="button small secondary" aria-label={'查看待确认追加：'+proposal.title} onClick={()=>setAddition({memberId:proposal.memberId,goal:proposal.goal,proposal})}>{proposal.status==='preparing'?'查看正在准备的追加任务':proposal.status==='blocked'?'查看未完成的追加任务':'查看待确认追加任务'}：{proposal.title}</button></p>)}
     {snapshot.workLogFailures?.filter(r=>r.projectId===project.id).map(r=><p key={r.roundId} className="task-meta bad" role="status">成果已经验收，工作日志保存失败。<button className="link-button" onClick={()=>setLogTarget({kind:'round',id:r.roundId})}>查看日志并重试</button></p>)}
     {!data ? <div className="project-room-loading"><LoaderCircle size={16} className="spin" />正在打开会议室…</div> : <div className={`project-room-grid ${boardOpen||activeDocument?'panel-resizable':'board-collapsed'}`} style={panelWidth.style}>
-      <RoomView snapshot={snapshot} invoke={invoke} roomId={roomId} focus={roomFocus} onDocument={target => setDocument({projectId: project.id, target})} onOpenSession={(_, sessionId) => setLogTarget({kind:'session',id:sessionId})}
+      <RoomView snapshot={snapshot} invoke={invoke} roomId={roomId} focus={roomFocus} onOpenSdd={setSddOpen} onDocument={target => setDocument({projectId: project.id, target})} onOpenSession={(_, sessionId) => setLogTarget({kind:'session',id:sessionId})}
         project={{ roster, onRoster: changeRoster, renderFlow, dock, onTaskRequest:sendWorkRequest, supplementPreview, onConfigureMember:memberId=>{setConfig({memberId,value:project.memberConfigs?.[memberId]??{},revision:project.memberConfigRevision??0});setConfigError('');},
           flowNextStep: Boolean(dock && ((fresh && !picking) || nextStep)),
           empty: <div className="room-empty project-room-empty"><div className="room-empty-team">{people.map(member => <Avatar key={member.id} member={member} size={48} />)}</div><h2>这次想一起做什么？</h2><p>先在这里说说目标、范围和要求，大家会一起讨论。讨论清楚后，在输入框上方选负责人起草方案。</p></div> }} />

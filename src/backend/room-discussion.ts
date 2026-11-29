@@ -11,6 +11,8 @@ import type { Store } from './store';
 import {discussionAllowance,type DiscussionCallLimits} from '../shared/discussion-budget';
 
 interface DiscussionHost {
+  casualRoom?: boolean;
+  casualSdd?: boolean;
   callLimits?():DiscussionCallLimits|undefined;
   random?(): number;
   quotaPreference?(memberId:string):number;
@@ -40,6 +42,7 @@ interface DiscussionHost {
 export const MATERIAL_INPUT_CHARS = MATERIAL_CHARS + 2000;
 /** Calls between two emojis added alongside remarks in a chat. */
 const EMOJI_GAP = 4;
+const CASUAL_ROOM_RULE = '现在是自由闲聊。像同事茶歇一样接话，一次挑最有意思的一点，提出直觉、可能性、例子或暂定方向。信息不全可以说「我猜」「先试这个方向」，让想法有机会冒出来；还没试过就把风险说成待验证，别过早否定或拍板。说到差不多就先停，允许保留不同看法和未决细节。严格对比、验证、拍板、派工和交付留给用户另开的圆桌或正式会议。自然追问放在正文里，无需对方先答才能接着聊。引用已知记录时保持准确，不声称做了还没做的事。';
 const active = (d?: RoomDiscussion) => d?.phase === 'talking' || d?.phase === 'raising' || d?.phase === 'closing' || d?.phase === 'summarizing';
 const needsMinutes = (d: RoomDiscussion) => Boolean(d.meetingMinutes && !['done','stale'].includes(d.meetingMinutes.status));
 const bounded = (n: unknown, fallback: number, max: number) => typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.floor(n))) : fallback;
@@ -92,9 +95,40 @@ export class RoomDiscussionController {
     }
   }
   private get() { return this.store.roomState().discussion; }
+  private casual(d: RoomDiscussion) { return this.host.casualRoom && d.style === 'chat'; }
+  reviewMeetingSuggestion(params: { discussionId?: unknown; messageId?: unknown; approve?: unknown }) {
+    const current = this.get(), suggestion = current?.meetingSuggestion;
+    if (!current || !this.casual(current) || current.id !== params.discussionId ||
+      !suggestion || suggestion.messageId !== params.messageId || typeof params.approve !== 'boolean')
+      throw new Error('开会建议已处理或已切换话题。');
+    if (active(current) || current.interruption || current.unknownRunId || current.unknownRunIds?.length)
+      throw new Error('请等这段讨论结束，或暂停并核对结果后再处理建议。');
+    if (!params.approve) {
+      this.save({ ...current, meetingSuggestion: undefined, reason: '继续闲聊，发条消息就好。' });
+      return { method: undefined };
+    }
+    const revision = current.revision + 1;
+    const message = { ...this.message(current, 'user',
+      (suggestion.method === 'sdd' ? '同意转入开会模式，准备走 SDD：' : '同意开会，围绕这个方向讨论并准备方案：') + suggestion.topic),
+      inReplyTo: suggestion.messageId, discussionRevision: revision, localOwnerInput: true };
+    const allowance = discussionAllowance('work', current.members.length, this.host.callLimits?.());
+    const pending = current.members.filter(id => !current.skippedMembers?.[id] && !current.stoppedMembers?.includes(id));
+    const startsMeeting = suggestion.method === 'meeting' && pending.length > 0;
+    const next: RoomDiscussion = { ...current, revision, style: 'work',
+      phase: startsMeeting ? 'talking' : 'waiting_user', meetingSuggestion: undefined,
+      reason: suggestion.method === 'sdd' ? '已同意进入 SDD，等你确认 SDD 设置。' : undefined,
+      seen: {}, priority: [], questions: [], reviewRequired: [], proposal: undefined, passed: [], noProgress: 0,
+      handRaise: false, deadline: 0, minutes: 0, allowance, budgetKind: 'speech',
+      limit: allowance ? (current.speechCalls ?? current.calls) + allowance : 0,
+      latestUserId: message.id,
+      meetingRound: {messageId:message.id,pending:startsMeeting?pending:[],mentionedOnly:false,waitAfterRound:true} };
+    this.save(next, message, { active: startsMeeting, speaking: undefined });
+    this.kick(next);
+    return { method: suggestion.method };
+  }
   private quotaWeights(d:RoomDiscussion){return Object.fromEntries(d.members.map(id=>{const value=this.host.working?.(id)||d.stoppedMembers?.includes(id)||d.skippedMembers?.[id]?0:this.host.quotaPreference?.(id);return [id,typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(1,value)):1];}));}
   private blockingQuestion(d:RoomDiscussion,q:RoomDiscussion['questions'][number]) {
-    return pendingDiscussionQuestion(q) && !d.skippedMembers?.[q.to] && !this.store.roomState().restingMemberIds?.includes(q.to);
+    return !this.casual(d) && pendingDiscussionQuestion(q) && !d.skippedMembers?.[q.to] && !this.store.roomState().restingMemberIds?.includes(q.to);
   }
   private trimQuestions(d:RoomDiscussion) {
     const blocking=(q:RoomDiscussion['questions'][number])=>this.blockingQuestion(d,q);
@@ -425,7 +459,7 @@ export class RoomDiscussionController {
     return true;
   }
   private waitingForOwner(d:RoomDiscussion) {
-    return pendingOwnerQuestions(d).some(question=>!d.interruption?.deferredQuestionIds?.includes(question.id));
+    return !this.casual(d) && pendingOwnerQuestions(d).some(question=>!d.interruption?.deferredQuestionIds?.includes(question.id));
   }
   private waitForOwner(d:RoomDiscussion) {
     return {...d,phase:'waiting_user' as const,proposal:undefined,workWaiting:false,reason:'等你回答后继续讨论。'};
@@ -586,8 +620,9 @@ export class RoomDiscussionController {
     const latest = this.store.get<RoomMessage>('room_messages',d.latestUserId);
     const priority = d.interruption ? this.store.get<RoomMessage>('room_messages',d.interruption.messageId) : undefined;
     const quote = readRoomQuote(this.store, this.store.currentRoomThread().id, priority?.inReplyTo);
-    const materials = !d.interruption && d.phase==='talking' ? this.host.materialCatalog?.(latest?.text) : undefined;
-    const autoKickoff = !d.interruption && d.phase==='talking' && Boolean(this.host.canAutoKickoff?.());
+    const casual = this.casual(d);
+    const materials = !casual && !d.interruption && d.phase==='talking' ? this.host.materialCatalog?.(latest?.text) : undefined;
+    const autoKickoff = !casual && !d.interruption && d.phase==='talking' && Boolean(this.host.canAutoKickoff?.());
     const priorityQuestion=d.interruption ? '当前在回答用户打断提出的问题。优先回答这条用户消息，可核对它引用的发言；本轮只回答，不发起收尾、不点名接棒。' : '';
     const materialInstructions = materials && !d.interruption ?
       ' 立项讨论阶段，你们可以协商哪些资料需要成为本房间副本。大项目文件只按需复制，通用课件保留在共享库。materialCatalog 是候选相对路径；要查找其他资料，发言时用 materialSearch（简短关键词）；确认相关后用 copyMaterials:["相对路径"]，系统处理并在消息下显示真实结果。不要通过命令复制，不要在正文提前声称复制完成。只选本次任务需要的具体文件，参考其他成员已经取过的资料。' : '';
@@ -604,6 +639,11 @@ export class RoomDiscussionController {
       projectWorkflow:this.host.taskStatus?.(member.id), materialCatalog:materials,
       remainingCalls: d.limit ? d.limit - d.calls : null, canPropose:d.style==='chat'?this.chatMayClose(d):false,roundRemaining:d.meetingRound?.pending,mentionedOnly:d.meetingRound?.mentionedOnly,waitAfterRound:d.style!=='chat',skippedMembers:Object.keys(d.skippedMembers??{}),
       meetingStage:d.meetingRound?.handSelection?'selected-supplement':'response',supplementedMembers:d.meetingRound?.supplemented??[] };
+    if (casual) return `${CASUAL_ROOM_RULE}${titleHint}${priorityQuestion}
+短聊时一两句就好，有新视角再展开。当前房间资料只在理解对话需要时查阅，不改文件、不跑任务，也不擅自转到别的房间。只返回一个 JSON 对象，原样带回 version:1、turn、revision。action=speak 时把自然发言放 body；没新想法可以 pass，或用 react 附一个 emoji（👍 ❤️ 😄 👀 ❓），这两种 body 为空。可用 replyTo 引用给出的消息。canPropose=true 且话题已自然告一段落时，可用 propose 在 body 里说一句暂定方向或先聊到这儿。不要把暂定方向写成共识，也不用正式表决。附件只在注明已附上时可见。
+${!d.meetingSuggestion && !d.interruption ? '如果方向已经值得单独起草方案，可在 speak 中附 proposeKickoff:{topic:"建议议题",reason:"为什么值得开会"}。只提出建议，等待用户同意再开。' + (this.host.casualSdd ? '若涉及多方核对需求或需要规范先行，可在同一建议中加 method:"sdd"。' : '') : ''}
+FOUNTAIN_CONTEXT
+${JSON.stringify(context)}`;
     const chat = d.style === 'chat', files = this.host.projectFiles?.();
     const briefReminder = files ? ' 若项目目录包含 ROOM_BRIEF.md / HANDOFF.md 且你是本房间 Leader（或推进了阶段进展），每当取得阶段性进展、关键决策变更或用户完成重要收口时，必须主动同步更新 ROOM_BRIEF.md 门牌并追加 HANDOFF.md，不要只口头汇报而忘了更新门牌。' : '';
     const askFirstRule = '【先问清单与一次问清】仅在涉及删数据、停服、花钱、对外发消息、改方向/范围、动密钥权限，或查完现状仍定不了的关键分歧时才用 ask_user 打断用户；其余不挡路的细节直接做完。真要问用户时，先把不依赖该决定的部分做完，再一次说清：要定什么、你推荐哪个选项（可用「推荐：…」标出）、以及各选项的后果；汇报先说结论与用户能看到的变化，少堆黑话和排查流水账。';
@@ -642,6 +682,15 @@ ${JSON.stringify(context)}`;
   }
   private validate(reply: DiscussionReply, d: RoomDiscussion, author: string, caughtUp: boolean) {
     const warn = (text:string) => (reply.formatWarnings ??= []).push(text);
+    if (this.casual(d)) {
+      if (['ask_user', 'reject', 'accept'].includes(reply.action)) reply.action = reply.body.trim() ? 'speak' : 'pass';
+      delete reply.questions;
+      delete reply.reviewQuestions;
+      delete reply.next;
+      delete reply.materialSearch;
+      delete reply.copyMaterials;
+      if (d.meetingSuggestion || d.interruption || !caughtUp || !reply.proposeKickoff?.topic) delete reply.proposeKickoff;
+    }
     if(d.style!=='chat'&&d.phase==='talking'&&reply.action==='propose'){reply.action='speak';warn('开会由用户决定结束，收尾提议仅作为发言保留');}
     if(d.style!=='chat'&&d.phase==='talking'&&['pass','react'].includes(reply.action))throw new DiscussionFormatError('开会必须用文字回答，不能 pass、空回复或只发表情。',true);
     if(d.style!=='chat'&&reply.action==='propose'&&(d.meetingRound?.mentionedOnly||d.meetingRound?.pending.some(id=>id!==author)))throw new DiscussionFormatError('请先回答本轮问题，其他成员回答完之前不能提议结束；被 @ 的一轮只回答。',true);
@@ -660,7 +709,8 @@ ${JSON.stringify(context)}`;
     const newBlocking=reply.questions?.filter(q=>!d.skippedMembers?.[q.to]&&!this.store.roomState().restingMemberIds?.includes(q.to));
     if (remaining.length + (newBlocking?.length ?? 0) > 64) throw new Error('还有太多问题没回答，请先说明这次最需要讨论什么。');
     if (reply.action === 'ask_user' && !reply.questions?.some(q => q.to === 'user')) throw new DiscussionFormatError('等待用户时必须给出待回答问题。', true);
-    if (reply.action === 'propose' && (d.phase !== 'talking' || !caughtUp || remaining.length || newBlocking?.length || reply.next || reply.reviewQuestions || d.reviewRequired.some(id => id !== author&&!d.skippedMembers?.[id]))) { reply.action = 'speak'; warn('仍有消息或问题待核对，收尾提议已作为普通发言保留'); }
+    if (reply.action === 'propose' && (d.phase !== 'talking' || !caughtUp ||
+      !this.casual(d) && (remaining.length || newBlocking?.length || reply.next || reply.reviewQuestions || d.reviewRequired.some(id => id !== author&&!d.skippedMembers?.[id])))) { reply.action = 'speak'; warn('仍有消息或问题待核对，收尾提议已作为普通发言保留'); }
     if (reply.action === 'accept' || reply.action === 'reject') {
       const matches = d.phase === 'closing' && d.proposal && reply.proposalId === d.proposal.id && d.proposal.revision === d.revision;
       if (reply.unverifiedVote || !matches || !caughtUp || (reply.action === 'accept' && (remaining.length || d.reviewRequired.length))) {
@@ -678,7 +728,9 @@ ${JSON.stringify(context)}`;
     }
   }
   /** A chat may suggest winding down only after a good stretch of talk since the user spoke or since the last suggestion. */
-  private chatMayClose(d: RoomDiscussion) { return (d.sinceProposal ?? 0) >= Math.max(4, d.members.length * 2); }
+  private chatMayClose(d: RoomDiscussion) {
+    return (d.sinceProposal ?? 0) >= (this.casual(d) ? Math.min(2, d.members.length) : Math.max(4, d.members.length * 2));
+  }
   private atBudget(d: RoomDiscussion, required = 1) {
     return Boolean((d.limit && (d.budgetKind==='speech'?(d.speechCalls??0)+required:d.calls+Math.max(1,required)) > d.limit) || (d.deadline && Date.now() >= d.deadline));
   }
@@ -773,7 +825,7 @@ ${JSON.stringify(payload)}`;
     const recent = recentRoomContext(this.store.allRoomMessages(thread.id), asked, quote?.id);
     const inputMessages = quote ? [asked, quote] : [asked];
     const turn=randomUUID(),revision=d.revision;
-    const prompt=()=>`这次只回复项目会议室里被 @ 的用户消息。引用和本话题近期公开对话是理解追问的材料；优先结合引用和前面的问答理解「刚才」「这个」指什么，再根据看板核对任务当前状态。当前问题仍不明确时，只问需要澄清的一点。保持这次回复只读，不接入任务会话，不使用工具、不执行命令或改文件。消息涉及改需求时，提醒用户走驳回、修改方案或换人，不自行改任务。只回复一次，不安排接话、不发起讨论、不提出收尾。\n只返回 JSON，version:1，turn、revision 原样带回，action:"speak"，body 为回复；不要带 next、questions、answers、proposalId 或 emoji。\nFOUNTAIN_CONTEXT\n${JSON.stringify({version:1,turn,revision,you:member.id,phase:'working-mention',message:discussionMessage(asked),quote:quote?{...discussionMessage(quote),text:quote.text.slice(0,12000)}:undefined,recent,taskStatus:this.host.taskStatus?.(member.id)})}`;
+    const prompt=()=>`这次只回复被 @ 的用户消息。引用和本话题近期公开对话是理解追问的材料；优先结合引用和前面的问答理解「刚才」「这个」指什么，再根据看板核对任务当前状态。保持这次回复只读，不接入任务会话，不使用工具、不执行命令或改文件。只回复一次，不安排接话。\n${this.casual(d) ? CASUAL_ROOM_RULE : '当前问题仍不明确时，只问需要澄清的一点。消息涉及改需求时，提醒用户走驳回、修改方案或换人，不自行改任务、不提出收尾。'}\n只返回 JSON，version:1，turn、revision 原样带回，action:"speak"，body 为回复；不要带 next、questions、answers、proposalId 或 emoji。\nFOUNTAIN_CONTEXT\n${JSON.stringify({version:1,turn,revision,you:member.id,phase:'working-mention',message:discussionMessage(asked),quote:quote?{...discussionMessage(quote),text:quote.text.slice(0,12000)}:undefined,recent,taskStatus:this.host.taskStatus?.(member.id)})}`;
     let message={...this.message(d,member.id,'','speaking'),inReplyTo:asked.id,discussionTurn:turn};
     // Dequeue before native delivery; unknown, stop and restart must not resend this request.
     this.save({...d,calls:d.calls+1,speechCalls:(d.speechCalls??0)+1,mentionQueue:d.mentionQueue!.slice(1)},message,{active:true,speaking:member.id});
@@ -792,6 +844,10 @@ ${JSON.stringify(payload)}`;
   private async run(id: string) {
     while (this.host.alive()) {
       let d = this.get(); if (!d || d.id !== id || !active(d)) return;
+      if (this.casual(d) && d.phase === 'closing' && !d.interruption) {
+        this.save(this.endCasualChat(d), undefined, { active: false, speaking: undefined });
+        return;
+      }
       const priorityTarget=d.interruption?.pending[0];
       if(priorityTarget&&(d.skippedMembers?.[priorityTarget]||d.stoppedMembers?.includes(priorityTarget)||
         this.store.roomState().restingMemberIds?.includes(priorityTarget)||this.host.working?.(priorityTarget)||this.host.quotaPreference?.(priorityTarget)===0)){
@@ -909,7 +965,7 @@ ${JSON.stringify(payload)}`;
       let materialReceipt = '';
       try {
         const currentTurn=()=>{const latest=this.get();return Boolean(this.host.alive()&&latest?.id===id&&latest.revision===revision&&latest.phase==='talking'&&latest.members.includes(author)&&!latest.stoppedMembers?.includes(author));};
-        if (currentTurn() && (reply.materialSearch || reply.copyMaterials?.length || reply.proposeKickoff)) {
+        if (currentTurn() && !this.casual(d) && (reply.materialSearch || reply.copyMaterials?.length || reply.proposeKickoff)) {
           const receipt: string[]=[];
           try {
             if(reply.materialSearch) {
@@ -969,6 +1025,8 @@ ${JSON.stringify(payload)}`;
           const proposed = d.style === 'chat' ? this.store.get<RoomMessage>('room_messages', d.proposal.id) : undefined;
           if (proposed) this.store.put('room_messages', proposed.id, { ...proposed, reactions: toggleReaction(proposed.reactions, '👍', author, true) });
           if (d.members.every(id => d!.proposal!.accepted.includes(id)||d!.proposal!.skipped?.includes(id))) this.acceptClosure(d);
+        } else if (reply.action === 'propose' && this.casual(d)) {
+          d = this.endCasualChat(d);
         } else if (reply.action === 'propose') {
           d.phase = 'closing';
           d.proposal = { id: message.id, revision: d.revision, proposer: author, accepted: [author],skipped:Object.keys(d.skippedMembers??{}) };
@@ -1038,12 +1096,18 @@ ${JSON.stringify(payload)}`;
         }
         const waitingForAnswer=this.waitingForOwner(d);
         if (waitingForAnswer) d=this.waitForOwner(d);
+        if (this.casual(d) && reply.proposeKickoff?.topic && !d.meetingSuggestion && !priorityTarget) {
+          const { topic, reason, method } = reply.proposeKickoff;
+          d = { ...d, phase: 'waiting_user', reason: '等你审核是否开会。',
+            meetingSuggestion: { topic, reason, messageId: message.id, memberId: author,
+              method: method === 'sdd' && this.host.casualSdd ? 'sdd' : 'meeting' } };
+        }
         // A chat ends on its own when every member, in turn, has nothing to add and nobody owes an answer.
         if (d.style === 'chat' && !substantive && active(d) && d.members.every(id => d!.passed?.includes(id)||d!.skippedMembers?.[id]||d!.stoppedMembers?.includes(id)||this.host.working?.(id)) && !requiredDiscussionSpeaker(d)) {
           d.phase = 'idle'; d.endedBy = 'members'; d.endedAt = new Date().toISOString(); d.reason = '大家暂时没有想接的话了，说点什么就能接着聊。';
         }
         if (d.noProgress >= Math.max(6, d.members.length * 3) && active(d)) { d.phase = 'paused'; d.proposal = undefined; d.reason = '连续多次没有新增内容，已暂停。可以补充方向后继续。'; }
-        this.save(d, message, waitingForAnswer ? {active:false,speaking:undefined} : d.style === 'chat' && substantive && active(d) ? { speaking: undefined } : {});
+        this.save(d, message, waitingForAnswer || d.meetingSuggestion?.messageId === message.id ? {active:false,speaking:undefined} : d.style === 'chat' && substantive && active(d) ? { speaking: undefined } : {});
         if (this.consumePendingFollowUp(author, message.id)) continue;
         if (d.style === 'chat' && substantive && active(d)) await this.waitChatPace(id, d.revision);
       } catch (error) {
@@ -1052,6 +1116,10 @@ ${JSON.stringify(payload)}`;
           { ...message, text: '', status: 'failed', error: (error as Error).message }); return;
       }
     }
+  }
+  private endCasualChat(d: RoomDiscussion): RoomDiscussion {
+    return { ...d, phase: 'idle', proposal: undefined, endedBy: 'members',
+      endedAt: new Date().toISOString(), reason: '先聊到这儿。你发条消息就能接着聊。' };
   }
   private acceptClosure(d:RoomDiscussion) {
     if (d.style === 'chat') {

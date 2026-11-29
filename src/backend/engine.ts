@@ -936,6 +936,8 @@ export class Engine {
   }
   private createRoomDiscussion(roomId: RoomId, store: Store) {
     return new RoomDiscussionController(store, {
+      casualRoom: roomId === "global" || roomId.startsWith("project:"),
+      casualSdd: roomId.startsWith("project:"),
       callLimits: () => this.settings.discussionCallLimits,
       alive: () => this.alive,
       busy: () =>
@@ -3373,6 +3375,8 @@ export class Engine {
         return this.discussion.interruptForOwner(params);
       case "room.question.answer":
         return this.discussion.answerOwnerQuestion(params);
+      case "room.meeting.review":
+        return this.discussion.reviewMeetingSuggestion(params);
       case "room.minutes":
         return this.discussion.requestMinutes(params ?? {});
       case "room.host":
@@ -5364,9 +5368,12 @@ export class Engine {
         session.provider === member.executor &&
         (session.memberId ?? session.provider) === member.id,
     );
-    const reportReadOnly = this.roomId.startsWith("report:");
+    const casualSpeech = (!purpose || purpose === "room-mention") &&
+      (this.roomId === "global" || this.roomId.startsWith("project:")) &&
+      this.roomStore.roomState().discussion?.style === "chat";
+    const readOnly = this.roomId.startsWith("report:") || casualSpeech;
     const allowWrite =
-      !reportReadOnly && this.settings.defaultWriteMode !== false &&
+      !readOnly && this.settings.defaultWriteMode !== false &&
       (!purpose || purpose === "room-mention");
     const targetWorkspace = this.projectRoomDirectory(this.roomId) || project.directory;
     if (existing) {
@@ -5379,7 +5386,7 @@ export class Engine {
       const staleNative =
         Boolean(purpose && existing.nativeId) ||
         Boolean(allowWrite && !existing.writeMode) ||
-        Boolean(reportReadOnly && (existing.writeMode || existing.autoApprove || (existing as { dshFullAccess?: boolean }).dshFullAccess)) ||
+        Boolean(readOnly && (existing.writeMode || existing.autoApprove || (existing as { dshFullAccess?: boolean }).dshFullAccess)) ||
         Boolean(existing.nativeId && existing.workspace !== targetWorkspace) ||
         Boolean(allowWrite && member.executor === "dsh" && existing.nativeId && !(existing as { dshFullAccess?: boolean }).dshFullAccess) ||
         contextExceeded;
@@ -5388,9 +5395,9 @@ export class Engine {
           ...existing,
           workspace: targetWorkspace,
           workspaceKind: "original" as const,
-          writeMode: reportReadOnly ? false : allowWrite ? true : existing.writeMode,
-          autoApprove: reportReadOnly ? false : allowWrite && this.settings.defaultAutoApprove !== false ? true : existing.autoApprove,
-        ...(reportReadOnly ? { dshFullAccess: false } : {}),
+          writeMode: readOnly ? false : allowWrite ? true : existing.writeMode,
+          autoApprove: readOnly ? false : allowWrite && this.settings.defaultAutoApprove !== false ? true : existing.autoApprove,
+          ...(readOnly ? { dshFullAccess: false } : {}),
           ...(allowWrite && member.executor === "dsh" ? { dshFullAccess: true } : {}),
           nativeId: undefined,
           nativeHome: undefined,
@@ -5405,9 +5412,9 @@ export class Engine {
         ...existing,
         workspace: targetWorkspace,
         workspaceKind: "original" as const,
-        writeMode: reportReadOnly ? false : allowWrite ? true : existing.writeMode,
-        autoApprove: reportReadOnly ? false : allowWrite && this.settings.defaultAutoApprove !== false ? true : existing.autoApprove,
-        ...(reportReadOnly ? { dshFullAccess: false } : {}),
+        writeMode: readOnly ? false : allowWrite ? true : existing.writeMode,
+        autoApprove: readOnly ? false : allowWrite && this.settings.defaultAutoApprove !== false ? true : existing.autoApprove,
+        ...(readOnly ? { dshFullAccess: false } : {}),
         roomId: this.roomId,
         roomThreadId: threadId,
       };
@@ -8718,6 +8725,8 @@ export class Engine {
         const first = this.memberRelayedIds.values().next().value;
         if (first) this.memberRelayedIds.delete(first);
       }
+      const discussion = store.roomState().discussion;
+      if (discussion?.style === "chat" && msg.discussionId === discussion.id) continue;
       const calls = extractMemberCrossRelays(msg.text, aliases, members);
       for (const call of calls) {
         if (("project:" + call.projectId) === roomId) continue;

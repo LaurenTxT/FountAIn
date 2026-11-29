@@ -135,7 +135,7 @@ export interface PersonalRoomChat {
   dock?:ReactNode; empty?:ReactNode;
 }
 
-export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocument, split, focus, roomId = 'global', project, personal,surface }: { snapshot: Snapshot; invoke: Invoke; onOpenSession?: (projectId: string, sessionId: string) => void; onDocument?: (target: string) => void; split?: { active: boolean; toggle: () => void }; focus?: RoomFocus; roomId?: RoomId; project?: ProjectRoomChat; personal?:PersonalRoomChat;surface?:RoomSurface }) {
+export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocument, onOpenSdd, split, focus, roomId = 'global', project, personal,surface }: { snapshot: Snapshot; invoke: Invoke; onOpenSession?: (projectId: string, sessionId: string) => void; onDocument?: (target: string) => void; onOpenSdd?: (topic: string) => void; split?: { active: boolean; toggle: () => void }; focus?: RoomFocus; roomId?: RoomId; project?: ProjectRoomChat; personal?:PersonalRoomChat;surface?:RoomSurface }) {
   const global = roomId === 'global';
   // Every room call names its room; the tea room keeps the old unscoped form.
   const invoke = useCallback(<T,>(method: string, params?: unknown, success?: string) => rawInvoke<T>(method, global || !method.startsWith('room.') ? params : { ...(params as Record<string, unknown> | undefined), roomId }, success), [rawInvoke, global, roomId]) as Invoke;
@@ -182,6 +182,18 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   });
   const choosePace = (ms: number) => { setPaceMs(ms); try { localStorage.setItem(PACE_KEY, String(ms)); } catch {} };
   const discussion = state.mode === 'discuss' ? state.discussion : undefined;
+  const meetingSuggestion = discussion?.style === 'chat' ? discussion.meetingSuggestion : undefined;
+  const [reviewingMeeting, setReviewingMeeting] = useState(false);
+  async function reviewMeeting(approve: boolean) {
+    if (!discussion || !meetingSuggestion || reviewingMeeting) return;
+    setReviewingMeeting(true);
+    try {
+      const result = await invoke<{ method?: 'meeting' | 'sdd' }>('room.meeting.review', {
+        discussionId: discussion.id, messageId: meetingSuggestion.messageId, approve,
+      });
+      if (result.method === 'sdd') onOpenSdd?.(meetingSuggestion.topic);
+    } catch {} finally { setReviewingMeeting(false); }
+  }
   const ownerQuestions=pendingOwnerQuestions(discussion);
   const [questionDialog,setQuestionDialog]=useState<{discussionId:string;questionId?:string;memberId:string;quote?:RoomMessage;text:string}>();
   const [questionBusy,setQuestionBusy]=useState(false),[questionError,setQuestionError]=useState(''),[questionContextOpen,setQuestionContextOpen]=useState(false);
@@ -227,7 +239,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   const minutesMembers=team.members.filter(m=>discussion?.members.includes(m.id)&&ready(m.executor));
   async function openMinutes(){if(!discussion)return;const saved=discussion;setMinutesBusy(true);setMinutesError('');try{let lead:string|undefined;if(roomId.startsWith('project:')){const data=await rawInvoke<{flow?:{leadMemberId:string};overview?:{stage?:{leadMemberId?:string}}}>('projectFlow.get',{projectId:roomId.slice(8)});lead=data.overview?.stage?.leadMemberId??data.flow?.leadMemberId;}const candidates=saved.members.filter(id=>minutesMembers.some(m=>m.id===id));setMinutesDialog({discussionId:saved.id,revision:saved.revision,memberId:lead&&candidates.includes(lead)?lead:candidates[0]??'',interrupt:state.active});}catch{}finally{setMinutesBusy(false);}}
   async function confirmMinutes(){if(!minutesDialog)return;setMinutesBusy(true);setMinutesError('');try{await invoke('room.minutes',{discussionId:minutesDialog.discussionId,revision:minutesDialog.revision,memberId:minutesDialog.memberId});setMinutesDialog(undefined);}catch(e){setMinutesError((e as Error).message);}finally{setMinutesBusy(false);}}
-  useEffect(() => { if (discussion) { const chat = discussion.style === 'chat'; setMode(chat ? 'chat' : 'meeting'); setInvited([...new Set([...discussion.members,...(state.restingMemberIds ?? [])])]); setHandRaise(Boolean(discussion.handRaise));setHostPick(discussion.hostPick!==false); } }, [discussion?.id]);
+  useEffect(() => { if (discussion) { const chat = discussion.style === 'chat'; setMode(chat ? 'chat' : 'meeting'); setInvited([...new Set([...discussion.members,...(state.restingMemberIds ?? [])])]); setHandRaise(Boolean(discussion.handRaise));setHostPick(discussion.hostPick!==false); } }, [discussion?.id, discussion?.style]);
   const [sending, setSending] = useState(false), [busy, setBusy] = useState(false),[stopping,setStopping]=useState(false);
   const [archiveId, setArchiveId] = useState<string>();
   const [panel, setPanel] = useState(false), [newTopic, setNewTopic] = useState<{ from?: RoomThread } | null>(null);
@@ -878,6 +890,15 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       onAnswer={openAnswer}
       onHost={id=>void chooseHand('member',id)} onMention={member => quickMention(member.name)}
       onPause={() => void invoke('room.pause').catch(() => {})} onResume={() => void resumeDiscussion()} onEnd={() => void endDiscussion()} />}
+    {!archived && !personal && !surface?.readOnly && meetingSuggestion && <div className="meeting-card decision-card">
+      <div className="decision-card-head"><strong>{meetingSuggestion.method === 'sdd' ? '建议转入 SDD' : '建议转入开会'}</strong><span>{team.get(meetingSuggestion.memberId)?.name}</span></div>
+      <p className="decision-reason">{meetingSuggestion.topic}</p>
+      {meetingSuggestion.reason && <p>{meetingSuggestion.reason}</p>}
+      <div className="round-actions">
+        <button type="button" className="button small primary" disabled={reviewingMeeting || state.active} onClick={() => void reviewMeeting(true)}>{meetingSuggestion.method === 'sdd' ? '同意，打开 SDD' : '同意，开会'}</button>
+        <button type="button" className="button small secondary" disabled={reviewingMeeting || state.active} onClick={() => void reviewMeeting(false)}>先不转</button>
+      </div>
+    </div>}
     </div>
     <div className="room-stage-layout">
     <div className="room-stage-main">
@@ -1059,7 +1080,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           {personal?.composerControls?.(room)}
           {!personal&&<div className="composer-mode">
             <div className="segmented" role="radiogroup" aria-label="聊天方式">
-              <button type="button" role="radio" aria-checked={mode === 'chat'} className={mode === 'chat' ? 'selected' : ''} disabled={state.active} onClick={() => setMode('chat')} title="大家自由接话，不限次数">闲聊</button>
+              <button type="button" role="radio" aria-checked={mode === 'chat'} className={mode === 'chat' ? 'selected' : ''} disabled={state.active} onClick={() => setMode('chat')} title={global || project ? '自由聊想法，转开会前由你审核' : '大家自由接话'}>闲聊</button>
               <button type="button" role="radio" aria-checked={mode === 'meeting'} className={mode === 'meeting' ? 'selected' : ''} disabled={state.active} onClick={() => setMode('meeting')} title="每人回答一次后等你；点纪要结束">开会</button>
             </div>
             {mode === 'chat' && <button type="button" className="composer-pace-pill" onClick={() => choosePace(paceMs === 0 ? 6000 : paceMs === 6000 ? 12000 : 0)} title="点击切换闲聊阅读缓冲节奏（快 → 6s → 12s）；打字时 AI 自动让行">{paceMs === 0 ? '节奏 · 快' : `节奏 · ${paceMs / 1000}s`}</button>}
