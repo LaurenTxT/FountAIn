@@ -146,8 +146,8 @@ export function ProjectDocument({ selection, invoke, onClose }: {
         />
       ) : preview.document ? <>
         {preview.document.truncated && <p className="doc-truncated-note">文件较长，仅预览开头（暂不支持在线编辑）。可用外部应用查看全文。</p>}
-        {preview.document.language === 'markdown' ? <Markdown text={preview.document.content}/> : <pre>{preview.document.content}</pre>}
-      </> : preview.openable ? <p>可用系统应用查看此文件。</p> : null)}
+        {preview.document.content.length === 0 ? <p role="status">这是一个空文件。</p> : preview.document.language === 'markdown' ? <Markdown text={preview.document.content}/> : <pre>{preview.document.content}</pre>}
+      </> : preview.directory ? <p>这是一个文件夹，可点击“打开位置”查看内容。</p> : <p>{preview.openable ? '可用系统应用查看此文件。' : '此格式暂不支持内嵌预览，可点击“打开位置”查看文件。'}</p>)}
     </div>
   </aside>;
 }

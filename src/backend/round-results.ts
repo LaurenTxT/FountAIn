@@ -5,7 +5,7 @@ import type { Store } from './store';
 import type { Project } from '../shared/types';
 import { FlowError, type Round, type Integration, type Acceptance, type FlowArtifact } from '../shared/project-flow';
 import type { ResultPreview, RoundResults } from '../shared/round-results';
-import { OPENABLE_DOCUMENT, projectFileLink } from '../shared/round-results';
+import { OPENABLE_DOCUMENT, TEXT_DOCUMENT, projectFileLink } from '../shared/round-results';
 import { FlowArtifacts } from './project-flow-artifacts';
 import type { ApplyJournal } from './project-flow-apply';
 import { scopePath, text } from '../shared/project-flow-protocol';
@@ -88,7 +88,7 @@ export class RoundResultReader {
       const bytes = await fs.readFile(target);
       const valid = ext === '.png' ? bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) : ['.jpg','.jpeg'].includes(ext) ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 : ext === '.gif' ? /^GIF8[79]a/.test(bytes.subarray(0,6).toString()) : bytes.subarray(0,4).toString() === 'RIFF' && bytes.subarray(8,12).toString() === 'WEBP';
       if (valid) { result.kind = 'image'; result.imageUrl = `data:${mime[ext]};base64,${bytes.toString('base64')}`; }
-    } else if (/\.(?:txt|md|json|ya?ml|csv|log|[cm]?js|jsx|ts|tsx|py|html?|css|svg|xml|ps1|sh|bat|cmd|toml|ini|sql|rs|go|java|c|h|cpp)$/i.test(name)) {
+    } else if (TEXT_DOCUMENT.test(name)) {
       const read = await readArtifact(root, name);
       Object.assign(result, read, { kind: 'text', content: redact(read.content) });
     }
@@ -117,7 +117,7 @@ export class RoundResultReader {
       const info = await fs.stat(realTarget);
       if (!info.isFile() && !info.isDirectory()) throw new FlowError('NOT_FILE', '请选择项目内的文件或文件夹。');
       const openable = info.isFile() && OPENABLE_DOCUMENT.test(target) && OPENABLE_DOCUMENT.test(realTarget);
-      const document = openable && /\.(?:txt|md|json|ya?ml|csv|log)$/i.test(relativePath) ?
+      const document = info.isFile() && TEXT_DOCUMENT.test(target) && TEXT_DOCUMENT.test(realTarget) ?
         await readArtifact(root, relativePath) : undefined;
       return { relativePath, openable, directory: info.isDirectory(), document: document && { ...document, content: redact(document.content) } };
     } catch (error) {

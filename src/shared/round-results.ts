@@ -33,6 +33,8 @@ export interface ReportSystemNote {
 }
 export const RESULT_READS = ['projectFlow.round.results', 'projectFlow.round.preview'] as const;
 export const OPENABLE_DOCUMENT = /\.(?:txt|md|json|ya?ml|csv|log|png|jpe?g|webp|gif|pdf|docx|xlsx|pptx|mp4|zip)$/i;
+/** Files displayed as text; script previews do not enable system execution. */
+export const TEXT_DOCUMENT = /\.(?:txt|md|json|ya?ml|csv|log|[cm]?js|jsx|ts|tsx|py|html?|css|svg|xml|ps1|sh|bat|cmd|toml|ini|sql|rs|go|java|c|h|cpp)$/i;
 
 /** Normalize local Markdown targets without allowing network URLs or UNC shares. */
 export function projectFileLink(target: string): string | undefined {
