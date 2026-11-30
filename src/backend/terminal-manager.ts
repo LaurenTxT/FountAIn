@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -12,6 +12,7 @@ import type {
   TerminalTabSummary,
 } from '../shared/workspace-tools';
 import type { Store } from './store';
+import { resolveSafePath } from './security';
 
 const MAX_BUFFER_CHARS = 240_000;
 
@@ -247,21 +248,24 @@ export class TerminalManager {
 
   create(params: {
     projectId: string;
+    relativeDirectory?: string;
     title?: string;
     initialCommand?: string;
     cols?: number;
     rows?: number;
   }): TerminalTabSummary {
     const project = this.project(params.projectId);
+    const cwd = resolveSafePath(project.directory, params.relativeDirectory ?? '.');
+    if (!existsSync(cwd) || !statSync(cwd).isDirectory()) throw new Error('终端目录不存在，请选择项目内的文件夹。');
     const existingCount = this.list(project.id).length;
     const title = params.title?.trim() || `PowerShell ${existingCount + 1}`;
     const isWin = process.platform === 'win32';
     return this.spawnInApp({
       projectId: project.id,
-      cwd: project.directory,
+      cwd,
       title,
       kind: 'shell',
-      file: isWin ? 'powershell.exe' : process.env.SHELL || '/bin/bash',
+      file: isWin ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : process.env.SHELL || '/bin/bash',
       args: isWin ? ['-NoLogo'] : ['-i'],
       cols: params.cols,
       rows: params.rows,

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type CSSProperties, type Dispatch, type ReactNode, type DragEvent } from 'react';
-import { ChevronDown, ChevronRight, Columns2, FileCode2, Folder, FolderOpen, LoaderCircle, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Pencil, RefreshCw, Rows2, Save, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Columns2, FileCode2, Folder, FolderOpen, LoaderCircle, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Pencil, RefreshCw, Rows2, Save, Terminal, X } from 'lucide-react';
 import { Markdown } from './Markdown';
 import type { Invoke } from './ui';
-import type { ProjectTreeEntry } from '../shared/workspace-tools';
+import type { ProjectTreeEntry, TerminalTabSummary } from '../shared/workspace-tools';
+import { WorkspaceTerminalPanel } from './workspace-terminal-panel';
 import { documentDirty, documentKey, documentWorkspaceReducer, initialDocumentWorkspace, type DocumentAction, type DocumentPreview, type DocumentSelection, type OpenDocument } from './document-workspace-state';
 import './document-workspace.css';
 
@@ -115,6 +116,9 @@ function DocumentWorkspace({ selection, invoke, onClose }: { selection: Document
   const [state, dispatch] = useReducer(documentWorkspaceReducer, undefined, initialDocumentWorkspace);
   const stateRef = useRef(state); stateRef.current = state;
   const [expanded, setExpanded] = useState(false), [treeOpen, setTreeOpen] = useState(true), [treeWidth, setTreeWidth] = useState(180), [sizes, setSizes] = useState<Record<number, number>>({});
+  const [terminal, setTerminal] = useState<{ id: string; directory: string }>();
+  const [terminalOpen, setTerminalOpen] = useState(false), [terminalBusy, setTerminalBusy] = useState(false), [terminalError, setTerminalError] = useState(''), [terminalHeight, setTerminalHeight] = useState(260);
+  const terminalRequests = useRef(false);
   const requested = useRef(new Map<string, symbol>()), alive = useRef(true), saves = useRef(new Set<string>());
   const active = state.groups.find(group => group.id === state.activeGroup)?.active;
   useEffect(() => { dispatch({ type: 'open', targets: [selection.target], edit: selection.edit }); }, [selection]);
@@ -168,6 +172,18 @@ function DocumentWorkspace({ selection, invoke, onClose }: { selection: Document
     catch { /* Ignore non-editor drops. */ }
   }
   const activeTarget = active ? state.documents[active]?.preview?.relativePath ?? state.documents[active]?.target : undefined;
+  const activePreview = active ? state.documents[active]?.preview : undefined;
+  const relativePath = activePreview?.relativePath.replaceAll('\\', '/');
+  const currentDirectory = activePreview?.directory ? relativePath ?? '.' : relativePath?.split('/').slice(0, -1).join('/') || '.';
+  async function openTerminal() {
+    if (terminalRequests.current) return;
+    terminalRequests.current = true; setTerminalBusy(true); setTerminalError('');
+    try {
+      const tab = await invoke<TerminalTabSummary>('project.terminal.create', { projectId: selection.projectId, relativeDirectory: currentDirectory, title: currentDirectory === '.' ? 'PowerShell · 项目目录' : `PowerShell · ${currentDirectory}` });
+      if (alive.current) { setTerminal({ id: tab.id, directory: currentDirectory }); setTerminalOpen(true); }
+    } catch (error) { if (alive.current) setTerminalError((error as Error).message); }
+    finally { terminalRequests.current = false; if (alive.current) setTerminalBusy(false); }
+  }
   return <aside className={`project-document doc-workspace ${expanded ? 'is-expanded' : ''}`} aria-label="项目文件工作区">
     <header className="doc-workspace-header"><div className="doc-workspace-title"><button className="icon-button" title={treeOpen ? '收起资源管理器' : '展开资源管理器'} aria-label={treeOpen ? '收起资源管理器' : '展开资源管理器'} onClick={() => setTreeOpen(!treeOpen)}>{treeOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}</button><strong>文件</strong><span>{Object.keys(state.documents).length}</span></div>
       <div className="doc-workspace-actions"><button className="icon-button" aria-label="左右分屏" title="左右分屏：在另一组打开当前文件" onClick={() => split('columns')}><Columns2 size={15} /></button><button className="icon-button" aria-label="上下分屏" title="上下分屏：在另一组打开当前文件" onClick={() => split('rows')}><Rows2 size={15} /></button>{state.groups.length > 1 && <button className="button small quiet" onClick={() => { dispatch({ type: 'merge' }); setSizes({}); }}>合并</button>}<button className="icon-button" aria-label={expanded ? '还原文件区' : '放大文件区'} title={expanded ? '还原文件区' : '放大文件区'} onClick={() => setExpanded(!expanded)}>{expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button><button className="icon-button" aria-label="关闭文件区" disabled={Object.values(state.documents).some(doc => doc.saving)} title="关闭文件区，返回工作面板" onClick={closeWorkspace}><X size={16} /></button></div>
@@ -191,5 +207,9 @@ function DocumentWorkspace({ selection, invoke, onClose }: { selection: Document
             const first = Math.max(0.25, Math.min(a + b - 0.25, a + delta / Math.max(total, 1) * sum)); return { ...old, [group.id]: first, [next.id]: a + b - first };
           })} />}</div>)}
       </div></div>
+    {terminalOpen && terminal && <><EditorSeparator direction="rows" label="调整底部终端高度" onResize={(delta, height) => setTerminalHeight(old => Math.max(160, Math.min(height * 0.75, old - delta)))} />
+      <section className="doc-bottom-terminal" aria-label="当前目录终端" style={{ height: terminalHeight }}><div className="doc-terminal-caption"><span title={terminal.directory}>终端 · {terminal.directory === '.' ? '项目目录' : terminal.directory}</span><button className="icon-button" aria-label="收起底部终端" title="收起终端（进程继续运行）" onClick={() => setTerminalOpen(false)}><X size={13} /></button></div><WorkspaceTerminalPanel project={{ id: selection.projectId }} roomId={`project:${selection.projectId}`} roster={[]} invoke={invoke} focusTerminalId={terminal.id} defaultDirectory={terminal.directory} /></section></>}
+    {terminalError && <p className="doc-file-error" role="alert">{terminalError}</p>}
+    <footer className="doc-workspace-footer"><button className="button small quiet" disabled={terminalBusy || !activePreview} title={`在底部终端打开：${currentDirectory}`} onClick={() => void openTerminal()}>{terminalBusy ? <LoaderCircle size={13} className="spin" /> : <Terminal size={13} />}在终端打开当前目录</button><span title={currentDirectory}>{currentDirectory === '.' ? '项目目录' : currentDirectory}</span></footer>
   </aside>;
 }

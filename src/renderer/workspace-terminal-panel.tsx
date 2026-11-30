@@ -29,12 +29,14 @@ export function WorkspaceTerminalPanel({
   roster,
   invoke,
   focusTerminalId,
+  defaultDirectory,
 }: {
-  project: Project;
+  project: Pick<Project, 'id'>;
   roomId: RoomId;
   roster: string[];
   invoke: Invoke;
   focusTerminalId?: string;
+  defaultDirectory?: string;
 }) {
   const team = useTeam();
   const [tabs, setTabs] = useState<TerminalTabSummary[]>([]);
@@ -220,6 +222,7 @@ export function WorkspaceTerminalPanel({
       const { cols, rows } = currentDims();
       const created = await invoke<TerminalTabSummary>('project.terminal.create', {
         projectId: project.id,
+        relativeDirectory: defaultDirectory,
         title,
         initialCommand,
         cols,
@@ -374,7 +377,7 @@ export function WorkspaceTerminalPanel({
                 type="button"
                 className="icon-button"
                 title="把终端最近输出/报错发给会议室成员排查"
-                disabled={sendingError}
+                disabled={sendingError || roster.length === 0}
                 onClick={() => void sendTerminalTailToAgent()}
               >
                 {sendingError ? <LoaderCircle size={12} className="spin" /> : <Sparkles size={13} />}

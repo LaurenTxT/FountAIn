@@ -52,5 +52,11 @@
 .doc-empty-group { display: grid; place-content: center; justify-items: center; gap: 8px; flex: 1; padding: 20px; text-align: center; color: var(--ink-3); }
 .doc-empty-group p { margin: 0; font-size: 13px; }
 .doc-empty-group small { max-width: 230px; font-size: 11px; }
+.doc-workspace-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 5px 8px; border-top: 1px solid var(--line); flex-shrink: 0; }
+.doc-workspace-footer > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-size: 11px; }
+.doc-bottom-terminal { flex: 0 0 auto; min-height: 160px; max-height: 70%; display: flex; flex-direction: column; overflow: hidden; }
+.doc-terminal-caption { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 8px; border-bottom: 1px solid var(--line); color: var(--ink-3); font-size: 11px; }
+.doc-terminal-caption > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.doc-bottom-terminal > .wt-term-panel { flex: 1; min-height: 0; }
 @container (min-width: 650px) { .doc-editor-toolbar > .doc-rel-path { flex: 1; } }
 @media (max-width: 860px) { .doc-workspace { min-height: 420px; } .doc-workspace.is-expanded { inset: 8px; min-height: 0; } }

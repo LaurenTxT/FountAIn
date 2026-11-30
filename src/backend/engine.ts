@@ -3022,6 +3022,7 @@ export class Engine {
         case "project.terminal.create":
           return this.terminals.create({
             projectId,
+            relativeDirectory: params?.relativeDirectory !== undefined ? String(params.relativeDirectory) : undefined,
             title: params?.title ? String(params.title) : undefined,
             initialCommand: params?.initialCommand ? String(params.initialCommand) : undefined,
             cols: params?.cols !== undefined ? Number(params.cols) : undefined,
