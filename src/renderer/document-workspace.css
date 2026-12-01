@@ -58,5 +58,14 @@
 .doc-terminal-caption { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 8px; border-bottom: 1px solid var(--line); color: var(--ink-3); font-size: 11px; }
 .doc-terminal-caption > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .doc-bottom-terminal > .wt-term-panel { flex: 1; min-height: 0; }
+.doc-numbered-code, .doc-numbered-editor { flex: 1; min-height: 0; min-width: 0; font: 400 12.5px/20px var(--mono, ui-monospace, monospace); tab-size: 4; }
+.doc-numbered-code { display: grid; grid-template-columns: calc(var(--gutter-width) + 20px) minmax(max-content, 1fr); align-content: start; overflow: auto; }
+.doc-numbered-code > pre, .doc-numbered-editor .doc-line-numbers { margin: 0; padding: 12px 10px; border: 0; border-radius: 0; font: inherit; white-space: pre; }
+.doc-line-numbers { text-align: right; color: var(--ink-3); background: var(--surface); user-select: none; pointer-events: none; }
+.doc-numbered-code > .doc-line-numbers { position: sticky; left: 0; border-right: 1px solid var(--line); }
+.doc-numbered-code > .doc-source-text { color: var(--ink); background: var(--surface); }
+.doc-numbered-editor { display: flex; overflow: hidden; }
+.doc-gutter-viewport { flex: 0 0 calc(var(--gutter-width) + 20px); min-height: 0; overflow: hidden; border-right: 1px solid var(--line); background: var(--surface); }
+.doc-workspace .doc-numbered-editor .doc-editor-textarea { min-width: 0; min-height: 0; padding: 12px 10px; margin: 0; font: inherit; tab-size: inherit; border: 0; }
 @container (min-width: 650px) { .doc-editor-toolbar > .doc-rel-path { flex: 1; } }
 @media (max-width: 860px) { .doc-workspace { min-height: 420px; } .doc-workspace.is-expanded { inset: 8px; min-height: 0; } }
