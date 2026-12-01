@@ -365,7 +365,8 @@ p, li, dd, small { text-wrap: pretty; }
 .oq-card-meta small { font-size: var(--fs-sm); color: var(--ink-3); line-height: 1.25; }
 .oq-progress { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: color-mix(in srgb, var(--m, var(--focus)) 16%, transparent); color: var(--m-ink, var(--focus)); }
 .oq-ctx-toggle { flex: none; font-size: var(--fs-sm); }
-.oq-question-text { margin: 0; font-size: 14.5px; line-height: 1.65; color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+.oq-question-text { margin: 0; font-size: 14.5px; line-height: 1.65; color: var(--ink); overflow-wrap: anywhere; }
+.oq-question-text > :last-child { margin-bottom: 0; }
 .oq-context { margin-top: 2px; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--surface) 75%, transparent); border: 1px solid var(--line); }
 .oq-context-label { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 600; color: var(--ink-3); letter-spacing: .02em; }
 .oq-context-content { min-width: 0; max-height: min(42vh, 420px); overflow: auto; scrollbar-gutter: stable; font-size: var(--fs-sm); line-height: 1.55; color: var(--ink-2); }

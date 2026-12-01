@@ -1164,7 +1164,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                 {hasMoreQuestions && activeIndex >= 0 && <span className="oq-progress">{activeIndex + 1} / {ownerQuestions.length}</span>}
                 {showContextToggle && <button type="button" className="link-button oq-ctx-toggle" onClick={() => setQuestionContextOpen(v => !v)}>{questionContextOpen ? '收起原发言' : '查看原发言'}</button>}
               </div>
-              <p className="oq-question-text">{activeQuestion?.text ?? '这条问题已处理。'}</p>
+              <Markdown className="oq-question-text" text={activeQuestion?.text ?? '这条问题已处理。'} onDocument={onDocument}/>
               {questionContextOpen && sourceMessage && <div className="oq-context">
                 <span className="oq-context-label">原发言上下文</span>
                 <Markdown className="oq-context-content" text={sourceMessage.text} onDocument={onDocument}/>
