@@ -1167,7 +1167,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               <p className="oq-question-text">{activeQuestion?.text ?? '这条问题已处理。'}</p>
               {questionContextOpen && sourceMessage && <div className="oq-context">
                 <span className="oq-context-label">原发言上下文</span>
-                <p>{sourceMessage.text.slice(0, 600)}{sourceMessage.text.length > 600 ? '…' : ''}</p>
+                <p>{sourceMessage.text}</p>
               </div>}
             </div>
             {quickChoices.length > 0 && <div className="oq-choices" role="group" aria-label="快捷选项">
@@ -1185,7 +1185,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               <option value="">不引用</option>
               {quoteOptions.map(item=><option value={item.id} key={item.id}>{name(item)}：{item.text.replace(/\s+/g,' ').slice(0,65)}</option>)}
             </select></label>
-            {questionDialog.quote&&<div className="oq-card"><p className="oq-question-text">{name(questionDialog.quote)}：{questionDialog.quote.text.slice(0,350)}</p></div>}
+            {questionDialog.quote&&<div className="oq-context"><span className="oq-context-label">{name(questionDialog.quote)} · 引用原发言</span><p>{questionDialog.quote.text}</p></div>}
           </>}
           <form id="owner-question-form" onSubmit={event=>{event.preventDefault();void submitQuestion();}}>
             <label className="field oq-field">
