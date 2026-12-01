@@ -425,12 +425,11 @@ section.lead-picker > .lead-picker-note:focus { outline: none; border-color: var
 .completion-remaining ul { margin: 2px 0 0; padding-left: 18px; }
 /* Program reasons may list items on separate lines. */
 .meeting-alert p, .task-meta.bad, .decision-reason, .progress-flow-summary { white-space: pre-line; }
-.study-room-documents pre {
+.study-room-document-content {
   margin: 10px 0 18px;
   padding: 12px;
   max-height: 30vh;
   overflow: auto;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
@@ -438,6 +437,7 @@ section.lead-picker > .lead-picker-note:focus { outline: none; border-color: var
   color: var(--ink);
   font: var(--fs-md)/1.55 var(--font);
 }
+.study-room-document-content > :last-child { margin-bottom: 0; }
 
 .flow-hud {
   display: flex;
