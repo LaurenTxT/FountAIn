@@ -65,7 +65,9 @@ const LATEX_SYMBOLS: Record<string, string> = {
   le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', approx: '≈', equiv: '≡', sim: '∼',
   to: '→', rightarrow: '→', leftarrow: '←', Rightarrow: '⇒', Leftarrow: '⇐', iff: '⇔', Leftrightarrow: '⇔', mapsto: '↦',
   in: '∈', notin: '∉', subset: '⊂', subseteq: '⊆', supset: '⊃', supseteq: '⊇', cup: '∪', cap: '∩', setminus: '∖',
-  emptyset: '∅', varnothing: '∅', forall: '∀', exists: '∃', neg: '¬', lnot: '¬', land: '∧', lor: '∨',
+  emptyset: '∅', varnothing: '∅', forall: '∀', exists: '∃', nexists: '∄', neg: '¬', lnot: '¬', not: '¬', land: '∧', lor: '∨',
+  sqcup: '⊔', sqcap: '⊓', bigcup: '⋃', bigcap: '⋂', star: '⋆', circ: '∘', vdash: '⊢', dashv: '⊣',
+  implies: '⇒', leftrightarrow: '↔', lvert: '|', rvert: '|',
   times: '×', cdot: '·', pm: '±', mp: '∓', div: '÷', infty: '∞', partial: '∂', nabla: '∇',
   sum: '∑', prod: '∏', int: '∫', sqrt: '√', langle: '⟨', rangle: '⟩', lceil: '⌈', rceil: '⌉', lfloor: '⌊', rfloor: '⌋',
   dots: '…', ldots: '…', cdots: '⋯', vdots: '⋮', mid: '∣',
@@ -76,12 +78,15 @@ const LATEX_SYMBOLS: Record<string, string> = {
   mathbb: '',
 };
 
+const LATEX_LITERAL_ESCAPES: Record<string, string> = { '{': '\uE000', '}': '\uE001', '_': '\uE002', '^': '\uE003' };
+const LATEX_LITERAL_VALUES = Object.fromEntries(Object.entries(LATEX_LITERAL_ESCAPES).map(([value, escaped]) => [escaped, value]));
+
 function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
   const s = expr
     .replace(/\\(?:text|mathrm|operatorname|mathbf|mathit|mathsf|mathtt|mathcal|mathbb)\{([^{}]*)\}/g, '$1')
     .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)')
     .replace(/\\([a-zA-Z]+)/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
-    .replace(/\\([{}_^%$&#])/g, '$1')
+    .replace(/\\([{}_^%$&#])/g, (_, literal: string) => LATEX_LITERAL_ESCAPES[literal] ?? literal)
     .replace(/\\[,;:! ]/g, ' ');
 
   const out: ReactNode[] = [];
@@ -92,6 +97,18 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
 
   while (i < s.length) {
     const ch = s[i];
+    if (ch in LATEX_LITERAL_VALUES) { buf += LATEX_LITERAL_VALUES[ch]; i++; continue; }
+    const decoration = s.slice(i).match(/^\\(overline|underline|dot)\s*\{/);
+    if (decoration) {
+      flush();
+      let depth = 1, j = i + decoration[0].length;
+      const start = j;
+      while (j < s.length && depth > 0) { if (s[j] === '{') depth++; else if (s[j] === '}') depth--; if (depth > 0) j++; }
+      if (depth === 0) {
+        out.push(<span key={`${keyPrefix}-d-${k++}`} className={`md-math-${decoration[1]}`}>{renderLatexNodes(s.slice(start, j), `${keyPrefix}-d-${k}`)}</span>);
+        i = j + 1; continue;
+      }
+    }
     if ((ch === '_' || ch === '^') && i + 1 < s.length) {
       flush();
       const tag = ch === '_' ? 'sub' : 'sup';
@@ -142,7 +159,7 @@ function renderInlineCode(code: string, keyPrefix: string): ReactNode {
   return <code key={keyPrefix}>{parts}</code>;
 }
 
-const INLINE = /(`+)([^`]+?)\1|\$\$([^$\n]+?)\$\$|\$([^$\n]+?)\$|\*\*([^*]+?)\*\*|__([^_]+?)__|~~([^~]+?)~~|\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
+const INLINE = /(`+)([^`]+?)\1|\$\$([^$\n]+?)\$\$|\$([^$\n]+?)\$|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
 type DocumentLink = (target: string) => void;
 export function inline(text: string, key = 'i', onDocument?: DocumentLink): ReactNode[] {
   // A fresh pattern per call: nested emphasis recurses, and a shared global regex would lose its place.
