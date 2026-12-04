@@ -34,3 +34,21 @@ test('source code, currency and ordinary nested emphasis retain their meaning', 
   assert.ok(render('$100$').includes('$100$'));
   assert.ok(render('**bold *italic* text**').includes('<strong>bold <em>italic</em> text</strong>'));
 });
+
+test('long arrow commands render in formulas, bold lists and inline math code', () => {
+  const commands: Record<string, string> = {
+    longrightarrow: '⟶', longleftarrow: '⟵', longleftrightarrow: '⟷',
+    Longrightarrow: '⟹', Longleftarrow: '⟸', Longleftrightarrow: '⟺', longmapsto: '⟼',
+    gets: '←', impliedby: '⇐',
+  };
+  for (const [command, symbol] of Object.entries(commands)) {
+    for (const text of [`$A \\${command} B$`, `- **Accept $\\${command}$ Halt**`, '`$A \\' + command + ' B$`']) {
+      const html = render(text);
+      assert.ok(html.includes(symbol), command);
+      assert.ok(!html.includes('\\' + command), command);
+    }
+  }
+  assert.ok(render('`\\Longleftrightarrow`').includes('<code>\\Longleftrightarrow</code>'));
+  assert.ok(render(String.raw`- **Accept $w$ \Longleftrightarrow halt**`).includes('⟺'));
+  assert.ok(render(String.raw`C:\Longleftrightarrow\example.txt`).includes('C:\\Longleftrightarrow\\example.txt'));
+});

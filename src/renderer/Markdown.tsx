@@ -64,6 +64,9 @@ export function parseBlocks(source: string): Block[] {
 const LATEX_SYMBOLS: Record<string, string> = {
   le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', approx: '≈', equiv: '≡', sim: '∼',
   to: '→', rightarrow: '→', leftarrow: '←', Rightarrow: '⇒', Leftarrow: '⇐', iff: '⇔', Leftrightarrow: '⇔', mapsto: '↦',
+  longrightarrow: '⟶', longleftarrow: '⟵', longleftrightarrow: '⟷',
+  Longrightarrow: '⟹', Longleftarrow: '⟸', Longleftrightarrow: '⟺', longmapsto: '⟼',
+  gets: '←', impliedby: '⇐',
   in: '∈', notin: '∉', subset: '⊂', subseteq: '⊆', supset: '⊃', supseteq: '⊇', cup: '∪', cap: '∩', setminus: '∖',
   emptyset: '∅', varnothing: '∅', forall: '∀', exists: '∃', nexists: '∄', neg: '¬', lnot: '¬', not: '¬', land: '∧', lor: '∨',
   sqcup: '⊔', sqcap: '⊓', bigcup: '⋃', bigcap: '⋂', star: '⋆', circ: '∘', vdash: '⊢', dashv: '⊣',
@@ -80,6 +83,9 @@ const LATEX_SYMBOLS: Record<string, string> = {
 
 const LATEX_LITERAL_ESCAPES: Record<string, string> = { '{': '\uE000', '}': '\uE001', '_': '\uE002', '^': '\uE003' };
 const LATEX_LITERAL_VALUES = Object.fromEntries(Object.entries(LATEX_LITERAL_ESCAPES).map(([value, escaped]) => [escaped, value]));
+// Members sometimes place a long-arrow command between separate inline formulas.
+// Only text nodes are normalized, so literal code and Windows paths remain intact.
+const PROSE_LONG_ARROW = /(?<![\w:\\/])\\(Longleftrightarrow|Longrightarrow|Longleftarrow|longleftrightarrow|longrightarrow|longleftarrow|longmapsto)\b/g;
 
 function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
   const s = expr
@@ -198,7 +204,7 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink): Reac
     last = pattern.lastIndex;
   }
   if (last < text.length) nodes.push(text.slice(last));
-  return nodes.flatMap<ReactNode>((node, index) => typeof node === 'string' ? node.split('\n').flatMap((part, line) => line ? [<br key={`${key}-br-${index}-${line}`} />, part] : [part]) : [node]);
+  return nodes.flatMap<ReactNode>((node, index) => typeof node === 'string' ? node.replace(PROSE_LONG_ARROW, (_, command: string) => LATEX_SYMBOLS[command]).split('\n').flatMap((part, line) => line ? [<br key={`${key}-br-${index}-${line}`} />, part] : [part]) : [node]);
 }
 
 /** Plain one-line text for previews: markdown punctuation removed. */
