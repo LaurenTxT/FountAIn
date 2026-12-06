@@ -11,6 +11,7 @@ import type { ApplyJournal } from './project-flow-apply';
 import { scopePath, text } from '../shared/project-flow-protocol';
 import { readArtifact, workspaceFingerprint } from './workspace';
 import { redact, resolveSafePath } from './security';
+import { readEmbeddedDocument } from './document-preview';
 
 async function digest(file: string) {
   const hash = createHash('sha256');
@@ -119,7 +120,8 @@ export class RoundResultReader {
       const openable = info.isFile() && OPENABLE_DOCUMENT.test(target) && OPENABLE_DOCUMENT.test(realTarget);
       const document = info.isFile() && TEXT_DOCUMENT.test(target) && TEXT_DOCUMENT.test(realTarget) ?
         await readArtifact(root, relativePath) : undefined;
-      return { relativePath, openable, directory: info.isDirectory(), document: document && { ...document, content: redact(document.content) } };
+      const embedded = info.isFile() && !document ? await readEmbeddedDocument(realTarget, info.size) : {};
+      return { relativePath, openable, directory: info.isDirectory(), ...embedded, document: document && { ...document, content: redact(document.content) } };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new FlowError('NOT_FOUND', '当前项目里找不到这个文件，可能已移动或删除。');
       throw error;

@@ -3,6 +3,7 @@ import { build as buildVite } from 'vite';
 import { mkdir, copyFile, cp, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import './build-job.mjs';
+import { buildDocumentResources } from './build-document-resources.mjs';
 
 const external = (id) => !id.startsWith('.') && !id.startsWith('/') && !/^[a-zA-Z]:/.test(id);
 
@@ -37,4 +38,5 @@ await copyFile('build/fountain.ico', 'dist/fountain-icon-dark.ico');
 await copyFile('build/fountain.png', 'dist/fountain.png');
 await cp('build/third-party', 'dist/third-party', { recursive: true });
 await buildVite({ base: './', build: { outDir: 'dist/renderer', emptyOutDir: true } });
+await buildDocumentResources();
 console.log('FOUNTAIN_FULL_BUILD_OK');

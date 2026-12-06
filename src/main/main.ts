@@ -839,6 +839,10 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'fountain-asset', privileges: { 
 function serveAssets() {
   protocol.handle('fountain-asset', request => {
     const name = decodeURIComponent(new URL(request.url).pathname.replace(/^\//, ''));
+    // Bundled PDF character maps, fonts and decoders, never arbitrary local files.
+    if (/^pdfjs\/(?:cmaps|standard_fonts|wasm)\/[A-Za-z0-9_.-]+\.(?:bcmap|pfb|ttf|wasm|js)$/.test(name)) {
+      return net.fetch(pathToFileURL(path.join(dist, 'renderer', name)).toString());
+    }
     // Attached images are served from their own store, by id and stored name only.
     const attached = /^attachments\/([a-f0-9-]{36})\/([^/\\]+)$/.exec(name);
     if (attached) {

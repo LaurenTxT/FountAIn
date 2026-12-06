@@ -1,0 +1,15 @@
+.embedded-reader { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.embedded-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 5px 8px; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--ink-2); flex-shrink: 0; }
+.embedded-toolbar .icon-button { width: 25px; height: 25px; }
+.embedded-toolbar small { font-size: 10px; color: var(--ink-3); }
+.embedded-zoom { font-size: 10px; min-width: 38px; text-align: center; }
+.embedded-toolbar input.embedded-page-input { width: 48px; min-width: 0; padding: 3px; font-size: 11px; text-align: center; }
+.embedded-pages { flex: 1; min-height: 0; min-width: 0; overflow: auto; padding: 16px; background: var(--sunken); }
+.embedded-pages > canvas { display: block; margin: 0 auto; background: white; box-shadow: 0 2px 12px #0003; }
+.embedded-pages > canvas[hidden] { display: none; }
+.embedded-notice { padding: 8px 10px; margin: 0; color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
+.embedded-password { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
+.embedded-password input { min-width: 0; width: 150px; }
+.embedded-word-host { min-width: 0; }
+.embedded-image { text-align: center; }
+.embedded-image img { height: auto; display: block; margin: 0 auto; }

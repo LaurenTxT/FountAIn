@@ -1,9 +1,12 @@
 import { projectFileLink } from '../shared/round-results';
+import type { EmbeddedDocument } from '../shared/round-results';
 
 export type DocumentSelection = { projectId: string; target: string; edit?: boolean };
 export type DocumentPreview = {
   relativePath: string; openable: boolean; directory: boolean;
   document?: { content: string; language: string; truncated: boolean };
+  media?: EmbeddedDocument;
+  previewError?: string;
 };
 export interface OpenDocument {
   id: string;

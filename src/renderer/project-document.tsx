@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState, type CSSProperties, type Dispatch, type ReactNode, type DragEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState, type CSSProperties, type Dispatch, type ReactNode, type DragEvent } from 'react';
 import { ChevronDown, ChevronRight, Columns2, FileCode2, Folder, FolderOpen, LoaderCircle, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Pencil, RefreshCw, Rows2, Save, Terminal, X } from 'lucide-react';
 import { Markdown } from './Markdown';
 import { LineNumberedCode } from './line-numbered-code';
@@ -10,6 +10,7 @@ import './document-workspace.css';
 
 export type { DocumentSelection } from './document-workspace-state';
 const fileName = (target: string) => documentKey(target).split('/').filter(Boolean).pop() ?? target;
+const EmbeddedDocumentViewer = lazy(() => import('./embedded-document'));
 
 function EditorSeparator({ direction, label, onResize }: { direction: 'columns' | 'rows'; label: string; onResize: (delta: number, size: number) => void }) {
   const drag = useRef<{ last: number; size: number } | undefined>(undefined);
@@ -100,13 +101,13 @@ function DocumentEditor({ doc, projectId, invoke, dispatch, save, reload }: { do
     <button className="icon-button" aria-label="重新读取文件" title="重新读取磁盘上的文件" disabled={doc.saving} onClick={() => reload(doc.id)}><RefreshCw size={13} /></button>
     {preview && <button className="icon-button" aria-label="打开文件位置" title="打开文件位置" onClick={() => void open('reveal')}><FolderOpen size={14} /></button>}{preview?.openable && <button className="button small quiet" onClick={() => void open('open')}>外部打开</button>}
   </div>{doc.error && <p className="doc-file-error" role="alert">{doc.error}</p>}{!preview && !doc.error && <p className="doc-explorer-note" role="status">正在读取文件…</p>}
-    {preview?.document ? <>{preview.document.truncated && <p className="doc-explorer-note">文件较长，仅预览开头，暂不支持编辑。</p>}
+    {preview?.media ? <Suspense fallback={<p className="doc-explorer-note" role="status">正在加载阅读器…</p>}><EmbeddedDocumentViewer media={preview.media}/></Suspense> : preview?.document ? <>{preview.document.truncated && <p className="doc-explorer-note">文件较长，仅预览开头，暂不支持编辑。</p>}
       {doc.editing && editable ? <LineNumberedCode label={`编辑 ${fileName(doc.target)}`} value={doc.draft} onChange={draft => dispatch({ type: 'draft', id: doc.id, draft })}
         onKeyDown={event => {
           if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); save(doc.id); }
           else if (event.key === 'Tab') { event.preventDefault(); const element = event.currentTarget, start = element.selectionStart, end = element.selectionEnd; dispatch({ type: 'draft', id: doc.id, draft: doc.draft.slice(0, start) + '  ' + doc.draft.slice(end) }); requestAnimationFrame(() => { if (element.isConnected) element.selectionStart = element.selectionEnd = start + 2; }); }
         }} /> : doc.draft.length > 0 && preview.document.language !== 'markdown' ? <LineNumberedCode label={`查看 ${fileName(doc.target)}`} value={doc.draft} /> : <div className="doc-file-preview">{doc.draft.length === 0 ? <p role="status">这是一个空文件。</p> : <Markdown text={doc.draft} />}</div>}
-    </> : preview && <p className="doc-explorer-note">{preview.directory ? '请在资源管理器中展开文件夹，选择要查看的文件。' : preview.openable ? '可用系统应用查看此文件。' : '此格式暂不支持内嵌预览，可打开文件位置查看。'}</p>}
+    </> : preview && <p className="doc-explorer-note">{preview.previewError ?? (preview.directory ? '请在资源管理器中展开文件夹，选择要查看的文件。' : preview.openable ? '可用系统应用查看此文件。' : '此格式暂不支持内嵌预览，可打开文件位置查看。')}</p>}
   </div>;
 }
 
