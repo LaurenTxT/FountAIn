@@ -1358,9 +1358,11 @@
   border-radius: 6px;
   background: var(--surface-2);
 }
-.md-math-overline { text-decoration: overline; }
+.md-math-overline, .md-math-bar { text-decoration: overline; }
 .md-math-underline { text-decoration: underline; }
 .md-math-dot { text-emphasis: filled dot; text-emphasis-position: over; }
+.md-math [data-math-accent] { position: relative; display: inline-block; padding-top: .2em; }
+.md-math [data-math-accent]::before { content: attr(data-math-accent); position: absolute; top: -.45em; left: 0; width: 100%; text-align: center; line-height: 1; font-size: .9em; font-weight: 400; }
 .plan-md-body h2,
 .plan-md-body h3,
 .plan-md-body h4 {

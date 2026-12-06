@@ -86,9 +86,11 @@ const LATEX_LITERAL_VALUES = Object.fromEntries(Object.entries(LATEX_LITERAL_ESC
 // Members sometimes place a long-arrow command between separate inline formulas.
 // Only text nodes are normalized, so literal code and Windows paths remain intact.
 const PROSE_LONG_ARROW = /(?<![\w:\\/])\\(Longleftrightarrow|Longrightarrow|Longleftarrow|longleftrightarrow|longrightarrow|longleftarrow|longmapsto)\b/g;
+const LATEX_ACCENTS: Record<string, string> = { tilde: '˜', widetilde: '˜', hat: 'ˆ', widehat: 'ˆ', vec: '→', ddot: '¨', breve: '˘', check: 'ˇ', acute: '´', grave: '`' };
 
 function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
   const s = expr
+    .replace(/\\(tilde|widetilde|hat|widehat|bar|vec|dot|ddot|breve|check|acute|grave)(?![a-zA-Z])\s*(\\[a-zA-Z]+|[^\s{}\\])/g, '\\$1{$2}')
     .replace(/\\(?:text|mathrm|operatorname|mathbf|mathit|mathsf|mathtt|mathcal|mathbb)\{([^{}]*)\}/g, '$1')
     .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)')
     .replace(/\\([a-zA-Z]+)/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
@@ -104,14 +106,14 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
   while (i < s.length) {
     const ch = s[i];
     if (ch in LATEX_LITERAL_VALUES) { buf += LATEX_LITERAL_VALUES[ch]; i++; continue; }
-    const decoration = s.slice(i).match(/^\\(overline|underline|dot)\s*\{/);
+    const decoration = s.slice(i).match(/^\\(overline|underline|dot|tilde|widetilde|hat|widehat|bar|vec|ddot|breve|check|acute|grave)\s*\{/);
     if (decoration) {
       flush();
       let depth = 1, j = i + decoration[0].length;
       const start = j;
       while (j < s.length && depth > 0) { if (s[j] === '{') depth++; else if (s[j] === '}') depth--; if (depth > 0) j++; }
       if (depth === 0) {
-        out.push(<span key={`${keyPrefix}-d-${k++}`} className={`md-math-${decoration[1]}`}>{renderLatexNodes(s.slice(start, j), `${keyPrefix}-d-${k}`)}</span>);
+        out.push(<span key={`${keyPrefix}-d-${k++}`} className={`md-math-${decoration[1]}`} data-math-accent={LATEX_ACCENTS[decoration[1]]}>{renderLatexNodes(s.slice(start, j), `${keyPrefix}-d-${k}`)}</span>);
         i = j + 1; continue;
       }
     }

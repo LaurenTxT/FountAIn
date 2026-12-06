@@ -64,3 +64,20 @@ test('long arrow commands render in formulas, bold lists and inline math code', 
   assert.ok(render(String.raw`- **Accept $w$ \Longleftrightarrow halt**`).includes('⟺'));
   assert.ok(render(String.raw`C:\Longleftrightarrow\example.txt`).includes('C:\\Longleftrightarrow\\example.txt'));
 });
+
+test('accented machine names and vectors render with braced or single-token arguments', () => {
+  for (const command of ['tilde', 'widetilde', 'hat', 'widehat', 'bar', 'vec', 'ddot', 'breve', 'check', 'acute', 'grave']) {
+    for (const expression of [`\\${command}{N}`, `\\${command} N`]) {
+      const html = render(`- **New machine $${expression}$**`);
+      assert.ok(html.includes(`class="md-math-${command}"`), expression);
+      assert.ok(!html.includes('\\' + command), expression);
+      assert.ok(html.includes('>N</span>'), expression);
+    }
+  }
+  const nested = render(String.raw`$\tilde{N}_{q_0}$ and $\hat\Sigma$ and $\widetilde{N_{q_1}}$`);
+  assert.ok(nested.includes('data-math-accent="˜"'));
+  assert.match(nested, /q<sub[^>]*>0<\/sub>/);
+  assert.ok(nested.includes('Σ'));
+  assert.ok(!nested.includes('\\tilde'));
+  assert.ok(render('`\\tilde{N}`').includes('<code>\\tilde{N}</code>'));
+});
