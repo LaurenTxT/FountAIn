@@ -16,7 +16,23 @@ type Block =
 
 const LIST_ITEM = /^\s{0,3}(?:[-*+]|\d{1,3}[.)])\s+/;
 const TABLE_DIVIDER = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
-const cells = (line: string) => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+function cells(line: string): string[] {
+  const source = line.trim().replace(/^\||\|$/g, '');
+  // Table separators must not split absolute values in math or pipes in code.
+  const protectedToken = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)/g;
+  let token = protectedToken.exec(source), cell = '';
+  const result: string[] = [];
+  for (let i = 0; i < source.length;) {
+    if (token && i === token.index) { cell += token[0]; i += token[0].length; token = protectedToken.exec(source); continue; }
+    if (source[i] === '\\' && i + 1 < source.length) {
+      cell += source[i + 1] === '|' ? '|' : source.slice(i, i + 2); i += 2; continue;
+    }
+    if (source[i] === '|') { result.push(cell.trim()); cell = ''; } else cell += source[i];
+    i++;
+  }
+  result.push(cell.trim());
+  return result;
+}
 
 export function parseBlocks(source: string): Block[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
@@ -74,6 +90,7 @@ const LATEX_SYMBOLS: Record<string, string> = {
   times: '×', cdot: '·', pm: '±', mp: '∓', div: '÷', infty: '∞', partial: '∂', nabla: '∇',
   sum: '∑', prod: '∏', int: '∫', sqrt: '√', langle: '⟨', rangle: '⟩', lceil: '⌈', rceil: '⌉', lfloor: '⌊', rfloor: '⌋',
   dots: '…', ldots: '…', cdots: '⋯', vdots: '⋮', mid: '∣',
+  quad: '\u2003', qquad: '\u2003\u2003', enspace: '\u2002', thinspace: '\u2009',
   alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η',
   theta: 'θ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ',
   phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
@@ -102,7 +119,53 @@ function mathArgument(source: string, offset: number): { content: string; end: n
   return undefined;
 }
 
+// Parse environments before simplifying braces or commands. In particular, an
+// ampersand inside \text{...} is content rather than a column separator.
+const CASES_TOKEN = /\\(begin|end)\s*\{(d?cases)\}|\\(begin|end)(d?cases)\b/g;
+function casesEnvironment(source: string) {
+  const pattern = new RegExp(CASES_TOKEN.source, 'g');
+  const opening = pattern.exec(source);
+  if (!opening || (opening[1] ?? opening[3]) !== 'begin') return undefined;
+  let depth = 1, closing: RegExpExecArray | null;
+  while ((closing = pattern.exec(source))) {
+    depth += (closing[1] ?? closing[3]) === 'begin' ? 1 : -1;
+    if (!depth) return { start: opening.index, body: source.slice(opening.index + opening[0].length, closing.index), end: pattern.lastIndex };
+  }
+  return undefined;
+}
+function casesRows(source: string): string[][] {
+  const rows: string[][] = [[]];
+  let cell = '', braces = 0, environments = 0;
+  const pushCell = () => { rows[rows.length - 1].push(cell.trim()); cell = ''; };
+  for (let i = 0; i < source.length;) {
+    const rest = source.slice(i), token = rest.match(/^(?:\\(?:begin|end)\s*\{d?cases\}|\\(?:begin|end)d?cases\b)/);
+    if (token) { environments += token[0].startsWith('\\begin') ? 1 : -1; cell += token[0]; i += token[0].length; continue; }
+    if (rest.startsWith('\\\\') && braces === 0 && environments === 0) {
+      pushCell(); rows.push([]); i += 2;
+      const spacing = source.slice(i).match(/^\s*\[[^\]\n]*\]/);
+      if (spacing) i += spacing[0].length;
+      continue;
+    }
+    if (source[i] === '\\' && i + 1 < source.length) { cell += source.slice(i, i + 2); i += 2; continue; }
+    if (source[i] === '{') braces++;
+    if (source[i] === '}') braces--;
+    if (source[i] === '&' && braces === 0 && environments === 0) { pushCell(); i++; continue; }
+    cell += source[i++];
+  }
+  pushCell();
+  return rows.filter(row => row.some(value => value.length));
+}
+
 function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
+  const cases = casesEnvironment(expr);
+  if (cases) {
+    const rows = casesRows(cases.body);
+    return [...renderLatexNodes(expr.slice(0, cases.start), `${keyPrefix}-before`),
+      <span className="md-math-cases" key={`${keyPrefix}-cases`}>
+        <svg className="md-math-cases-bracket" viewBox="0 0 16 100" preserveAspectRatio="none" aria-hidden="true"><path d="M15 1 C5 1 5 10 5 25 L5 40 Q5 50 1 50 Q5 50 5 60 L5 75 C5 90 5 99 15 99" fill="none" stroke="currentColor" vectorEffect="non-scaling-stroke"/></svg>
+        <span className="md-math-cases-rows">{rows.map((row, index) => <span className="md-math-cases-row" key={index}>{row.map((cell, column) => <span className="md-math-cases-cell" key={column}>{renderLatexNodes(cell, `${keyPrefix}-${index}-${column}`)}</span>)}</span>)}</span>
+      </span>, ...renderLatexNodes(expr.slice(cases.end), `${keyPrefix}-after`)];
+  }
   const s = expr
     .replace(/\\(tilde|widetilde|hat|widehat|bar|vec|dot|ddot|breve|check|acute|grave)(?![a-zA-Z])\s*(\\[a-zA-Z]+|[^\s{}\\])/g, '\\$1{$2}')
     .replace(/\\(?:text|mathrm|operatorname|mathbf|mathit|mathsf|mathtt|mathcal|mathbb)\{([^{}]*)\}/g, '$1')
@@ -184,6 +247,9 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
 }
 
 function renderInlineCode(code: string, keyPrefix: string): ReactNode {
+  // Recover a complete piecewise formula accidentally wrapped in backticks.
+  // Fenced code blocks continue to display the original source verbatim.
+  if (!code.includes('$') && casesEnvironment(code)) return <span key={keyPrefix} className="md-math">{renderLatexNodes(code, keyPrefix)}</span>;
   // If an AI accidentally wrapped a LaTeX math phrase inside backticks (e.g. `$\le_m$ vs $\le_T$`),
   // render the embedded LaTeX segments cleanly without touching normal shell vars like $HOME or $1.
   if (!/\$[^$\n]*\\[a-zA-Z]+[^$\n]*\$/.test(code)) return <code key={keyPrefix}>{code}</code>;
@@ -201,7 +267,7 @@ function renderInlineCode(code: string, keyPrefix: string): ReactNode {
   return <code key={keyPrefix}>{parts}</code>;
 }
 
-const INLINE = /(`+)([^`]+?)\1|\$\$([^$\n]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
+const INLINE = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
 type DocumentLink = (target: string) => void;
 export function inline(text: string, key = 'i', onDocument?: DocumentLink): ReactNode[] {
   // A fresh pattern per call: nested emphasis recurses, and a shared global regex would lose its place.

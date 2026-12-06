@@ -1368,6 +1368,11 @@
 .md-math-brace-mark { display: block; width: 100%; height: .6em; overflow: visible; }
 .md-math-overbrace > .md-math-brace-mark { transform: scaleY(-1); }
 .md-math-brace-label { max-width: 28em; font-size: .75em; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
+.md-math-cases { display: inline-flex; align-items: stretch; vertical-align: middle; margin: .15em .15em .15em .25em; max-width: 100%; }
+.md-math-cases-bracket { flex: 0 0 .7em; width: .7em; height: auto; min-height: 2.5em; margin-right: .35em; }
+.md-math-cases-rows { display: table; border-collapse: separate; border-spacing: 0; min-width: 0; }
+.md-math-cases-row { display: table-row; }
+.md-math-cases-cell { display: table-cell; padding: .15em .7em .15em 0; vertical-align: middle; white-space: normal; }
 .plan-md-body h2,
 .plan-md-body h3,
 .plan-md-body h4 {

@@ -98,3 +98,60 @@ test('underbraces and overbraces preserve nested formulas and their annotation',
   assert.ok(render(String.raw`$\underbrace{a}_{i}$`).includes('md-math-brace-label">i'));
   assert.ok(render('`\\underbrace{x}_{note}`').includes('<code>\\underbrace{x}_{note}</code>'));
 });
+
+test('piecewise functions render a brace with aligned values and conditions', () => {
+  const formula = String.raw`g(y)=\begin{cases}w & \text{若 } y=0w1\quad (w\in\Sigma^*)\\ u & \text{否则}\end{cases}`;
+  for (const text of [`$${formula}$`, '`' + formula + '`', '`$' + formula + '$`', `- **Definition: $${formula}$**`]) {
+    const html = render(text);
+    assert.equal((html.match(/class="md-math-cases-row"/g) ?? []).length, 2);
+    assert.equal((html.match(/class="md-math-cases-cell"/g) ?? []).length, 4);
+    assert.ok(html.includes('md-math-cases-bracket'));
+    assert.ok(html.includes('否则'));
+    assert.ok(html.includes('∈Σ<sup'));
+    assert.ok(!html.includes('\\begin'));
+    assert.ok(!html.includes('\\end'));
+    assert.ok(!html.includes('&amp;'));
+  }
+});
+
+test('multiline cases, nested cases and literal alignment characters stay intact', () => {
+  const html = render(String.raw`$$
+f(x)=\begin{dcases}
+\{a,b\} & \text{A & B}\\[4pt]
+\begin{cases}1 & x>0\\0 & x=0\end{cases} & \text{otherwise}\&c\\
+\end{dcases}
+$$`);
+  assert.equal((html.match(/class="md-math-cases"/g) ?? []).length, 2);
+  assert.equal((html.match(/class="md-math-cases-row"/g) ?? []).length, 4);
+  assert.ok(html.includes('{a,b}'));
+  assert.ok(html.includes('A &amp; B'));
+  assert.ok(html.includes('otherwise&amp;c'));
+  assert.ok(!html.includes('[4pt]'));
+  assert.ok(!html.includes('$'));
+});
+
+test('compact cases can recover while fenced source and incomplete environments remain literal', () => {
+  const formula = String.raw`g(y)=\begincases w & y=0w1\\u & otherwise\endcases`;
+  assert.ok(render('`' + formula + '`').includes('md-math-cases'));
+  const fenced = render('```latex\n' + formula + '\n```');
+  assert.ok(fenced.includes('\\begincases'));
+  assert.ok(!fenced.includes('md-math-cases'));
+  assert.ok(render(String.raw`$x=\begin{cases}a&b$`).includes('\\begin'));
+});
+
+test('table pipes inside math and code do not break formulas or shift columns', () => {
+  const html = render(String.raw`| Formula | Explanation |
+| --- | --- |
+| Check $|y|\ge 2$, then $g(y)$ | Works |
+| $g(y)=\begin{cases}w & y=0w1\\u & \text{otherwise}\end{cases}$ | Piecewise |
+| \|literal\| and \$20 | Cost |
+| ` + '`a | b` and ``x | `y` ``' + String.raw` | Code |`);
+  assert.equal((html.match(/<td>/g) ?? []).length, 8);
+  assert.ok(html.includes('class="md-math">|y|≥ 2</span>'));
+  assert.ok(html.includes('md-math-cases'));
+  assert.ok(html.includes('<code>a | b</code>'));
+  assert.ok(html.includes('<code>x | `y` </code>'));
+  assert.ok(html.includes('|literal|'));
+  assert.ok(!html.includes('Check $'));
+  assert.ok(html.includes('<td>Works</td>'));
+});
