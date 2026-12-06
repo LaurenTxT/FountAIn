@@ -165,7 +165,7 @@ function renderInlineCode(code: string, keyPrefix: string): ReactNode {
   return <code key={keyPrefix}>{parts}</code>;
 }
 
-const INLINE = /(`+)([^`]+?)\1|\$\$([^$\n]+?)\$\$|\$([^$\n]+?)\$|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
+const INLINE = /(`+)([^`]+?)\1|\$\$([^$\n]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
 type DocumentLink = (target: string) => void;
 export function inline(text: string, key = 'i', onDocument?: DocumentLink): ReactNode[] {
   // A fresh pattern per call: nested emphasis recurses, and a shared global regex would lose its place.
@@ -177,10 +177,7 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink): Reac
     if (match[2] !== undefined) nodes.push(renderInlineCode(match[2], id));
     else if (match[3] !== undefined) nodes.push(<span key={id} className="md-math md-math-display">{renderLatexNodes(match[3].trim(), id)}</span>);
     else if (match[4] !== undefined) {
-      const inner = match[4];
-      // Avoid hijacking plain currency amounts like "$100" when there is no math operator/symbol
-      if (/^\d+(?:[.,]\d+)?$/.test(inner.trim())) nodes.push(match[0]);
-      else nodes.push(<span key={id} className="md-math">{renderLatexNodes(inner.trim(), id)}</span>);
+      nodes.push(<span key={id} className="md-math">{renderLatexNodes(match[4].trim(), id)}</span>);
     }
     else if (match[5] !== undefined || match[6] !== undefined) nodes.push(<strong key={id}>{inline(match[5] ?? match[6], id, onDocument)}</strong>);
     else if (match[7] !== undefined) nodes.push(<del key={id}>{inline(match[7], id, onDocument)}</del>);

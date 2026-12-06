@@ -31,8 +31,20 @@ test('math keeps literal set braces and renders blank symbols and accents', () =
 test('source code, currency and ordinary nested emphasis retain their meaning', () => {
   assert.ok(render('`$HOME` and `$1`').includes('<code>$HOME</code>'));
   assert.ok(render('```python\nvalue = "$x^2$"\n```').includes('value = &quot;$x^2$&quot;'));
-  assert.ok(render('$100$').includes('$100$'));
+  assert.ok(render('Price: $100').includes('Price: $100'));
+  assert.ok(render('Prices: $100 and $200').includes('Prices: $100 and $200'));
   assert.ok(render('**bold *italic* text**').includes('<strong>bold <em>italic</em> text</strong>'));
+});
+
+test('numeric math displays without dollar delimiters in prose and lists', () => {
+  for (const value of ['0', '1', '1000', '3.14', '-1']) {
+    const html = render(`- Position $${value}$, next step.`);
+    assert.ok(html.includes(`class="md-math">${value}</span>`), value);
+    assert.ok(!html.includes('$'), value);
+  }
+  const html = render('**头位置 $1$，第 $0$–$3$ 格 $1000$。**');
+  assert.equal((html.match(/class="md-math"/g) ?? []).length, 4);
+  assert.ok(!html.includes('$'));
 });
 
 test('long arrow commands render in formulas, bold lists and inline math code', () => {
