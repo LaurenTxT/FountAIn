@@ -81,3 +81,20 @@ test('accented machine names and vectors render with braced or single-token argu
   assert.ok(!nested.includes('\\tilde'));
   assert.ok(render('`\\tilde{N}`').includes('<code>\\tilde{N}</code>'));
 });
+
+test('underbraces and overbraces preserve nested formulas and their annotation', () => {
+  const under = render(String.raw`$\underbrace{res=D(x)}_{\text{new machine }\tilde{N}}$`);
+  assert.ok(under.includes('md-math-underbrace'));
+  assert.ok(under.includes('md-math-brace-body">res=D(x)'));
+  assert.ok(under.includes('new machine'));
+  assert.ok(under.includes('md-math-tilde'));
+  assert.ok(!under.includes('\\underbrace'));
+  const over = render(String.raw`$\overbrace{q_{0}+q_{1}}^{\text{states}}$`);
+  assert.ok(over.includes('md-math-overbrace'));
+  assert.ok(over.indexOf('states') < over.indexOf('md-math-brace-body'));
+  assert.match(over, /q<sub[^>]*>0<\/sub>/);
+  assert.match(over, /q<sub[^>]*>1<\/sub>/);
+  assert.ok(render(String.raw`$\underbrace{a+b}$`).includes('md-math-underbrace'));
+  assert.ok(render(String.raw`$\underbrace{a}_{i}$`).includes('md-math-brace-label">i'));
+  assert.ok(render('`\\underbrace{x}_{note}`').includes('<code>\\underbrace{x}_{note}</code>'));
+});

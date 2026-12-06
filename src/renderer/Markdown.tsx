@@ -88,6 +88,20 @@ const LATEX_LITERAL_VALUES = Object.fromEntries(Object.entries(LATEX_LITERAL_ESC
 const PROSE_LONG_ARROW = /(?<![\w:\\/])\\(Longleftrightarrow|Longrightarrow|Longleftarrow|longleftrightarrow|longrightarrow|longleftarrow|longmapsto)\b/g;
 const LATEX_ACCENTS: Record<string, string> = { tilde: '˜', widetilde: '˜', hat: 'ˆ', widehat: 'ˆ', vec: '→', ddot: '¨', breve: '˘', check: 'ˇ', acute: '´', grave: '`' };
 
+function mathArgument(source: string, offset: number): { content: string; end: number } | undefined {
+  let start = offset;
+  while (/\s/.test(source[start] ?? '') && start < source.length) start++;
+  if (start >= source.length) return undefined;
+  if (source[start] !== '{') return { content: source[start], end: start + 1 };
+  let depth = 1, end = start + 1;
+  while (end < source.length) {
+    if (source[end] === '{') depth++;
+    else if (source[end] === '}' && --depth === 0) return { content: source.slice(start + 1, end), end: end + 1 };
+    end++;
+  }
+  return undefined;
+}
+
 function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
   const s = expr
     .replace(/\\(tilde|widetilde|hat|widehat|bar|vec|dot|ddot|breve|check|acute|grave)(?![a-zA-Z])\s*(\\[a-zA-Z]+|[^\s{}\\])/g, '\\$1{$2}')
@@ -106,6 +120,26 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
   while (i < s.length) {
     const ch = s[i];
     if (ch in LATEX_LITERAL_VALUES) { buf += LATEX_LITERAL_VALUES[ch]; i++; continue; }
+    const brace = s.slice(i).match(/^\\(underbrace|overbrace)\s*(?=\{)/);
+    if (brace) {
+      const body = mathArgument(s, i + brace[0].length);
+      if (body) {
+        flush();
+        const over = brace[1] === 'overbrace';
+        let end = body.end;
+        while (/\s/.test(s[end] ?? '') && end < s.length) end++;
+        const label = s[end] === (over ? '^' : '_') ? mathArgument(s, end + 1) : undefined;
+        const id = `${keyPrefix}-brace-${k++}`;
+        const annotation = label ? <span className="md-math-brace-label">{renderLatexNodes(label.content, `${id}-label`)}</span> : undefined;
+        const mark = <svg className="md-math-brace-mark" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1 Q1 6 8 6 H43 Q50 6 50 11 Q50 6 57 6 H92 Q99 6 99 1" fill="none" stroke="currentColor" vectorEffect="non-scaling-stroke"/></svg>;
+        out.push(<span key={id} className={`md-math-brace md-math-${brace[1]}`}>
+          {over && <>{annotation}{mark}</>}
+          <span className="md-math-brace-body">{renderLatexNodes(body.content, `${id}-body`)}</span>
+          {!over && <>{mark}{annotation}</>}
+        </span>);
+        i = label?.end ?? body.end; continue;
+      }
+    }
     const decoration = s.slice(i).match(/^\\(overline|underline|dot|tilde|widetilde|hat|widehat|bar|vec|ddot|breve|check|acute|grave)\s*\{/);
     if (decoration) {
       flush();
