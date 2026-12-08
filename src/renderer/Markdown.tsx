@@ -104,6 +104,10 @@ const LATEX_LITERAL_VALUES = Object.fromEntries(Object.entries(LATEX_LITERAL_ESC
 // Only text nodes are normalized, so literal code and Windows paths remain intact.
 const PROSE_LONG_ARROW = /(?<![\w:\\/])\\(Longleftrightarrow|Longrightarrow|Longleftarrow|longleftrightarrow|longrightarrow|longleftarrow|longmapsto)\b/g;
 const LATEX_ACCENTS: Record<string, string> = { tilde: '˜', widetilde: '˜', hat: 'ˆ', widehat: 'ˆ', vec: '→', ddot: '¨', breve: '˘', check: 'ˇ', acute: '´', grave: '`' };
+const LATEX_TEXT_TAGS: Record<string, 'strong' | 'em' | 'code' | 'span'> = {
+  textbf: 'strong', textit: 'em', emph: 'em', texttt: 'code',
+  textrm: 'span', textsf: 'span', textnormal: 'span', textup: 'span', textsc: 'span',
+};
 
 function mathArgument(source: string, offset: number): { content: string; end: number } | undefined {
   let start = offset;
@@ -183,6 +187,16 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
   while (i < s.length) {
     const ch = s[i];
     if (ch in LATEX_LITERAL_VALUES) { buf += LATEX_LITERAL_VALUES[ch]; i++; continue; }
+    const textStyle = s.slice(i).match(/^\\(textbf|textit|emph|texttt|textrm|textsf|textnormal|textup|textsc)(?![a-zA-Z])\s*(?=\{)/);
+    if (textStyle) {
+      const argument = mathArgument(s, i + textStyle[0].length);
+      if (argument) {
+        flush();
+        const id = `${keyPrefix}-text-${k++}`, command = textStyle[1];
+        out.push(createElement(LATEX_TEXT_TAGS[command], { key: id, className: `md-math-${command}` }, ...renderLatexNodes(argument.content, id)));
+        i = argument.end; continue;
+      }
+    }
     const brace = s.slice(i).match(/^\\(underbrace|overbrace)\s*(?=\{)/);
     if (brace) {
       const body = mathArgument(s, i + brace[0].length);

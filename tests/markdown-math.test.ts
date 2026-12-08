@@ -194,3 +194,28 @@ test('recognizer notation renders machine encodings and complements in prose, li
   assert.ok(!html.includes('\\rangle'));
   assert.ok(!html.includes('$'));
 });
+
+test('text formatting commands inside formulas render as styled text', () => {
+  const commands: Record<string, string> = { textbf: 'strong', textit: 'em', emph: 'em', texttt: 'code', textrm: 'span', textsf: 'span', textnormal: 'span', textup: 'span', textsc: 'span' };
+  for (const [command, tag] of Object.entries(commands)) {
+    const formula = `x=\\${command}{accept w}`;
+    for (const source of [`$${formula}$`, '`$' + formula + '$`', `- **Result:** $${formula}$`]) {
+      const html = render(source);
+      assert.ok(html.includes(`<${tag} class="md-math-${command}">accept w</${tag}>`), command);
+      assert.ok(!html.includes('\\' + command), command);
+    }
+    assert.ok(render('`\\' + command + '{accept}`').includes('<code>\\' + command + '{accept}</code>'));
+  }
+  const nested = render(String.raw`$\textbf{accept \textit{only} if x_{0}=1}$`);
+  assert.ok(nested.includes('<strong class="md-math-textbf">accept <em class="md-math-textit">only</em>'));
+  assert.ok(nested.includes('x<sub'));
+  assert.ok(!nested.includes('\\text'));
+});
+
+test('machine-set definitions keep text style, escaped braces and spacing', () => {
+  const html = render(String.raw`Define $V=\{\langle M,w,k\rangle : M\text{ stays inside }0,\dots,k\text{ and }\textbf{accept}\;w\}$.`);
+  assert.ok(html.includes('V={⟨ M,w,k⟩ : M stays inside 0,…,k and <strong class="md-math-textbf">accept</strong> w}'));
+  assert.ok(!html.includes('\\'));
+  assert.ok(!html.includes('$'));
+  assert.ok(render(String.raw`$\textbf{incomplete$`).includes('\\textbf'));
+});

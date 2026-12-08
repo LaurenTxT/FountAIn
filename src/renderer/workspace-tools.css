@@ -1359,6 +1359,10 @@
   background: var(--surface-2);
 }
 .md-math-overline, .md-math-bar { text-decoration: overline; }
+.md-math-textrm { font-family: "Times New Roman", Georgia, serif; }
+.md-math-textsf { font-family: Arial, sans-serif; }
+.md-math-textnormal, .md-math-textup { font-style: normal; font-weight: normal; }
+.md-math-textsc { font-variant: small-caps; }
 .md-math-underline { text-decoration: underline; }
 .md-math-dot { text-emphasis: filled dot; text-emphasis-position: over; }
 .md-math [data-math-accent] { position: relative; display: inline-block; padding-top: .2em; }
