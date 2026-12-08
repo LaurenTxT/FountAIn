@@ -167,7 +167,7 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
       </span>, ...renderLatexNodes(expr.slice(cases.end), `${keyPrefix}-after`)];
   }
   const s = expr
-    .replace(/\\(tilde|widetilde|hat|widehat|bar|vec|dot|ddot|breve|check|acute|grave)(?![a-zA-Z])\s*(\\[a-zA-Z]+|[^\s{}\\])/g, '\\$1{$2}')
+    .replace(/\\(overline|underline|tilde|widetilde|hat|widehat|bar|vec|dot|ddot|breve|check|acute|grave)(?![a-zA-Z])\s*(\\[a-zA-Z]+|[^\s{}\\])/g, '\\$1{$2}')
     .replace(/\\(?:text|mathrm|operatorname|mathbf|mathit|mathsf|mathtt|mathcal|mathbb)\{([^{}]*)\}/g, '$1')
     .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)')
     .replace(/\\([a-zA-Z]+)/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))

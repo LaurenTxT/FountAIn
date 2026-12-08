@@ -155,3 +155,42 @@ test('table pipes inside math and code do not break formulas or shift columns', 
   assert.ok(!html.includes('Check $'));
   assert.ok(html.includes('<td>Works</td>'));
 });
+
+test('overlines and underlines accept a single unbraced TeX token', () => {
+  for (const command of ['overline', 'underline']) {
+    for (const expression of [`\\${command} K`, `\\${command}K`, `\\${command}{K}`]) {
+      // TeX commands ending in a letter require a separator before another
+      // letter; an unknown command such as \overlineK must stay literal.
+      const html = render(`$${expression}$`);
+      if (expression.endsWith(command + 'K')) {
+        assert.ok(html.includes('\\' + command + 'K'));
+      } else {
+        assert.ok(html.includes(`class="md-math-${command}">K</span>`));
+        assert.ok(!html.includes('\\' + command));
+      }
+    }
+    const html = render(`$\\${command} \\Sigma_{0}$`);
+    assert.ok(html.includes(`class="md-math-${command}">Σ</span><sub`));
+  }
+  const token = render(String.raw`$\overline KL$`);
+  assert.ok(token.includes('class="md-math-overline">K</span>L'));
+  const inlineSource = render('`\\overline K`');
+  assert.ok(inlineSource.includes('<code>\\overline K</code>'));
+});
+
+test('recognizer notation renders machine encodings and complements in prose, lists and tables', () => {
+  const html = render(String.raw`Define $K=\{\langle M\rangle : M\text{ accepts }\langle M\rangle\}$.
+
+1. Assume $\overline K$ is recognizable.
+2. Reject if the recognizer for $\overline K$ accepts.
+
+| Set | Symbol |
+| --- | --- |
+| Complement | $\overline K$ |`);
+  assert.ok(html.includes('K={⟨ M⟩ : M accepts ⟨ M⟩}'));
+  assert.equal((html.match(/class="md-math-overline"/g) ?? []).length, 3);
+  assert.ok(!html.includes('\\overline'));
+  assert.ok(!html.includes('\\langle'));
+  assert.ok(!html.includes('\\rangle'));
+  assert.ok(!html.includes('$'));
+});
