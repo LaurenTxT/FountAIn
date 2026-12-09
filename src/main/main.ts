@@ -697,7 +697,7 @@ function registerIpc() {
           const rawName = typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : `pasted-${i + 1}.png`;
           const safe = safeAttachmentName(rawName) || `pasted-${i + 1}.png`;
           const buf = item?.bytes instanceof Uint8Array ? Buffer.from(item.bytes) : Array.isArray(item?.bytes) ? Buffer.from(item.bytes) : typeof item?.base64 === 'string' ? Buffer.from(item.base64, 'base64') : null;
-          if (!buf || !buf.length || buf.length > 25 * 1024 * 1024) continue;
+          if (!buf || !buf.length) continue;
           const filePath = path.join(tempDir, safe);
           writeFileSync(filePath, buf);
           paths.push(filePath);

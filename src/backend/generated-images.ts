@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { GeneratedImage } from '../shared/types';
-import { ATTACHMENT_MAX_BYTES, safeAttachmentName } from '../shared/attachments';
+import { safeAttachmentName } from '../shared/attachments';
 import { attachmentPath } from './attachments';
 
-export const GENERATED_IMAGE_MAX_BYTES = ATTACHMENT_MAX_BYTES;
+/** Native generated-image responses have a separate decoding budget from user file imports. */
+export const GENERATED_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
 export const GENERATED_IMAGES_MAX = 10;
 
 function detectImageType(bytes: Buffer): { extension: string; mime: string } | undefined {

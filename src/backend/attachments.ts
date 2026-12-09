@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { Attachment } from '../shared/types';
-import { ATTACHMENTS_MAX, ATTACHMENT_MAX_BYTES, IMAGE_SEND_MAX, TEXT_INLINE_MAX, TEXT_INLINE_TOTAL, attachmentKind, attachmentMime, isAttachmentId, safeAttachmentName, sizeText } from '../shared/attachments';
+import { ATTACHMENTS_MAX, IMAGE_SEND_MAX, TEXT_INLINE_MAX, TEXT_INLINE_TOTAL, attachmentKind, attachmentMime, isAttachmentId, safeAttachmentName, sizeText } from '../shared/attachments';
 
 export type StoredAttachment = Attachment & { path: string };
 export const attachmentPath = (dataDirectory: string, attachment: Pick<Attachment, 'id' | 'name'>) => path.join(dataDirectory, 'attachments', attachment.id, attachment.name);
@@ -16,7 +16,6 @@ export function importAttachments(dataDirectory: string, value: unknown): Attach
     let info;
     try { info = statSync(source); } catch { throw new Error(`找不到文件：${path.basename(source)}`); }
     if (!info.isFile()) throw new Error(`「${path.basename(source)}」不是文件，文件夹不能直接附上`);
-    if (info.size > ATTACHMENT_MAX_BYTES) throw new Error(`「${path.basename(source)}」超过 ${sizeText(ATTACHMENT_MAX_BYTES)}，请换一个小一些的文件`);
     return { source, size: info.size };
   });
   return checked.map(({ source, size }) => {

@@ -1,6 +1,5 @@
 import type { Attachment } from './types';
 
-export const ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024;
 export const ATTACHMENTS_MAX = 10;
 /** Text files are given to members inline up to this size each, and this much in one turn. */
 export const TEXT_INLINE_MAX = 30_000, TEXT_INLINE_TOTAL = 60_000;
