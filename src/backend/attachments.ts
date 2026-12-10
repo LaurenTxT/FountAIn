@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { Attachment } from '../shared/types';
+import { attachedPdfText } from './attachment-pdf';
 import { ATTACHMENTS_MAX, IMAGE_SEND_MAX, TEXT_INLINE_MAX, TEXT_INLINE_TOTAL, attachmentKind, attachmentMime, isAttachmentId, safeAttachmentName, sizeText } from '../shared/attachments';
 
 export type StoredAttachment = Attachment & { path: string };
@@ -83,6 +84,22 @@ export function describeAttachments(attachments: StoredAttachment[], options: { 
       else if (item.size > IMAGE_SEND_MAX) lines.push(`- ${item.name}（图片，${sizeText(item.size)}，太大没有附上）${where}`);
       else if (options.imageIds && !options.imageIds.has(item.id)) lines.push(`- ${item.name}（图片，本轮图片数量已达上限，没有附上）：不要猜测图里有什么，需要时请用户单独发送。`);
       else lines.push(`- ${item.name}（图片，已随消息附上）`);
+      continue;
+    }
+    if (/\.pdf$/i.test(item.name)) {
+      const available = Math.max(0, TEXT_INLINE_TOTAL - inlined);
+      if (!available) { lines.push(`- ${item.name}（PDF：本轮正文空间已用完，未附正文）${where}`); continue; }
+      const pdf = attachedPdfText(item.path);
+      if (pdf.status === 'ready' || pdf.status === 'partial') {
+        const body = pdf.text.slice(0, Math.min(TEXT_INLINE_MAX, available));
+        inlined += body.length;
+        const partial = pdf.status === 'partial' || body.length < pdf.text.length;
+        lines.push(`- ${item.name}（PDF，${pdf.totalPages} 页，${body ? partial ? '以下是部分提取正文，不代表全文' : '提取正文在下方' : '本轮正文空间已用完，未附正文'}）${where}`);
+        if (body) blocks.push(`#### ${item.name}\n${body}`);
+      } else {
+        const reason = pdf.status === 'password' ? '需要密码，尚未读取正文' : pdf.status === 'empty' ? '未提取到文字，可能是扫描件，需要 OCR 或页面图片' : '正文解析失败，不能假定已读过内容';
+        lines.push(`- ${item.name}（PDF：${reason}）${where}`);
+      }
       continue;
     }
     const text = item.kind === 'text' && inlined + item.size <= TEXT_INLINE_TOTAL ? readInlineText(item) : undefined;

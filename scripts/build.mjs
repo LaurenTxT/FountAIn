@@ -18,6 +18,7 @@ for (const [entry, outfile, format] of [
   ['src/main/main.ts', 'dist/main.mjs', 'esm'],
   ['src/main/preload.ts', 'dist/preload.cjs', 'cjs'],
   ['src/backend/worker.ts', 'dist/worker.mjs', 'esm'],
+  ['src/backend/pdf-text.ts', 'dist/pdf-text.mjs', 'esm'],
   ['src/backend/adapters/claude-permission-mcp.ts', 'dist/claude-permission-mcp.cjs', 'cjs'],
 ]) {
   await bundleNode(entry, outfile, format);

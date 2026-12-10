@@ -7,6 +7,7 @@ import { chooseHandSpeaker, discussionCommand, hasMeetingRemarks, nextDiscussion
 import { DiscussionFormatError } from '../shared/discussion-format';
 import { roomMentions, roomNaturalMentions, toggleReaction } from '../shared/room';
 import { extractMemberLocalImages } from './generated-images';
+import { resolveAttachments, withoutPath } from './attachments';
 import type { Store } from './store';
 import {discussionAllowance,type DiscussionCallLimits} from '../shared/discussion-budget';
 
@@ -299,13 +300,14 @@ export class RoomDiscussionController {
     this.kick(d);
     return { accepted: true, members: d.members.length, phase: d.phase };
   }
-  interruptForOwner(params:{discussionId?:unknown;memberId?:unknown;replyTo?:unknown;text?:unknown}) {
+  interruptForOwner(params:{discussionId?:unknown;memberId?:unknown;replyTo?:unknown;text?:unknown;attachments?:unknown}) {
     const d=this.get();
     if(!d||d.id!==params.discussionId||d.phase==='idle'||d.phase==='summarizing')
       throw new Error('当前讨论无法插入问题，请刷新后重试。');
     if(d.interruption||needsMinutes(d))throw new Error('上一项插问或纪要仍在处理中。');
     if(d.unknownRunId||d.unknownRunIds?.length)throw new Error('请先核对待确认的运行结果。');
-    const text=typeof params.text==='string'?params.text.trim():'';
+    const attachments=resolveAttachments(this.store.dataDirectory,params.attachments).map(withoutPath);
+    const text=(typeof params.text==='string'?params.text.trim():'')||(attachments.length?'请参考附上的文件。':'');
     if(!text||text.length>12000)throw new Error('请填写 1 至 12000 字的问题。');
     const available=d.members.filter(id=>!d.stoppedMembers?.includes(id)&&!d.skippedMembers?.[id]&&
       !this.host.working?.(id)&&this.host.quotaPreference?.(id)!==0&&
@@ -321,7 +323,7 @@ export class RoomDiscussionController {
     const quoted = readRoomQuote(this.store, this.store.currentRoomThread().id, params.replyTo ? String(params.replyTo) : undefined, true);
     const recipient=params.memberId == null ? undefined : this.store.members().find(member=>member.id===pending[0]);
     const revision=d.revision+1,message={...this.message(d,'user',text),inReplyTo:quoted?.id,discussionRevision:revision,
-      localOwnerInput:true,ownerInterruption:recipient?{memberId:recipient.id,memberName:recipient.name}:{}};
+      localOwnerInput:true,...(attachments.length?{attachments}:{}),ownerInterruption:recipient?{memberId:recipient.id,memberName:recipient.name}:{}};
     const returnPhase=d.phase==='paused'?'paused':d.phase==='waiting_user'?'waiting_user':'talking';
     const next:RoomDiscussion={...this.leaveHostWait(d),revision,phase:'talking',proposal:undefined,latestUserId:message.id,casualStall:undefined,
       reason:'正在优先回答你的问题。',handRound:undefined,
@@ -331,13 +333,14 @@ export class RoomDiscussionController {
     this.kick(next);
     return {messageId:message.id};
   }
-  answerOwnerQuestion(params:{discussionId?:unknown;questionId?:unknown;text?:unknown}) {
+  answerOwnerQuestion(params:{discussionId?:unknown;questionId?:unknown;text?:unknown;attachments?:unknown}) {
     const d=this.get();
     const question=pendingOwnerQuestions(d).find(item=>item.id===params.questionId);
     if(!d||d.id!==params.discussionId||!question)throw new Error('这条问题已回答或讨论已切换。');
-    const text=typeof params.text==='string'?params.text.trim():'';
+    const attachments=resolveAttachments(this.store.dataDirectory,params.attachments).map(withoutPath);
+    const text=(typeof params.text==='string'?params.text.trim():'')||(attachments.length?'请参考附上的文件。':'');
     if(!text||text.length>12000)throw new Error('请填写 1 至 12000 字的回答。');
-    const revision=d.revision+1, message={...this.message(d,'user',text),inReplyTo:question.messageId,discussionRevision:revision,localOwnerInput:true};
+    const revision=d.revision+1, message={...this.message(d,'user',text),inReplyTo:question.messageId,discussionRevision:revision,localOwnerInput:true,...(attachments.length?{attachments}:{})};
     const next:RoomDiscussion={...d,revision,latestUserId:message.id,passed:[],noProgress:0,casualStall:undefined,
       questions:d.questions.map(item=>item.id===question.id?{...item,answeredBy:message.id}:item)};
     if(!this.waitingForOwner(next)&&next.phase==='waiting_user'){
@@ -831,7 +834,7 @@ ${JSON.stringify(payload)}`;
     const recent = recentRoomContext(this.store.allRoomMessages(thread.id), asked, quote?.id);
     const inputMessages = quote ? [asked, quote] : [asked];
     const turn=randomUUID(),revision=d.revision;
-    const prompt=()=>`这次只回复被 @ 的用户消息。引用和本话题近期公开对话是理解追问的材料；优先结合引用和前面的问答理解「刚才」「这个」指什么，再根据看板核对任务当前状态。保持这次回复只读，不接入任务会话，不使用工具、不执行命令或改文件。只回复一次，不安排接话。\n${this.casual(d) ? CASUAL_ROOM_RULE : '当前问题仍不明确时，只问需要澄清的一点。消息涉及改需求时，提醒用户走驳回、修改方案或换人，不自行改任务、不提出收尾。'}\n只返回 JSON，version:1，turn、revision 原样带回，action:"speak"，body 为回复；不要带 next、questions、answers、proposalId 或 emoji。\nFOUNTAIN_CONTEXT\n${JSON.stringify({version:1,turn,revision,you:member.id,phase:'working-mention',message:discussionMessage(asked),quote:quote?{...discussionMessage(quote),text:quote.text.slice(0,12000)}:undefined,recent,taskStatus:this.host.taskStatus?.(member.id)})}`;
+    const prompt=()=>`这次只回复被 @ 的用户消息。引用和本话题近期公开对话是理解追问的材料；优先结合引用和前面的问答理解「刚才」「这个」指什么，再根据看板核对任务当前状态。保持这次回复只读，不接入任务会话，不使用工具、不执行命令或改文件。只回复一次，不安排接话。\n${this.casual(d) ? CASUAL_ROOM_RULE : '当前问题仍不明确时，只问需要澄清的一点。消息涉及改需求时，提醒用户走驳回、修改方案或换人，不自行改任务、不提出收尾。'}\n只返回 JSON，version:1，turn、revision 原样带回，action:"speak"，body 为回复；不要带 next、questions、answers、proposalId 或 emoji。\nFOUNTAIN_CONTEXT\n${JSON.stringify({version:1,turn,revision,you:member.id,phase:'working-mention',message:discussionMessage(asked),quote:quote?{...discussionMessage(quote),text:quote.text.slice(0,12000)}:undefined,recent,attachments:this.host.attachments?.(member,inputMessages).text,taskStatus:this.host.taskStatus?.(member.id)})}`;
     let message={...this.message(d,member.id,'','speaking'),inReplyTo:asked.id,discussionTurn:turn};
     // Dequeue before native delivery; unknown, stop and restart must not resend this request.
     this.save({...d,calls:d.calls+1,speechCalls:(d.speechCalls??0)+1,mentionQueue:d.mentionQueue!.slice(1)},message,{active:true,speaking:member.id});

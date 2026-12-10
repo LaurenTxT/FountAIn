@@ -195,7 +195,8 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     } catch {} finally { setReviewingMeeting(false); }
   }
   const ownerQuestions=pendingOwnerQuestions(discussion);
-  const [questionDialog,setQuestionDialog]=useState<{discussionId:string;questionId?:string;memberId:string;quote?:RoomMessage;text:string}>();
+  const [questionDialog,setQuestionDialog]=useState<{discussionId:string;questionId?:string;memberId:string;quote?:RoomMessage;text:string;attachments?:Attachment[]}>();
+  const questionAttach=useAttachments(invoke,[],{items:questionDialog?.attachments??[],update:change=>setQuestionDialog(value=>value?{...value,attachments:change(value.attachments??[])}:value)});
   const [questionBusy,setQuestionBusy]=useState(false),[questionError,setQuestionError]=useState(''),[questionContextOpen,setQuestionContextOpen]=useState(false);
   const questionTextarea=useRef<HTMLTextAreaElement>(null);
   const canInterrupt=Boolean(discussion&&discussion.phase!=='idle'&&discussion.phase!=='summarizing'&&!discussion.interruption&&!discussion.unknownRunId&&!discussion.unknownRunIds?.length);
@@ -211,12 +212,12 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     setQuestionDialog({discussionId:discussion.id,memberId:questionMembers.some(member=>member.id===quote?.author)?quote!.author:'',quote,text:''});
   }
   async function submitQuestion() {
-    if(!questionDialog||!questionDialog.text.trim()||questionBusy)return;
+    if(!questionDialog||(!questionDialog.text.trim()&&!questionAttach.items.length)||questionBusy||questionAttach.busy)return;
     setQuestionBusy(true);setQuestionError('');
     try {
       const {discussionId,questionId,text,memberId,quote}=questionDialog;
       if(questionId){
-        await invoke('room.question.answer',{discussionId,questionId,text});
+        await invoke('room.question.answer',{discussionId,questionId,text,attachments:questionAttach.items});
         const remaining=ownerQuestions.filter(item=>item.id!==questionId);
         if(remaining.length){
           setQuestionContextOpen(false);
@@ -225,7 +226,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           return;
         }
       } else {
-        await invoke('room.question.interrupt',{discussionId,text,memberId:memberId||null,replyTo:quote?.id});
+        await invoke('room.question.interrupt',{discussionId,text,memberId:memberId||null,replyTo:quote?.id,attachments:questionAttach.items});
       }
       setQuestionDialog(undefined);
     }catch(error){setQuestionError((error as Error).message);}
@@ -1140,14 +1141,14 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       return <Modal
         title={asker ? `回答 ${asker.name}` : questionDialog.questionId ? '回答成员' : '打断提问'}
         subtitle={hasMoreQuestions ? `当前有 ${ownerQuestions.length} 条待你确认的问题` : undefined}
-        onClose={()=>{if(!questionBusy)setQuestionDialog(undefined);}}>
+        onClose={()=>{if(!questionBusy&&!questionAttach.busy)setQuestionDialog(undefined);}}>
         <div className={`modal-body oq-modal ${asker ? `member-${asker.id}` : ''}`}>
           {questionDialog.questionId ? <>
             {hasMoreQuestions && <div className="oq-tabs" role="tablist" aria-label="切换待回答问题">
               {ownerQuestions.map((item, idx) => {
                 const m = team.get(item.from);
                 const selected = item.id === activeQuestion?.id;
-                return <button type="button" role="tab" aria-selected={selected} key={item.id} className={`oq-tab ${m ? `member-${m.id}` : ''} ${selected ? 'active' : ''}`} disabled={questionBusy} onClick={() => { setQuestionContextOpen(false); setQuestionError(''); setQuestionDialog({ ...questionDialog, questionId: item.id, text: '' }); requestAnimationFrame(() => questionTextarea.current?.focus()); }}>
+                return <button type="button" role="tab" aria-selected={selected} key={item.id} className={`oq-tab ${m ? `member-${m.id}` : ''} ${selected ? 'active' : ''}`} disabled={questionBusy||questionAttach.busy} onClick={() => { setQuestionContextOpen(false); setQuestionError(''); setQuestionDialog({ ...questionDialog, questionId: item.id, text: '' }); requestAnimationFrame(() => questionTextarea.current?.focus()); }}>
                   {m && <Avatar member={m} size={18} ring={false} />}
                   <span>{m?.name ?? '成员'}</span>
                   <span className="oq-tab-num">{idx + 1}/{ownerQuestions.length}</span>
@@ -1175,31 +1176,38 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               <div className="oq-choices-list">
                 {quickChoices.map(choice => {
                   const chosen = questionDialog.text.trim() === choice.text;
-                  return <button type="button" key={choice.text} className={`oq-choice ${chosen ? 'selected' : ''} ${choice.recommended ? 'recommended' : ''}`} disabled={questionBusy} onClick={() => { setQuestionDialog({ ...questionDialog, text: choice.text }); requestAnimationFrame(() => { const el = questionTextarea.current; if (el) { el.focus(); el.setSelectionRange(choice.text.length, choice.text.length); } }); }}>{choice.recommended && <span className="oq-rec-tag">推荐</span>}{choice.text}</button>;
+                  return <button type="button" key={choice.text} className={`oq-choice ${chosen ? 'selected' : ''} ${choice.recommended ? 'recommended' : ''}`} disabled={questionBusy||questionAttach.busy} onClick={() => { setQuestionDialog({ ...questionDialog, text: choice.text }); requestAnimationFrame(() => { const el = questionTextarea.current; if (el) { el.focus(); el.setSelectionRange(choice.text.length, choice.text.length); } }); }}>{choice.recommended && <span className="oq-rec-tag">推荐</span>}{choice.text}</button>;
                 })}
               </div>
             </div>}
           </> : <>
-            <label className="field">谁先回答<MemberSelect value={questionDialog.memberId} disabled={questionBusy} onChange={e=>setQuestionDialog({...questionDialog,memberId:e.target.value})}><option value="">所有可用参会成员</option>{questionMembers.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</MemberSelect></label>
-            <label className="field">引用发言<select value={questionDialog.quote?.id??''} disabled={questionBusy} onChange={event=>setQuestionDialog({...questionDialog,quote:quoteOptions.find(item=>item.id===event.target.value)})}>
+            <label className="field">谁先回答<MemberSelect value={questionDialog.memberId} disabled={questionBusy||questionAttach.busy} onChange={e=>setQuestionDialog({...questionDialog,memberId:e.target.value})}><option value="">所有可用参会成员</option>{questionMembers.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</MemberSelect></label>
+            <label className="field">引用发言<select value={questionDialog.quote?.id??''} disabled={questionBusy||questionAttach.busy} onChange={event=>setQuestionDialog({...questionDialog,quote:quoteOptions.find(item=>item.id===event.target.value)})}>
               <option value="">不引用</option>
               {quoteOptions.map(item=><option value={item.id} key={item.id}>{name(item)}：{item.text.replace(/\s+/g,' ').slice(0,65)}</option>)}
             </select></label>
             {questionDialog.quote&&<div className="oq-context"><span className="oq-context-label">{name(questionDialog.quote)} · 引用原发言</span><Markdown className="oq-context-content" text={questionDialog.quote.text} onDocument={onDocument}/></div>}
           </>}
-          <form id="owner-question-form" onSubmit={event=>{event.preventDefault();void submitQuestion();}}>
+          <form id="owner-question-form" onSubmit={event=>{event.preventDefault();void submitQuestion();}}
+            onDragEnter={event=>{event.stopPropagation();questionAttach.dropTarget.onDragEnter(event);}}
+            onDragLeave={event=>{event.stopPropagation();questionAttach.dropTarget.onDragLeave(event);}}
+            onDragOver={event=>{event.stopPropagation();questionAttach.dropTarget.onDragOver(event);}}
+            onDrop={event=>{if(questionBusy||questionAttach.busy){event.preventDefault();event.stopPropagation();return;}questionAttach.dropTarget.onDrop(event);}}>
+            {questionAttach.dragging&&<p className="panel-muted">松开即可附到这条回答中</p>}
             <label className="field oq-field">
               <span>{questionDialog.questionId ? '你的回答' : '你的问题'}</span>
-              <textarea ref={questionTextarea} className="oq-textarea" rows={4} autoFocus maxLength={12000} disabled={questionBusy} placeholder={questionDialog.questionId ? '写下你的决定或补充… Enter 提交，Shift + Enter 换行' : '写下你要打断提出的问题… Enter 发送，Shift + Enter 换行'} value={questionDialog.text} onChange={e=>setQuestionDialog({...questionDialog,text:e.target.value})} onKeyDown={event => { if (isSendKey(event)) { event.preventDefault(); void submitQuestion(); } }} />
+              <textarea ref={questionTextarea} onPaste={questionAttach.onPaste} className="oq-textarea" rows={4} autoFocus maxLength={12000} disabled={questionBusy||questionAttach.busy} placeholder={questionDialog.questionId ? '写下你的决定或补充… Enter 提交，Shift + Enter 换行' : '写下你要打断提出的问题… Enter 发送，Shift + Enter 换行'} value={questionDialog.text} onChange={e=>setQuestionDialog({...questionDialog,text:e.target.value})} onKeyDown={event => { if (isSendKey(event)) { event.preventDefault(); void submitQuestion(); } }} />
             </label>
+            <AttachmentTray items={questionAttach.items} onRemove={questionAttach.remove}/>
+            <AttachButton onPick={()=>void questionAttach.pick()} busy={questionAttach.busy} disabled={questionBusy||questionAttach.busy} title="给这条回答添加图片或文件（支持拖拽和粘贴）"/>
           </form>
           {questionError&&<p className="inline-notice error" role="alert">{questionError}</p>}
         </div>
         <div className={`modal-footer oq-footer ${asker ? `member-${asker.id}` : ''}`}>
           <span className="oq-shortcut-hint">Enter 提交 · Shift + Enter 换行</span>
           <div className="oq-footer-actions">
-            <button type="button" className="button quiet" disabled={questionBusy} onClick={()=>setQuestionDialog(undefined)}>关闭</button>
-            <button type="submit" form="owner-question-form" className="button primary oq-submit" disabled={questionBusy||!questionDialog.text.trim()}>{questionBusy ? '正在提交…' : questionDialog.questionId ? (hasMoreQuestions ? '提交并下一条' : '提交回答') : '发送并优先回答'}</button>
+            <button type="button" className="button quiet" disabled={questionBusy||questionAttach.busy} onClick={()=>setQuestionDialog(undefined)}>关闭</button>
+            <button type="submit" form="owner-question-form" className="button primary oq-submit" disabled={questionBusy||questionAttach.busy||(!questionDialog.text.trim()&&!questionAttach.items.length)}>{questionBusy ? '正在提交…' : questionDialog.questionId ? (hasMoreQuestions ? '提交并下一条' : '提交回答') : '发送并优先回答'}</button>
           </div>
         </div>
       </Modal>;
