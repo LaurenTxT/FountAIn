@@ -7444,7 +7444,12 @@ export class ProjectFlowController {
         ...(p.memberId ? { memberId: String(p.memberId) } : {}),
       },
     });
-    if (handoffRepair || reusedReview || reusedIntegration) {
+    if (
+      handoffRepair ||
+      reusedReview ||
+      reusedIntegration ||
+      (decision.kind === "unresolved-review" && choice !== "暂停")
+    ) {
       const current = this.flow(flow.id);
       const hasUnresolvedRuns = this.store.list<FlowOperation>("flow_operations").some(
         op => op.flowId === flow.id && op.state === "blocked" && op.recovery !== "completed",
