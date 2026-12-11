@@ -7276,7 +7276,12 @@ export class Engine {
       assertProjectSerial(this.store, session.projectId);
       run.writeBoundary = captureProjectBoundary(this.store, session.projectId);
     }
-    if (flowOperationId) run.flowOperationId = flowOperationId;
+    if (flowOperationId) {
+      const operation = this.require<FlowOperation>("flow_operations", flowOperationId);
+      if (!operation.jointReviewId && this.store.get<ProjectFlow>("project_flows", operation.flowId)?.status === "cancelled")
+        throw new Error("方案已取消，任务未派发。");
+      run.flowOperationId = flowOperationId;
+    }
     this.store.transaction(() => {
       this.store.put("runs", run.id, run);
       this.store.put("outbox", run.id, {

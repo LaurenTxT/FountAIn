@@ -2598,11 +2598,37 @@ export class ProjectFlowController {
         pending: false,
       };
     }
-    if (
-      method === "projectFlow.pause" ||
-      method === "projectFlow.resume" ||
-      method === "projectFlow.cancel"
-    ) {
+    if (method === "projectFlow.cancel") {
+      const flow = this.flow(String(p.flowId));
+      this.check(flow, p);
+      if (["completed", "cancelled"].includes(flow.status))
+        throw new FlowError("STALE_REVISION", "方案已结束。");
+      if (this.store.list<Acceptance>("flow_acceptances").some(item =>
+        item.flowId === flow.id && item.requiresApply && ["requested", "applying"].includes(item.status)))
+        throw new FlowError("DECISION_REQUIRED", "成果正在写入，请等写入结束后再操作。");
+      const round = flow.currentRoundId ? this.store.get<Round>("flow_rounds", flow.currentRoundId) : undefined;
+      const reason = redact(text(p.reason ?? "", true).slice(0, 500)) || "用户取消";
+      const cancellation = { at: at(), reason, roundTitle: round?.title };
+      const roomId = flow.roomId as RoomId;
+      const thread = this.store.currentRoomThread(roomId);
+      const id = randomUUID();
+      this.store.transaction(() => {
+        this.update("project_flows", flow, { status: "cancelled", dispatchMode: "paused", cancellation });
+        this.store.put("room_messages", id, {
+          id, roomId, threadId: thread.id, author: "system", system: true, status: "done",
+          at: cancellation.at, text: `已取消方案${round ? `（${round.title}）` : ""}。原因：${reason}`,
+        } satisfies RoomMessage);
+      });
+      const runIds = new Set(this.store.list<FlowOperation>("flow_operations")
+        .filter(op => op.flowId === flow.id && ["prepared", "running"].includes(op.state))
+        .flatMap(op => [op.runId, op.correctionRunId].filter((id): id is string => Boolean(id))));
+      const stops = await Promise.allSettled([...runIds].map(async id => this.host.stop(id)));
+      await this.workbench.finish(flow.id);
+      if (stops.some(result => result.status === "rejected"))
+        throw new FlowError("RUN_BLOCKED", "方案已取消并记录，部分运行未能确认停止，请查看成员运行状态。");
+      return { requestId: p.requestId, entityId: flow.id, revision: this.flow(flow.id).revision, pending: false };
+    }
+    if (method === "projectFlow.pause" || method === "projectFlow.resume") {
       const flow = this.flow(String(p.flowId));
       this.check(flow, p);
       if (["completed", "cancelled"].includes(flow.status))
@@ -2663,13 +2689,12 @@ export class ProjectFlowController {
           : p.mode === "stop"
             ? "stopping"
             : "paused",
-        ...(method.endsWith("cancel") ? { status: "cancelled" as const } : {}),
       });
       if (method.endsWith("resume")) {
         this.restoreCompleted(this.flow(flow.id));
         this.resumePlanning(this.flow(flow.id));
       }
-      if (p.mode === "stop" || method.endsWith("cancel"))
+      if (p.mode === "stop")
         await Promise.all(
           this.store
             .list<FlowOperation>("flow_operations")
@@ -2678,7 +2703,6 @@ export class ProjectFlowController {
             )
             .map((o) => this.host.stop(o.correctionRunId ?? o.runId!)),
         );
-      if (method.endsWith("cancel")) await this.workbench.finish(flow.id);
       return {
         requestId: p.requestId,
         entityId: flow.id,

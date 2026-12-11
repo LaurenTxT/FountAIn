@@ -77,8 +77,10 @@ export class ProjectWorkbench {
     const files=[...new Set(finalSubs.flatMap(sub=>sub.changes.filter(c=>c.kind!=='deleted').map(c=>c.path)))];
     const remaining=[...new Set(currentRounds.flatMap(r=>r.report?.remainingIssues??[]))];
     const state=flow.status==='completed'?'已完成':flow.status==='cancelled'?'已取消':'进行中';
-    const summary=[plan?.objective??flow.topic??'',state,...currentRounds.filter(round=>round.report).map(round=>round.title+'：'+readableContent(round.report!.summary)),...remaining].join('\n').slice(0,12000);
-    const markdown=['# '+title,'状态：'+state,'## 目标',plan?.objective??flow.topic??'无记录',
+    const cancellation=flow.cancellation;
+    const cancellationDetails=cancellation?['取消时间：'+cancellation.at,...(cancellation.roundTitle?['取消时所在轮次：'+cancellation.roundTitle]:[]),'取消原因：'+cancellation.reason]:[];
+    const summary=[plan?.objective??flow.topic??'',state,...cancellationDetails,...currentRounds.filter(round=>round.report).map(round=>round.title+'：'+readableContent(round.report!.summary)),...remaining].join('\n').slice(0,12000);
+    const markdown=['# '+title,'状态：'+state,...cancellationDetails,'## 目标',plan?.objective??flow.topic??'无记录',
       ...(plan?['## 方案',plan.scope,'## 成果',...plan.deliverables.map(item=>'- '+item)]:[]),
       ...currentRounds.flatMap(round=>round.report?['## '+round.title,readableContent(round.report.summary),...round.report.deliverables.map(item=>'- '+item)]:[]),
       ...(finalSubs.length?['## 成果说明',...finalSubs.map(sub=>readableContent(sub.userSummary?.trim()||sub.summary))]:[]),

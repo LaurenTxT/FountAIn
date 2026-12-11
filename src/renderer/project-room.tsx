@@ -137,6 +137,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   useEffect(()=>setLogTarget(null),[project.id]);
   const roomId = `project:${project.id}` as RoomId;
   const [data, setData] = useState<ProjectFlowSnapshot | null>(null), [error, setError] = useState('');
+  const [cancelPlan, setCancelPlan] = useState<{ flowId: string; reason: string }>();
   const [studyDocs,setStudyDocs]=useState<StudyRoomDocuments|null>(null);
   const [missingStudy,setMissingStudy]=useState<string>();
   async function initializeRoom(){
@@ -697,9 +698,25 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         {flow.dispatchMode === 'running' && !canRetry
           ? <button type="button" className="button small secondary" disabled={busy || !allowed(data!.allowedActions, 'projectFlow.pause')} title="已在做的任务会做完并保存；之后不派新任务" onClick={() => void mutate('projectFlow.pause', { flowId: flow.id, expectedRevision: flow.revision, mode: 'dispatch' }, '已暂停派发新任务；在做的任务会做完。')}><Pause size={13} />暂停</button>
           : <button type="button" className="button small primary" disabled={busy || blocked.length > 0 || !allowed(data!.allowedActions, 'projectFlow.resume')} title={blocked.length ? '先处理卡住的尝试' : canRetry ? '继续会重试卡住的任务或复核' : flow.waitingForFirstRoundStart ? '启动已确认方案的第一轮' : '继续按计划派发；不会重发结果未知的运行'} onClick={() => void mutate('projectFlow.resume', { flowId: flow.id, expectedRevision: flow.revision }, '已继续派发。')}><Play size={13} />{flow.waitingForFirstRoundStart ? "启动第一轮" : "继续"}</button>}
-        <button type="button" className="icon-button danger" aria-label="取消流程" title="取消流程（记录和成果保留）" disabled={busy} onClick={() => { if (window.confirm('取消这个项目流程？已有成果和记录会保留，在做的任务会停下。')) void mutate('projectFlow.cancel', { flowId: flow.id, expectedRevision: flow.revision }, '项目流程已取消，记录保留。'); }}><Square size={14} /></button>
+        <button type="button" className="button small secondary danger" disabled={busy || !allowed(data!.allowedActions, 'projectFlow.cancel')} onClick={() => setCancelPlan({ flowId: flow.id, reason: '' })}><Square size={13} />取消方案</button>
       </div>}
     </header>
+    {cancelPlan && flow && live && cancelPlan.flowId === flow.id && <Modal title="取消当前方案" subtitle={currentRound?.title ?? plan?.objective ?? project.name} onClose={() => { if (!busy) setCancelPlan(undefined); }}>
+      <form onSubmit={async event => {
+        event.preventDefault();
+        if (busy) return;
+        if (await mutate('projectFlow.cancel', { flowId: flow.id, expectedRevision: flow.revision, reason: cancelPlan.reason }, '方案已取消并记录。')) setCancelPlan(undefined);
+      }}>
+        <div className="modal-body">
+          <p>确认后会停止当前方案的任务和复核。已有成果与记录会保留，你可以重新起草方案。</p>
+          <label className="field">取消原因（可选）<textarea value={cancelPlan.reason} onChange={event => setCancelPlan({ ...cancelPlan, reason: event.target.value })} maxLength={500} rows={3} disabled={busy} /></label>
+        </div>
+        <div className="modal-footer">
+          <button type="button" className="button quiet" disabled={busy} onClick={() => setCancelPlan(undefined)}>返回</button>
+          <button type="submit" className="button primary danger" disabled={busy}>确认取消</button>
+        </div>
+      </form>
+    </Modal>}
     <div className="project-room-subbar">
     {people.length>0&&<label className="project-review-level" title="项目常驻总负责人（固定不变，负责讨论控场与全局对接；每次立项或 SDD 可单独指定本轮负责人）">项目 Leader <MemberSelect aria-label="项目 Leader" value={project.meetingLeaderId??''} onChange={event=>void invoke('project.update',{projectId:project.id,memberIds:roster,meetingLeaderId:event.target.value||null}).catch(reason=>setError((reason as Error).message))}><option value="">暂未指定</option>{people.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</MemberSelect></label>}
     {live && <ol className="flow-steps" aria-label="流程进度">{STEPS.map((label, index) => <li key={label} className={index < step ? 'done' : index === step ? 'current' : ''} aria-current={index === step ? 'step' : undefined}>{index < step ? <Check size={11} /> : <span>{index + 1}</span>}{label}</li>)}

@@ -40,6 +40,7 @@ export interface TaskSpec { key:string; roundKey:string; title:string; memberId:
 export interface PlanPayload { objective:string; scope:string; deliverables:string[]; acceptanceCriteria:CompletionCriterion[]; rounds:RoundSpec[]; tasks:TaskSpec[] }
 export interface FlowDiscussionContext { roomId:string; threadId:string; capturedAt:string; minutesMessageId?:string; background?:string; minutes?:{id:string;author:string;text:string}; messages:{id:string;author:string;text:string}[] }
 export interface ProjectFlow extends FlowRecord { leadMemberId:string; memberIds:string[]; activePlanId?:string; roomId:string; threadId?:string; topic?:string; discussionContext?:FlowDiscussionContext; dispatchMode:'running'|'paused'|'stopping'; status:'planning'|'awaiting_plan'|'active'|'completed'|'cancelled'; blockedReasons:string[]; currentRoundId?:string; waitingForFirstRoundStart?:boolean }
+export interface ProjectFlow { cancellation?: { at: string; reason: string; roundTitle?: string } }
 export interface ProjectFlow {reviewLevel?:ReviewLevel}
 export interface ProjectFlow {memberConfigs?:Record<string,import('./executor-config').RequestedRunConfig>}
 export interface ProjectFlow {previousRecord?:{flowId:string;summary:string};memberNames?:Record<string,string>}
