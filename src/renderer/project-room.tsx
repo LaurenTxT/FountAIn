@@ -388,11 +388,11 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         </div>; })
           : <>
             {[...new Set([...flow!.blockedReasons, ...stuckTasks.map(task => task.blockedReason ?? `${task.title} 卡住了`)])].map(reason => <p key={reason}>{plainFlowError(reason)}</p>)}
-            <FlowMemberPicker members={repairMembers} busy={busy} actions={[
+            {openDecisions.length === 0 && <FlowMemberPicker members={repairMembers} busy={busy} actions={[
               { label: '排查并修复软件 Bug', run: memberId => dispatchSoftwareRepair(memberId, flow!.blockedReasons[0] ?? stuckTasks[0]?.blockedReason ?? 'FountAIn 运行异常') },
-            ]} />
+            ]} />}
           </>}
-        <small>{blocked.length ? '旧运行须先确认已结束。换人会保留历史记录，整合检查换人会沿用当前已整合成果；流程暂停时请点「继续」。' : '流程暂停时请在处理后点「继续」。'}</small>
+        <small>{blocked.length ? '旧运行须先确认已结束。换人会保留历史记录，整合检查换人会沿用当前已整合成果；流程暂停时请点「继续」。' : openDecisions.length > 0 ? '请在下方决策卡中选择处理方式（如需换人复核，先在下拉框选好成员）。' : '流程暂停时请在处理后点「继续」。'}</small>
         </div></div>}
       {live && waitingTasks.map(task => <div key={task.id} className="meeting-alert-item" data-flow-next="replacement">
         <p><MemberName id={task.memberId} /> 暂时无法处理「{task.title}」</p>

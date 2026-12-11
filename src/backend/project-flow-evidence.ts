@@ -179,6 +179,29 @@ function prefixCommandStart(evidence: Evidence, events: TimelineEvent[]) {
   return [];
 }
 
+/** Match a sub-command extracted from a completed compound command (chained with &&, ||, ; or newlines). */
+function compoundSubcommandStart(evidence: Evidence, events: TimelineEvent[]) {
+  const norm = typeof evidence.command === 'string' ? normalizedCommandBody(evidence.command) : '';
+  if (!norm || norm.length < 12 || norm.includes('<<')) return [];
+  const commandStarts = events.filter(event => {
+    const native = eventCommand(event);
+    return typeof native === 'string' && events.some(end => completes(event, end));
+  });
+  if (!commandStarts.length) return [];
+  const matches = commandStarts.filter(start => {
+    const raw = commandForMatching(eventCommand(start) ?? '');
+    const fullNorm = normalizedCommandBody(raw);
+    if (fullNorm.includes(norm)) return true;
+    const segments = raw.split(/\r?\n|\s*(?:&&|\|\||;)\s*/).map(s => normalizedCommandBody(s)).filter(Boolean);
+    return segments.some(seg => seg === norm);
+  });
+  const referenced = matches.filter(start =>
+    events.some(end => completes(start, end) && (evidence.eventIds.includes(start.id) || evidence.eventIds.includes(end.id))),
+  );
+  if (referenced.length) return referenced;
+  return matches.length === 1 ? matches : [];
+}
+
 /** Command completion and the member's exit-code claim are independent observations. */
 export function bindFlowEvidence(evidence:Evidence[],allEvents:TimelineEvent[],runIds:string[]):Evidence[]{
   const events=allEvents.filter(e=>runIds.includes(e.runId)&&e.fidelity==='native'&&['tool','output'].includes(e.kind));
@@ -192,12 +215,14 @@ export function bindFlowEvidence(evidence:Evidence[],allEvents:TimelineEvent[],r
     const pythonStarts = normalizedStarts.length || heredocStarts.length ? [] : summarizedPythonStart(e, events);
     const ellipsisStarts = normalizedStarts.length || heredocStarts.length || pythonStarts.length ? [] : summarizedEllipsisStart(e, events);
     const proseStarts = normalizedStarts.length || heredocStarts.length || pythonStarts.length || ellipsisStarts.length ? [] : proseCommandFallback(e, events);
+    const prefixStarts = normalizedStarts.length || heredocStarts.length || pythonStarts.length || ellipsisStarts.length || proseStarts.length ? [] : prefixCommandStart(e, events);
     const starts = normalizedStarts.length ? normalizedStarts
       : heredocStarts.length ? heredocStarts
       : pythonStarts.length ? pythonStarts
       : ellipsisStarts.length ? ellipsisStarts
       : proseStarts.length ? proseStarts
-      : prefixCommandStart(e, events);
+      : prefixStarts.length ? prefixStarts
+      : compoundSubcommandStart(e, events);
     const completed=events.filter(end=>starts.some(start=>completes(start,end)));
     const referenced=completed.filter(end=>e.eventIds.includes(end.id)||starts.some(start=>e.eventIds.includes(start.id)&&completes(start,end)));
     const candidates=referenced.length?referenced:completed;
