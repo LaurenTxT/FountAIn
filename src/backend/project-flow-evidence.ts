@@ -188,12 +188,23 @@ function compoundSubcommandStart(evidence: Evidence, events: TimelineEvent[]) {
     return typeof native === 'string' && events.some(end => completes(event, end));
   });
   if (!commandStarts.length) return [];
+  const reportedParts = (evidence.command ?? '').split(/\r?\n|\s*(?:&&|\|\||;)\s*/).map(s => normalizedCommandBody(s)).filter(Boolean);
   const matches = commandStarts.filter(start => {
     const raw = commandForMatching(eventCommand(start) ?? '');
     const fullNorm = normalizedCommandBody(raw);
     if (fullNorm.includes(norm)) return true;
     const segments = raw.split(/\r?\n|\s*(?:&&|\|\||;)\s*/).map(s => normalizedCommandBody(s)).filter(Boolean);
-    return segments.some(seg => seg === norm);
+    if (segments.some(seg => seg === norm)) return true;
+    if (reportedParts.length >= 2) {
+      let cursor = 0;
+      for (const part of reportedParts) {
+        const idx = fullNorm.indexOf(part, cursor);
+        if (idx === -1) return false;
+        cursor = idx + part.length;
+      }
+      return true;
+    }
+    return false;
   });
   const referenced = matches.filter(start =>
     events.some(end => completes(start, end) && (evidence.eventIds.includes(start.id) || evidence.eventIds.includes(end.id))),
