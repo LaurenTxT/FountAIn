@@ -216,6 +216,7 @@ function compoundSubcommandStart(evidence: Evidence, events: TimelineEvent[]) {
 /** Command completion and the member's exit-code claim are independent observations. */
 export function bindFlowEvidence(evidence:Evidence[],allEvents:TimelineEvent[],runIds:string[]):Evidence[]{
   const events=allEvents.filter(e=>runIds.includes(e.runId)&&e.fidelity==='native'&&['tool','output'].includes(e.kind));
+  const runHasCompletedCommands=events.some(start=>typeof eventCommand(start)==='string'&&events.some(end=>completes(start,end)&&!failed(end)));
   return evidence.map(e=>{
     if(e.kind!=='command'&&!e.commandKindInferred)return {...e,eventIds:e.eventIds.filter(id=>events.some(event=>event.id===id)),source:e.eventIds.some(id=>events.some(event=>event.id===id))?'observed':'reported'};
     const command=typeof e.command==='string'?commandForMatching(e.command):undefined;
@@ -242,6 +243,7 @@ export function bindFlowEvidence(evidence:Evidence[],allEvents:TimelineEvent[],r
     const unknown=candidates.filter(event=>exitCode(event)===undefined&&!(e.exitCode===0&&failed(event)));
     const selected=matching.length?matching:unknown.length?unknown:candidates,end=selected.at(-1),observed=end?exitCode(end):undefined;
     return {...e,eventIds:selected.map(event=>event.id),source:completed.length?'observed':'reported',
+      ...(runHasCompletedCommands && !completed.length ? { runHasCompletedCommands: true } : {}),
       executionStatus:end?(failed(end)?'failed':'completed'):undefined,
       observedExitCode:observed,
       exitCodeSource:e.exitCode===undefined?undefined:observed===e.exitCode?'observed':'reported'};

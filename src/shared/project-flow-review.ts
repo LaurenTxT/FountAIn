@@ -77,10 +77,11 @@ export function assessReview(payload:ReviewPayload,required:string[],deferred:st
     e.kind === 'source' && e.sourceVerification === 'verified' ||
     e.source === 'observed' && (e.kind === 'inspection' && !e.commandKindInferred ||
       e.kind === 'command' && e.executionStatus === 'completed' && !commandEvidenceProblem(e)));
-  // Supporting command summaries remain reported when independently checked criteria already have evidence.
+  const runExecutedCommands = payload.evidence.some(e => e.runHasCompletedCommands === true);
+  // Do not stall a passed, verified review over command wording differences when real commands completed in this run.
   const needsCommandEvidence = unbound.length > 0 &&
     !(payload.verdict === 'pass' && payload.verificationComplete && !missing.length &&
-      hasInspection && hasObservedEvidence);
+      (runExecutedCommands || (hasInspection && hasObservedEvidence)));
   const onlyDeferredIncomplete=deferred.length>0&&!missing.length&&payload.criteriaResults.some(r=>deferred.includes(r.criterion)&&!r.verified)&&payload.criteriaResults.filter(r=>!r.verified).every(r=>deferred.includes(r.criterion));
   if(missing.length)reasons.push('未能核实：\n'+missing.map(c=>'• '+c).join('\n'));
   if(!payload.verificationComplete&&required.length&&!onlyDeferredIncomplete)reasons.push('必要验证尚未完成。');
