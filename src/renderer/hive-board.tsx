@@ -172,7 +172,7 @@ export function HiveBoard({
         <span className="collab-title">协作画布</span>
         <span className={`collab-live-pill ${totalRunning > 0 ? 'on' : ''}`}>
           <i aria-hidden="true" />
-          {totalRunning > 0 ? `${totalRunning} 个子 Agent 并行中` : live ? '进行中' : '全员待命'}
+          {totalRunning > 0 ? `${totalRunning} 个 Agent 工作中` : live ? '进行中' : '全员待命'}
         </span>
       </div>
 

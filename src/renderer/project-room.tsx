@@ -784,7 +784,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
           </>
         )}
         {runningSubagentCount > 0 && (
-          <span className="swarm-strip-subagents"><i aria-hidden="true" />{runningSubagentCount} subagents running</span>
+          <span className="swarm-strip-subagents"><i aria-hidden="true" />{runningSubagentCount} 个 Agent 工作中</span>
         )}
       </div>
       <div className="swarm-strip-right">
