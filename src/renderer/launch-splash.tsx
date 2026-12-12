@@ -1,15 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-
-const BRAND_CHARS = [
-  { ch: 'F', ai: false },
-  { ch: 'o', ai: false },
-  { ch: 'u', ai: false },
-  { ch: 'n', ai: false },
-  { ch: 't', ai: false },
-  { ch: 'A', ai: true },
-  { ch: 'I', ai: true },
-  { ch: 'n', ai: false },
-] as const;
+import { useEffect, useRef, useState } from 'react';
 
 const DISPERSE_START_S = 2.85;
 const DISPERSE_DUR_S = 1.22;
@@ -30,12 +19,12 @@ interface OrbSpec {
   glow: string;
 }
 
-// Exact 4-orb geometry & palette from build/fountain.png (grows from 18px in Act 1 to 33px final emblem)
+// Enlarged centered 4-orb emblem
 const ORBS: OrbSpec[] = [
-  { id: 'blue',   paletteIdx: 0, orbitPhase: -Math.PI / 2, tx:   0, ty: -36, r: 16.5, light: '#8eb4ff', mid: '#4472e8', dark: '#2742a3', glow: 'rgba(82, 136, 255, 0.72)' },
-  { id: 'orange', paletteIdx: 2, orbitPhase:  Math.PI / 2, tx:   0, ty:   4, r: 16.5, light: '#ffb380', mid: '#ee773c', dark: '#ae453c', glow: 'rgba(240, 124, 68, 0.65)' },
-  { id: 'indigo', paletteIdx: 3, orbitPhase:  Math.PI,     tx: -36, ty:  28, r: 16.5, light: '#b3adff', mid: '#7d74db', dark: '#4f48a3', glow: 'rgba(130, 122, 232, 0.62)' },
-  { id: 'purple', paletteIdx: 1, orbitPhase:  0,           tx:  36, ty:  28, r: 16.5, light: '#dca3ff', mid: '#a75ce3', dark: '#7232a8', glow: 'rgba(176, 102, 240, 0.62)' },
+  { id: 'blue',   paletteIdx: 0, orbitPhase: -Math.PI / 2, tx:   0, ty: -52, r: 24, light: '#8eb4ff', mid: '#4472e8', dark: '#2742a3', glow: 'rgba(82, 136, 255, 0.72)' },
+  { id: 'orange', paletteIdx: 2, orbitPhase:  Math.PI / 2, tx:   0, ty:   6, r: 24, light: '#ffb380', mid: '#ee773c', dark: '#ae453c', glow: 'rgba(240, 124, 68, 0.65)' },
+  { id: 'indigo', paletteIdx: 3, orbitPhase:  Math.PI,     tx: -52, ty:  40, r: 24, light: '#b3adff', mid: '#7d74db', dark: '#4f48a3', glow: 'rgba(130, 122, 232, 0.62)' },
+  { id: 'purple', paletteIdx: 1, orbitPhase:  0,           tx:  52, ty:  40, r: 24, light: '#dca3ff', mid: '#a75ce3', dark: '#7232a8', glow: 'rgba(176, 102, 240, 0.62)' },
 ];
 
 // Exact 4-color palette from room-backdrop.tsx so the dispersed dots hand off seamlessly
@@ -100,7 +89,7 @@ function buildBackdropTargets(W: number, H: number): GridTarget[] {
   const offsetX = left + (bw - (cols - 1) * spacing) * 0.5;
   const offsetY = (H - (rows - 1) * spacing) * 0.5;
   const cx = W / 2;
-  const cy = H / 2 - 36;
+  const cy = H / 2;
   const maxDist = Math.hypot(bw * 0.6, H * 0.6) || 1;
   const list: GridTarget[] = [];
 
@@ -212,7 +201,7 @@ export function LaunchSplash({ ready }: { ready: boolean }) {
       ctx.clearRect(0, 0, W, H);
 
       const cx = W / 2;
-      const cy = H / 2 - 36;
+      const cy = H / 2;
 
       // Start dispersion when ready & breathing finished, or user clicked/pressed skip
       if (disperseAt === null && ((t >= DISPERSE_START_S && readyRef.current) || skipRef.current)) {
@@ -410,20 +399,6 @@ export function LaunchSplash({ ready }: { ready: boolean }) {
       <div className="launch-splash-bg" aria-hidden="true" />
       <div className="launch-splash-glow" aria-hidden="true" />
       <canvas ref={canvasRef} className="launch-canvas-full" aria-hidden="true" />
-      <div className="launch-splash-core launch-splash-text">
-        <h1 className="launch-brand" aria-label="FountAIn">
-          {BRAND_CHARS.map((item, idx) => (
-            <span
-              key={idx}
-              className={`launch-char${item.ai ? ' is-ai' : ''}`}
-              style={{ '--i': idx, '--spread': idx - 3.5 } as CSSProperties}
-            >
-              <span className="launch-char-glyph">{item.ch}</span>
-            </span>
-          ))}
-        </h1>
-        <div className="launch-brand-underline" aria-hidden="true" />
-      </div>
     </div>
   );
 }
