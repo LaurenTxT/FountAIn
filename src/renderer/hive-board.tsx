@@ -60,13 +60,16 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    const falling = Array.from({ length: 18 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      r: 1.4 + Math.random() * 2.2,
-      vy: 0.14 + Math.random() * 0.24,
-      a: 0.35 + Math.random() * 0.55,
+    const falling = Array.from({ length: 16 }, () => ({
+      x: Math.random() * Math.max(100, w),
+      y: -Math.random() * Math.max(80, h * 0.6),
+      vx: (Math.random() - 0.5) * 18,
+      vy: 15 + Math.random() * 30,
+      r: 1.8 + Math.random() * 2.2,
+      bounces: 0,
+      a: 0.45 + Math.random() * 0.5,
     }));
+    const ripples: { x: number; y: number; r: number; a: number }[] = [];
     const settled = Array.from({ length: 44 }, () => ({
       x: Math.random(),
       ry: Math.random(),
@@ -86,6 +89,8 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
       if (curProgress > 0.005) {
         const fillH = h * curProgress;
         const fillY = h - fillH;
+        const t = now * 0.0022;
+        const waveAt = (x: number) => (curProgress >= 0.99 ? 0 : Math.sin(x * 0.03 + t) * 2.5);
 
         const grad = ctx.createLinearGradient(0, fillY, 0, h);
         grad.addColorStop(0, `${color}38`);
@@ -94,12 +99,11 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.moveTo(0, h);
-        ctx.lineTo(0, fillY);
-        const t = now * 0.0022;
-        for (let x = 0; x <= w; x += 16) {
-          const wave = curProgress >= 0.99 ? 0 : Math.sin(x * 0.03 + t) * 2.5;
-          ctx.lineTo(x, fillY + wave);
+        ctx.lineTo(0, fillY + waveAt(0));
+        for (let x = 16; x < w; x += 16) {
+          ctx.lineTo(x, fillY + waveAt(x));
         }
+        ctx.lineTo(w, fillY + waveAt(w));
         ctx.lineTo(w, h);
         ctx.closePath();
         ctx.fill();
@@ -108,11 +112,11 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
           ctx.strokeStyle = `${color}88`;
           ctx.lineWidth = 1.2;
           ctx.beginPath();
-          for (let x = 0; x <= w; x += 16) {
-            const wave = Math.sin(x * 0.03 + t) * 2.5;
-            if (x === 0) ctx.moveTo(x, fillY + wave);
-            else ctx.lineTo(x, fillY + wave);
+          ctx.moveTo(0, fillY + waveAt(0));
+          for (let x = 16; x < w; x += 16) {
+            ctx.lineTo(x, fillY + waveAt(x));
           }
+          ctx.lineTo(w, fillY + waveAt(w));
           ctx.stroke();
         }
 
@@ -131,22 +135,56 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
           ctx.restore();
         }
 
+        // Gravity-accelerated falling orbs with bounce + landing ripples
         if (active && curProgress < 0.99) {
+          const gravity = 340;
           for (const f of falling) {
+            f.vy += gravity * dt;
+            f.x += f.vx * dt;
             f.y += f.vy * dt;
-            const py = f.y * Math.max(20, fillY);
-            if (py >= fillY || f.y >= 1) {
-              f.y = 0;
-              f.x = Math.random();
+            const surfaceY = fillY + waveAt(f.x) - f.r;
+            if (f.y >= surfaceY) {
+              if (f.bounces === 0 && f.vy > 70) {
+                f.y = surfaceY;
+                f.vy = -f.vy * 0.34;
+                f.vx = (Math.random() - 0.5) * 42;
+                f.bounces = 1;
+                ripples.push({ x: f.x, y: fillY + waveAt(f.x), r: 2, a: 0.65 });
+              } else {
+                f.x = Math.random() * w;
+                f.y = -4 - Math.random() * 28;
+                f.vx = (Math.random() - 0.5) * 14;
+                f.vy = 10 + Math.random() * 25;
+                f.bounces = 0;
+              }
+            }
+            if (f.y > -6) {
+              ctx.save();
+              ctx.globalAlpha = f.bounces > 0 ? f.a * 0.7 : f.a;
+              ctx.fillStyle = color;
+              ctx.shadowColor = color;
+              ctx.shadowBlur = 8;
+              ctx.beginPath();
+              ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+          for (let i = ripples.length - 1; i >= 0; i--) {
+            const rp = ripples[i];
+            rp.r += 26 * dt;
+            rp.a -= 1.4 * dt;
+            if (rp.a <= 0) {
+              ripples.splice(i, 1);
+              continue;
             }
             ctx.save();
-            ctx.globalAlpha = f.a;
-            ctx.fillStyle = color;
-            ctx.shadowColor = color;
-            ctx.shadowBlur = 8;
+            ctx.globalAlpha = rp.a;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.arc(f.x * w, py, f.r, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.35, 0, 0, Math.PI * 2);
+            ctx.stroke();
             ctx.restore();
           }
         }
