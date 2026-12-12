@@ -222,54 +222,65 @@ export function HiveBoard({
 
       {/* 2-Column Member & Subagent Cards Grid (All members including Coordinator!) */}
       <div className="collab-grid">
-        {allCards.map(({ member, data, isLead }) => (
-          <div
-            key={member.id}
-            className={`collab-card state-${data.state} ${selectedMemberId === member.id ? 'selected' : ''}`}
-            style={{ '--card-color': member.color || 'var(--accent)' } as CSSProperties}
-            onClick={() => onSelectMember(member.id)}
-          >
-            <div className="collab-card-top">
-              <div className="collab-card-id">
-                <Avatar member={member} size={28} ring={false} mood={data.state === 'active' ? 'working' : undefined} />
-                <div className="collab-name-col">
-                  <strong>
-                    {member.name}
-                    {isLead && <Crown size={11} className="collab-mini-crown" />}
-                  </strong>
-                  <span>{member.product}</span>
+        {allCards.map(({ member, data, isLead }, idx) => (
+          <>
+            {idx === 2 && (
+              <div key="mid-conn" className="collab-mid-connector" aria-hidden="true">
+                <svg viewBox="0 0 320 20" preserveAspectRatio="none">
+                  <path d="M 80 0 L 80 20" className={allCards[2]?.data.state === 'active' || allCards[0]?.data.state === 'active' ? 'active' : ''} />
+                  <path d="M 240 0 L 240 20" className={allCards[3]?.data.state === 'active' || allCards[1]?.data.state === 'active' ? 'active' : ''} />
+                  <path d="M 80 10 L 240 10" className={totalRunning > 0 ? 'active' : ''} />
+                </svg>
+              </div>
+            )}
+            <div
+              key={member.id}
+              className={`collab-card state-${data.state} ${selectedMemberId === member.id ? 'selected' : ''}`}
+              style={{ '--card-color': member.color || 'var(--accent)' } as CSSProperties}
+              onClick={() => onSelectMember(member.id)}
+            >
+              <div className="collab-card-top">
+                <div className="collab-card-id">
+                  <Avatar member={member} size={28} ring={false} mood={data.state === 'active' ? 'working' : undefined} />
+                  <div className="collab-name-col">
+                    <strong>
+                      {member.name}
+                      {isLead && <Crown size={11} className="collab-mini-crown" />}
+                    </strong>
+                    <span>{member.product}</span>
+                  </div>
+                </div>
+                <div className="collab-card-actions">
+                  <span className={`collab-badge state-${data.state}`}>{data.badge}</span>
+                  {onSpawnBranch && (
+                    <button
+                      type="button"
+                      className="collab-card-spawn"
+                      title={`给 ${member.name} 派生子 Agent`}
+                      aria-label={`给 ${member.name} 派生子 Agent`}
+                      onClick={(e) => { e.stopPropagation(); onSpawnBranch(member.id); }}
+                    >
+                      <Plus size={12} />
+                    </button>
+                  )}
                 </div>
               </div>
-              <div className="collab-card-actions">
-                <span className={`collab-badge state-${data.state}`}>{data.badge}</span>
-                {onSpawnBranch && (
-                  <button
-                    type="button"
-                    className="collab-card-spawn"
-                    title={`给 ${member.name} 派生子 Agent`}
-                    aria-label={`给 ${member.name} 派生子 Agent`}
-                    onClick={(e) => { e.stopPropagation(); onSpawnBranch(member.id); }}
-                  >
-                    <Plus size={12} />
-                  </button>
-                )}
-              </div>
-            </div>
 
-            {data.subagents.length > 0 ? (
-              <div className="collab-subagents">
-                {data.subagents.slice(0, 3).map((sub, i) => (
-                  <div key={sub.id} className={`collab-sub-row tone-${sub.tone}`}>
-                    <i className="collab-sub-dot" aria-hidden="true" />
-                    <span className="collab-sub-title">{data.subagents.length > 1 ? `子 Agent #${i + 1} · ` : ''}{sub.title}</span>
-                    <span className="collab-sub-act">{sub.action}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="collab-idle-hint">待命中 · 点击开终端或点右上角 + 派生子 Agent</p>
-            )}
-          </div>
+              {data.subagents.length > 0 ? (
+                <div className="collab-subagents">
+                  {data.subagents.slice(0, 3).map((sub, i) => (
+                    <div key={sub.id} className={`collab-sub-row tone-${sub.tone}`}>
+                      <i className="collab-sub-dot" aria-hidden="true" />
+                      <span className="collab-sub-title">{data.subagents.length > 1 ? `子 Agent #${i + 1} · ` : ''}{sub.title}</span>
+                      <span className="collab-sub-act">{sub.action}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="collab-idle-hint">待命中 · 点击开终端或点右上角 + 派生子 Agent</p>
+              )}
+            </div>
+          </>
         ))}
 
         {onSpawnBranch && (
