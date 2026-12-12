@@ -137,19 +137,20 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   }, [boardOpen]);
   const [sddOpen, setSddOpen] = useState<boolean | string>(false);
   const [sddSummary, setSddSummary] = useState<SddState | null>(null);
-  const [gitStrip, setGitStrip] = useState<{ files: number; add: number; del: number } | null>(null);
+  const [gitStrip, setGitStrip] = useState<{ files: number; add: number; del: number; names: string[] } | null>(null);
   const [branchModal, setBranchModal] = useState<{ memberId: string; name: string; goal: string } | null>(null);
   const [branchBusy, setBranchBusy] = useState(false);
   useEffect(() => {
     let alive = true;
-    void invoke<{ isRepo: boolean; files?: { additions?: number; deletions?: number }[] }>('project.git.status', { projectId: project.id }, undefined, { background: true })
+    void invoke<{ isRepo: boolean; files?: { path: string; added?: number; deleted?: number }[] }>('project.git.status', { projectId: project.id }, undefined, { background: true })
       .then((res) => {
         if (!alive || !res?.isRepo) { if (alive) setGitStrip(null); return; }
         const list = res.files ?? [];
         setGitStrip({
           files: list.length,
-          add: list.reduce((s, f) => s + (f.additions ?? 0), 0),
-          del: list.reduce((s, f) => s + (f.deletions ?? 0), 0),
+          add: list.reduce((s, f) => s + (f.added ?? 0), 0),
+          del: list.reduce((s, f) => s + (f.deleted ?? 0), 0),
+          names: list.map((f) => f.path),
         });
       })
       .catch(() => { if (alive) setGitStrip(null); });
@@ -713,7 +714,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
       <div className="swarm-strip-left">
         {gitStrip && gitStrip.files > 0 && (
           <>
-            <span className="swarm-strip-stat">
+            <span className="swarm-strip-stat" title={gitStrip.names.join('\n')}>
               {gitStrip.files} files changed
               <span className="add">+{gitStrip.add}</span>
               <span className="del">-{gitStrip.del}</span>
