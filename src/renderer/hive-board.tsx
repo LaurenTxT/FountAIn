@@ -19,7 +19,7 @@ interface HiveBoardProps {
   ready: (member: TeamMember) => boolean;
   selectedMemberId: string | null;
   onSelectMember: (memberId: string) => void;
-  onSpawnBranch?: () => void;
+  onSpawnBranch?: (memberId?: string) => void;
 }
 
 const DONE_STATUSES = new Set(['review_passed', 'review_skipped', 'integrated', 'accepted']);
@@ -233,7 +233,20 @@ export function HiveBoard({
                   <span>{member.product}</span>
                 </div>
               </div>
-              <span className={`collab-badge state-${data.state}`}>{data.badge}</span>
+              <div className="collab-card-actions">
+                <span className={`collab-badge state-${data.state}`}>{data.badge}</span>
+                {onSpawnBranch && (
+                  <button
+                    type="button"
+                    className="collab-card-spawn"
+                    title={`给 ${member.name} 派生子 Agent`}
+                    aria-label={`给 ${member.name} 派生子 Agent`}
+                    onClick={(e) => { e.stopPropagation(); onSpawnBranch(member.id); }}
+                  >
+                    <Plus size={12} />
+                  </button>
+                )}
+              </div>
             </div>
 
             {data.subagents.length > 0 ? (
@@ -241,19 +254,19 @@ export function HiveBoard({
                 {data.subagents.slice(0, 3).map((sub, i) => (
                   <div key={sub.id} className={`collab-sub-row tone-${sub.tone}`}>
                     <i className="collab-sub-dot" aria-hidden="true" />
-                    <span className="collab-sub-title">{data.subagents.length > 1 ? `#${i + 1} ` : ''}{sub.title}</span>
+                    <span className="collab-sub-title">{data.subagents.length > 1 ? `子 Agent #${i + 1} · ` : ''}{sub.title}</span>
                     <span className="collab-sub-act">{sub.action}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="collab-idle-hint">待命中 · 点击开终端或调顺位</p>
+              <p className="collab-idle-hint">待命中 · 点击开终端或点右上角 + 派生子 Agent</p>
             )}
           </div>
         ))}
 
         {onSpawnBranch && (
-          <button type="button" className="collab-card collab-add-branch is-full-row" onClick={onSpawnBranch}>
+          <button type="button" className="collab-card collab-add-branch is-full-row" onClick={() => onSpawnBranch()}>
             <span className="collab-add-ico"><Plus size={15} /></span>
             <strong>挂新分叉子 Agent</strong>
             <small><GitBranch size={11} /> 独立目录并行探索 · 沉淀 synthesis.md</small>

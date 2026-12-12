@@ -629,7 +629,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         ready={ready}
         selectedMemberId={memberPopoverId}
         onSelectMember={id => setMemberPopoverId(prev => (prev === id ? null : id))}
-        onSpawnBranch={() => setBranchModal({ memberId: people.find(ready)?.id ?? people[0]?.id ?? '', name: `branch_${Date.now().toString(36).slice(-4)}`, goal: '' })}
+        onSpawnBranch={(memberId) => setBranchModal({ memberId: memberId || people.find(ready)?.id || people[0]?.id || '', name: `branch_${Date.now().toString(36).slice(-4)}`, goal: '' })}
       />
       {memberPopoverId && (() => {
         const target = people.find(m => m.id === memberPopoverId);
