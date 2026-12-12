@@ -181,6 +181,7 @@ export function HiveBoard({
         </div>
       </div>
 
+      <div className="hive-canvas-stage">
       <div className="hive-canvas-wrap">
         <svg className="hive-svg" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
           <defs>
@@ -231,8 +232,8 @@ export function HiveBoard({
           title={`${center.name}（Coordinator / Leader）· ${totalTasks > 0 ? `${totalDone}/${totalTasks} done` : centerStats.label}`}
           onClick={() => onSelectMember(center.id)}
         >
-          <span className="hive-crown" aria-hidden="true"><Crown size={11} /></span>
-          <Avatar member={center} size={28} ring={false} mood={centerStats.state === 'active' ? 'working' : undefined} />
+          <span className="hive-crown" aria-hidden="true"><Crown size={14} /></span>
+          <Avatar member={center} size={38} ring={false} mood={centerStats.state === 'active' ? 'working' : undefined} />
           <strong className="hive-node-name">{center.name}</strong>
           <small className="hive-node-sub">{totalTasks > 0 ? `${totalDone}/${totalTasks} done` : centerStats.label}</small>
         </button>
@@ -251,20 +252,21 @@ export function HiveBoard({
                 <strong className="hive-node-name">{item.title}</strong>
                 <div className="hive-mini-avatars">
                   {item.members.slice(0, 3).map((m) => (
-                    <Avatar key={m.id} member={m} size={18} ring={false} mood={item.state === 'active' ? 'working' : undefined} />
+                    <Avatar key={m.id} member={m} size={22} ring={false} mood={item.state === 'active' ? 'working' : undefined} />
                   ))}
                 </div>
                 <small className="hive-node-sub">{item.subLabel}</small>
               </>
             ) : (
               <>
-                {item.members[0] && <Avatar member={item.members[0]} size={26} ring={false} mood={item.state === 'active' ? 'working' : undefined} />}
+                {item.members[0] && <Avatar member={item.members[0]} size={34} ring={false} mood={item.state === 'active' ? 'working' : undefined} />}
                 <strong className="hive-node-name">{item.title}</strong>
                 <small className="hive-node-sub">{item.subLabel}</small>
               </>
             )}
           </button>
         ))}
+      </div>
       </div>
 
       <div className="hive-legend" aria-hidden="true">
