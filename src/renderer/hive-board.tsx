@@ -84,6 +84,7 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
       r: 3.4 + Math.random() * 1.8,
     }));
     const splashes: { x: number; y: number; vx: number; vy: number; r: number; a: number }[] = [];
+    const impacts: { x: number; age: number }[] = [];
     const motes = Array.from({ length: 34 }, () => ({
       x: Math.random(),
       ry: 0.08 + Math.random() * 0.88,
@@ -106,17 +107,31 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
         const t = now * 0.0014;
         const amp = curProgress >= 0.99 ? 0 : 1;
 
-        const waveY = (x: number, phase: number, freq: number, speed: number, height: number) =>
-          baseY + amp * (Math.sin(x * freq - t * speed + phase) * height + Math.sin(x * freq * 1.9 - t * speed * 1.4 + phase) * height * 0.35);
+        for (let i = impacts.length - 1; i >= 0; i--) {
+          impacts[i].age += dt;
+          if (impacts[i].age > 0.95) impacts.splice(i, 1);
+        }
+        const localRipple = (x: number) => {
+          let dy = 0;
+          for (const imp of impacts) {
+            const dist = Math.abs(x - imp.x);
+            if (dist > 44) continue;
+            const env = Math.exp(-(dist * dist) / 420) * Math.exp(-imp.age * 3.2);
+            dy += Math.sin(dist * 0.24 - imp.age * 16) * 2.4 * env;
+          }
+          return dy;
+        };
+        const waveY = (x: number, phase: number, freq: number, speed: number, height: number, withImpact = false) =>
+          baseY + amp * (Math.sin(x * freq - t * speed + phase) * height + Math.sin(x * freq * 1.9 - t * speed * 1.4 + phase) * height * 0.35 + (withImpact ? localRipple(x) : 0));
 
-        const drawWaveLayer = (phase: number, freq: number, speed: number, height: number, yOff: number, topAlpha: string, botAlpha: string, stroke?: string) => {
+        const drawWaveLayer = (phase: number, freq: number, speed: number, height: number, yOff: number, topAlpha: string, botAlpha: string, stroke?: string, withImpact = false) => {
           ctx.beginPath();
           ctx.moveTo(0, h);
-          const step = 8;
+          const step = 6;
           for (let x = 0; x <= w; x += step) {
-            ctx.lineTo(x, waveY(x, phase, freq, speed, height) + yOff);
+            ctx.lineTo(x, waveY(x, phase, freq, speed, height, withImpact) + yOff);
           }
-          ctx.lineTo(w, waveY(w, phase, freq, speed, height) + yOff);
+          ctx.lineTo(w, waveY(w, phase, freq, speed, height, withImpact) + yOff);
           ctx.lineTo(w, h);
           ctx.closePath();
           const grad = ctx.createLinearGradient(0, Math.max(0, baseY - 8), 0, h);
@@ -129,11 +144,11 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
             ctx.save();
             ctx.beginPath();
             for (let x = 0; x <= w; x += step) {
-              const y = waveY(x, phase, freq, speed, height) + yOff;
+              const y = waveY(x, phase, freq, speed, height, withImpact) + yOff;
               if (x === 0) ctx.moveTo(x, y);
               else ctx.lineTo(x, y);
             }
-            ctx.lineTo(w, waveY(w, phase, freq, speed, height) + yOff);
+            ctx.lineTo(w, waveY(w, phase, freq, speed, height, withImpact) + yOff);
             ctx.strokeStyle = stroke;
             ctx.lineWidth = 1.2;
             ctx.shadowColor = color;
@@ -146,7 +161,7 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
         // 3 overlapping translucent rolling ocean swells
         drawWaveLayer(2.1, 0.014, 0.9, 3.2, -2, '16', '08');
         drawWaveLayer(0.9, 0.019, 1.35, 2.4, 0, '24', '0e');
-        drawWaveLayer(0, 0.024, 1.75, 1.8, 1.5, '38', '14', `${color}77`);
+        drawWaveLayer(0, 0.024, 1.75, 1.8, 1.5, '38', '14', `${color}77`, true);
 
         // Submerged bioluminescent motes gently drifting with the current
         ctx.save();
@@ -169,6 +184,7 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
             f.y += f.vy * dt;
             const surfY = waveY(f.x, 0, 0.024, 1.75, 1.8);
             if (f.y >= surfY) {
+              impacts.push({ x: f.x, age: 0 });
               for (let k = 0; k < 2; k++) {
                 splashes.push({
                   x: f.x,
