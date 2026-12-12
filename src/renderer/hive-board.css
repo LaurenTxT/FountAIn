@@ -1,8 +1,17 @@
+.side-summary-stack,
+.side-team-pulse-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
 .collab-canvas {
   display: flex;
   flex-direction: column;
   flex: 1;
-  min-height: 100%;
+  min-height: calc(100vh - 110px);
   height: 100%;
   gap: 0;
   padding: 4px 2px 10px;
