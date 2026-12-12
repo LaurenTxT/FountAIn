@@ -2,6 +2,7 @@ import { MemberSelect } from './member-select';
 import {joinClauses,plainFlowError,readableContent} from '../shared/content-presentation';
 import { GitBranch, GitCompareArrows, History, LayoutList, Terminal, Wrench } from 'lucide-react';
 import { WorkspaceCodePanel } from './workspace-code-panel';
+import { HiveBoard } from './hive-board';
 import { WorkspaceTerminalPanel } from './workspace-terminal-panel';
 import { FanoutModal } from './fanout-modal';
 import './workspace-tools.css';
@@ -539,20 +540,16 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   const sideHeaderSummary = <div className="side-summary-stack">
     {sideAlerts.length > 0 && <div className="side-alerts" role="status">{sideAlerts.map(a => <button key={a.key} type="button" className={`side-alert-pill tone-${a.tone}`} onClick={a.onClick}><span className="t3-dot t3-dot-needs" aria-hidden="true" /><span>{a.label}</span></button>)}</div>}
     {people.length > 0 && <div className="side-team-pulse-wrap">
-      <div className="side-team-pulse" aria-label="成员实时状态">
-        {people.map(member => {
-          const isSpeaking = speakingId === member.id;
-          const activeTask = live ? tasks.find(t => t.memberId === member.id && ['running', 'correcting', 'reviewing'].includes(t.status)) : undefined;
-          const isLead = (live ? flow?.leadMemberId : project.meetingLeaderId) === member.id;
-          const stateText = isSpeaking ? '发言中' : activeTask ? TASK_STATUS[activeTask.status] : ready(member) ? '待命' : '离线';
-          const selected = memberPopoverId === member.id;
-          return <button key={member.id} type="button" className={`side-pulse-chip member-${member.id} ${isSpeaking || activeTask ? 'is-working' : ''} ${selected ? 'is-selected' : ''}`} title={`${member.name}${isLead ? '（Leader）' : ''} · ${stateText}（点击打开终端或汇报）`} onClick={() => setMemberPopoverId(prev => (prev === member.id ? null : member.id))}>
-            <Avatar member={member} size={20} ring={false} mood={isSpeaking || activeTask ? 'working' : undefined} />
-            <span className="side-pulse-name">{member.name}</span>
-            <span className={`t3-dot ${isSpeaking || activeTask ? 't3-dot-working' : ready(member) ? 't3-dot-idle' : 't3-dot-off'}`} aria-hidden="true" />
-          </button>;
-        })}
-      </div>
+      <HiveBoard
+        people={people}
+        leadId={live ? flow?.leadMemberId : project.meetingLeaderId}
+        speakingId={speakingId}
+        tasks={tasks}
+        live={live}
+        ready={ready}
+        selectedMemberId={memberPopoverId}
+        onSelectMember={id => setMemberPopoverId(prev => (prev === id ? null : id))}
+      />
       {memberPopoverId && (() => {
         const target = people.find(m => m.id === memberPopoverId);
         if (!target) return null;
