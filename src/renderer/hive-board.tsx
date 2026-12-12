@@ -161,21 +161,6 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
               f.vy = 18 + Math.random() * 35;
             }
             if (f.y > -12) {
-              // Soft comet tail
-              const tailLen = Math.min(22, f.vy * 0.08);
-              const tg = ctx.createLinearGradient(f.x, f.y - tailLen, f.x, f.y);
-              tg.addColorStop(0, `${color}00`);
-              tg.addColorStop(1, `${color}aa`);
-              ctx.globalAlpha = f.a * 0.65;
-              ctx.strokeStyle = tg;
-              ctx.lineWidth = Math.max(1, f.r * 0.35);
-              ctx.lineCap = 'round';
-              ctx.beginPath();
-              ctx.moveTo(f.x, f.y - tailLen);
-              ctx.lineTo(f.x, f.y);
-              ctx.stroke();
-
-              // Luminous head orb
               ctx.globalAlpha = f.a;
               const d = f.r * 2;
               ctx.drawImage(sprite, f.x - f.r, f.y - f.r, d, d);
@@ -210,6 +195,102 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
 
   if (progress <= 0 && !active) return null;
   return <canvas ref={canvasRef} className="collab-particle-canvas" aria-hidden="true" />;
+}
+
+function GlowingConnectorCanvas({ mode, active }: { mode: 'top' | 'mid'; active: boolean }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    let raf = 0;
+    let w = 0;
+    let h = 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      w = Math.max(1, rect.width);
+      h = Math.max(1, rect.height);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+
+    const cubicAt = (t: number, p0: [number, number], p1: [number, number], p2: [number, number], p3: [number, number]): [number, number] => {
+      const u = 1 - t;
+      return [
+        u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+        u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
+      ];
+    };
+
+    const tick = (now: number) => {
+      ctx.clearRect(0, 0, w, h);
+      const lineColor = active ? '#60a5fa' : '#818cf8';
+      const speed = active ? 0.00085 : 0.00042;
+      const baseT = (now * speed) % 1;
+
+      const paths: [number, number][][] =
+        mode === 'top'
+          ? [
+              [[w * 0.5, 0], [w * 0.5, h * 0.55], [w * 0.25, h * 0.45], [w * 0.25, h]],
+              [[w * 0.5, 0], [w * 0.5, h * 0.55], [w * 0.75, h * 0.45], [w * 0.75, h]],
+            ]
+          : [
+              [[w * 0.25, 0], [w * 0.25, h * 0.35], [w * 0.25, h * 0.65], [w * 0.25, h]],
+              [[w * 0.75, 0], [w * 0.75, h * 0.35], [w * 0.75, h * 0.65], [w * 0.75, h]],
+            ];
+
+      // 1. Full-length brightly lit glowing wire
+      ctx.save();
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = active ? 2 : 1.7;
+      ctx.shadowColor = lineColor;
+      ctx.shadowBlur = active ? 10 : 6;
+      ctx.globalAlpha = active ? 0.95 : 0.75;
+      for (const [p0, p1, p2, p3] of paths) {
+        ctx.beginPath();
+        ctx.moveTo(p0[0], p0[1]);
+        ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 2. Perfectly round white-hot glowing particles shuttling continuously along each wire
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const particleCount = mode === 'top' ? 3 : 2;
+      for (let pi = 0; pi < paths.length; pi++) {
+        const [p0, p1, p2, p3] = paths[pi];
+        for (let k = 0; k < particleCount; k++) {
+          const t = (baseT + k / particleCount + pi * 0.18) % 1;
+          const [x, y] = cubicAt(t, p0, p1, p2, p3);
+          const g = ctx.createRadialGradient(x, y, 0.4, x, y, 5.5);
+          g.addColorStop(0, '#ffffff');
+          g.addColorStop(0.35, active ? '#7dd3fc' : '#c7d2fe');
+          g.addColorStop(1, 'rgba(96, 165, 250, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [mode, active]);
+
+  return <canvas ref={ref} style={{ width: '100%', height: '100%', display: 'block' }} aria-hidden="true" />;
 }
 
 function summarizeLiveEvent(ev?: TimelineEvent): string {
@@ -406,26 +487,9 @@ export function HiveBoard({
         )}
       </div>
 
-      {/* Tree Connector (Crisp curved fiber-optic lines + glowing light beams) */}
+      {/* Tree Connector (Full-bright glowing wires + round shuttling light particles) */}
       <div className="collab-tree-connector" aria-hidden="true">
-        <svg viewBox="0 0 400 28" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="collab-beam-idle" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#818cf8" stopOpacity="0" />
-              <stop offset="50%" stopColor="#a5b4fc" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="#818cf8" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id="collab-beam-active" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#38bdf8" stopOpacity="0" />
-              <stop offset="50%" stopColor="#7dd3fc" stopOpacity="1" />
-              <stop offset="100%" stopColor="#60a5fa" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <path d="M 200 0 C 200 15, 100 11, 100 28" className="collab-wire" vectorEffect="non-scaling-stroke" />
-          <path d="M 200 0 C 200 15, 300 11, 300 28" className="collab-wire" vectorEffect="non-scaling-stroke" />
-          <path d="M 200 0 C 200 15, 100 11, 100 28" pathLength={100} className={`collab-beam ${allCards[0]?.data.state === 'active' ? 'active' : ''}`} vectorEffect="non-scaling-stroke" />
-          <path d="M 200 0 C 200 15, 300 11, 300 28" pathLength={100} className={`collab-beam delay-1 ${allCards[1]?.data.state === 'active' ? 'active' : ''}`} vectorEffect="non-scaling-stroke" />
-        </svg>
+        <GlowingConnectorCanvas mode="top" active={totalRunning > 0} />
       </div>
 
       {/* 2-Column Member & Subagent Cards Grid (All members including Coordinator!) */}
@@ -434,24 +498,7 @@ export function HiveBoard({
           <>
             {idx === 2 && (
               <div key="mid-conn" className="collab-mid-connector" aria-hidden="true">
-                <svg viewBox="0 0 400 24" preserveAspectRatio="none">
-                  <defs>
-                    <linearGradient id="collab-beam-v-idle" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#818cf8" stopOpacity="0.15" />
-                      <stop offset="50%" stopColor="#a5b4fc" stopOpacity="0.95" />
-                      <stop offset="100%" stopColor="#818cf8" stopOpacity="0.15" />
-                    </linearGradient>
-                    <linearGradient id="collab-beam-v-active" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.2" />
-                      <stop offset="50%" stopColor="#7dd3fc" stopOpacity="1" />
-                      <stop offset="100%" stopColor="#60a5fa" stopOpacity="0.2" />
-                    </linearGradient>
-                  </defs>
-                  <path d="M 100 0 L 100 24" className="collab-wire" vectorEffect="non-scaling-stroke" />
-                  <path d="M 300 0 L 300 24" className="collab-wire" vectorEffect="non-scaling-stroke" />
-                  <path d="M 100 0 L 100 24" pathLength={100} className={`collab-beam-v delay-2 ${allCards[2]?.data.state === 'active' ? 'active' : ''}`} vectorEffect="non-scaling-stroke" />
-                  <path d="M 300 0 L 300 24" pathLength={100} className={`collab-beam-v delay-3 ${allCards[3]?.data.state === 'active' ? 'active' : ''}`} vectorEffect="non-scaling-stroke" />
-                </svg>
+                <GlowingConnectorCanvas mode="mid" active={totalRunning > 0} />
               </div>
             )}
             <div
