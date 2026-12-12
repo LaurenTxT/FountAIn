@@ -849,19 +849,17 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       el.setSelectionRange(el.value.length, el.value.length);
     });
   }
-  function messageMenu(message: RoomMessage, canReply: boolean): MenuItem[] {
-    const text = message.text, finished = message.author === 'user' || message.status === 'done';
+  function messageMenu(message: RoomMessage, _canReply: boolean): MenuItem[] {
+    const text = message.text;
     const canRecall = message.author === 'user' && !message.system && !historyOnly && !archived && !personal && snapshot.backendReady;
+    const canSideThread = message.author !== 'user' && !archived && message.status !== 'speaking';
     return [
+      ...(canSideThread ? [{ label: '分支追问', icon: <MessageSquarePlus size={14} />, onSelect: () => setSideThread({ message }) }] : []),
       { label: '复制文字', icon: <Copy size={14} />, disabled: !text, onSelect: () => { void copyText(text); } },
       ...(canRecall ? [
         { label: '撤回并重新编辑', icon: <Pencil size={14} />, onSelect: () => void recallMessage(message, true) },
         { label: '撤回消息', icon: <RotateCcw size={14} />, onSelect: () => void recallMessage(message, false) },
       ] : []),
-      ...(canReply ? [{ label: '回复这条', icon: <Reply size={14} />, onSelect: () => replyToMessage(message) }] : []),
-      ...(!personal&&!archived&&!historyOnly&&canInterrupt&&finished&&!message.contextOnly&&!message.discussionControl
-        ? [{label:'打断并追问',icon:<MessageSquarePlus size={14}/>,onSelect:()=>openInterruption(message)}] : []),
-      ...(global ? [{ label: '交给项目', icon: <Briefcase size={14} />, disabled: !text || !finished, onSelect: () => setHandoff({ threadId: selectedId, messageId: message.id, text: handoffText(name(message), text) }) }] : []),
     ];
   }
   const openMessageMenu = (event: { clientX: number; clientY: number; preventDefault(): void; stopPropagation(): void }, items: MenuItem[]) => { event.preventDefault(); event.stopPropagation(); setMenu({ x: event.clientX, y: event.clientY, items }); };
@@ -1279,7 +1277,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             })()}
             <div className="room-message-actions">
               <Reactions message={message} name={authorName} userAvatar={profile.avatar} onToggle={reactable ? emoji => void react(message, emoji) : undefined} />
-              {message.status !== 'speaking' && <span className="room-tools">{canReply && <button type="button" className="link-button room-reply-button" aria-label={`回复 ${name(message)} 的消息`} onClick={() => replyToMessage(message)}>回复这条</button>}{!archived && <button type="button" className="link-button room-reply-button" title="开一个一次性子 Agent 分支专门追问这条细节，不打断主线" onClick={() => setSideThread({ message })}>分支追问</button>}{moreButton(message, canReply)}</span>}
+              {message.status !== 'speaking' && <span className="room-tools">{canReply && <button type="button" className="link-button room-reply-button" aria-label={`回复 ${name(message)} 的消息`} onClick={() => replyToMessage(message)}>回复这条</button>}{moreButton(message, canReply)}</span>}
             </div>
             {personal?.messageActions?.(message,messages)}
           </div>
