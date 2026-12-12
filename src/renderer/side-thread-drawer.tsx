@@ -44,8 +44,53 @@ export function SideThreadDrawer({
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [box, setBox] = useState(() => ({
+    w: Math.min(440, window.innerWidth - 36),
+    h: Math.min(560, window.innerHeight - 96),
+    x: Math.max(18, window.innerWidth - Math.min(440, window.innerWidth - 36) - 18),
+    y: 64,
+  }));
   const sessionIdRef = useRef<string | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+
+  const startDrag = (ev: React.PointerEvent, mode: 'move' | 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se') => {
+    if (mode === 'move' && (ev.target as HTMLElement).closest('button, select, input')) return;
+    ev.preventDefault();
+    const startX = ev.clientX;
+    const startY = ev.clientY;
+    const orig = { ...box };
+    const onMove = (e: PointerEvent) => {
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      let { x, y, w, h } = orig;
+      const minW = 320;
+      const minH = 260;
+      if (mode === 'move') {
+        x = Math.max(8, Math.min(window.innerWidth - w - 8, orig.x + dx));
+        y = Math.max(8, Math.min(window.innerHeight - h - 8, orig.y + dy));
+      } else {
+        if (mode.includes('e')) w = Math.max(minW, Math.min(window.innerWidth - orig.x - 8, orig.w + dx));
+        if (mode.includes('s')) h = Math.max(minH, Math.min(window.innerHeight - orig.y - 8, orig.h + dy));
+        if (mode.includes('w')) {
+          const nw = Math.max(minW, Math.min(orig.x + orig.w - 8, orig.w - dx));
+          x = orig.x + (orig.w - nw);
+          w = nw;
+        }
+        if (mode.includes('n')) {
+          const nh = Math.max(minH, Math.min(orig.y + orig.h - 8, orig.h - dy));
+          y = orig.y + (orig.h - nh);
+          h = nh;
+        }
+      }
+      setBox({ x, y, w, h });
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   const member = members.find(m => m.id === memberId) ?? defaultMember;
 
@@ -158,8 +203,21 @@ export function SideThreadDrawer({
     .trim();
 
   return createPortal(
-    <aside className="side-thread-drawer" role="dialog" aria-label="一次性分支追问">
-      <div className="side-thread-head">
+    <aside
+      className="side-thread-drawer"
+      role="dialog"
+      aria-label="一次性分支追问"
+      style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+    >
+      <div className="st-resizer st-n" onPointerDown={e => startDrag(e, 'n')} />
+      <div className="st-resizer st-s" onPointerDown={e => startDrag(e, 's')} />
+      <div className="st-resizer st-e" onPointerDown={e => startDrag(e, 'e')} />
+      <div className="st-resizer st-w" onPointerDown={e => startDrag(e, 'w')} />
+      <div className="st-resizer st-nw" onPointerDown={e => startDrag(e, 'nw')} />
+      <div className="st-resizer st-ne" onPointerDown={e => startDrag(e, 'ne')} />
+      <div className="st-resizer st-sw" onPointerDown={e => startDrag(e, 'sw')} />
+      <div className="st-resizer st-se" onPointerDown={e => startDrag(e, 'se')} />
+      <div className="side-thread-head" onPointerDown={e => startDrag(e, 'move')}>
         <div className="side-thread-title">
           <GitBranch size={14} />
           <span>分支追问</span>
@@ -203,12 +261,6 @@ export function SideThreadDrawer({
       </div>
 
       <div className="side-thread-body" ref={listRef}>
-        {turns.length === 0 && (
-          <div className="side-thread-empty">
-            {member && <Avatar member={member} size={32} />}
-            <p>已继承当前上下文，只专注解答这个细节，不会打断主会议室。问完关闭即销毁。</p>
-          </div>
-        )}
         {turns.map(t => (
           <div key={t.id} className={`side-thread-msg is-${t.role}`}>
             {t.role === 'assistant' ? <Markdown text={t.text} /> : <span>{t.text}</span>}
