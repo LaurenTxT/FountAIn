@@ -1070,7 +1070,14 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             <div className="room-bubble-wrap">
               <span className="room-meta"><time>{time(message.at)}</time><strong>{name(message)}</strong></span>
               {message.ownerInterruption && <small className="room-interruption-target">打断提问 · @{message.ownerInterruption.memberName || '全体'}</small>}
-              {quoteId && <div className="room-user-quote">{message.ownerInterruption?'引用':'回复'} {quoted ? `${name(quoted)}：${quoted.text.replace(/\s+/g, ' ').slice(0, 72)}${quoted.text.length > 72 ? '…' : ''}` : '较早消息'}</div>}
+              {quoteId && <div className="room-user-quote">{message.ownerInterruption?'引用':'回复'} {quoted ? (() => {
+                const clean = quoted.text
+                  .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+                  .replace(/[*_`#>~]+/g, '')
+                  .replace(/\s+/g, ' ')
+                  .trim();
+                return `${name(quoted)}：${clean.slice(0, 72)}${clean.length > 72 ? '…' : ''}`;
+              })() : '较早消息'}</div>}
               <div className="room-bubble" onContextMenu={event => openMessageMenu(event, messageMenu(message, false))}>{message.text}</div>
               <AttachmentList items={message.attachments} invoke={invoke} align="end" />
               <div className="room-message-actions">
