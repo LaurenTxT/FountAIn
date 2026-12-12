@@ -151,7 +151,7 @@ export async function listArtifacts(root:string):Promise<Artifact[]> { return sc
 export async function readArtifact(root:string,relative:string):Promise<{content:string;language:string;truncated:boolean}> {
   const target=resolveSafePath(root,relative), stat=await fs.stat(target);
   if (!stat.isFile()) throw new Error('请选择文件。');
-  const maximum=512*1024;
+  const maximum=16*1024*1024;
   const handle=await fs.open(target,'r');let bytes:Buffer;
   try { bytes=Buffer.alloc(Math.min(stat.size,maximum));await handle.read(bytes,0,bytes.length,0); } finally { await handle.close(); }
   if (bytes.includes(0)) throw new Error('这是二进制文件，请从文件列表打开产物。');
