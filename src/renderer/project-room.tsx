@@ -193,6 +193,8 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   const [dockFocus, setDockFocus] = useState<{ target: string }>();
   const appliedDockFocus = useRef<typeof dockFocus>(undefined);
   function revealStep(target: string) {
+    setBoardOpen(true);
+    setBoardView('plan');
     if (target === '[data-flow-next="plan"]') setDockView('full');
     setDockSunk(false);
     setDockOpen(true);
@@ -705,7 +707,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
     : <span>这一段工作已结束，暂无任务清单。</span>;
 
   const runningSubagentCount = live ? tasks.filter(t => ['running', 'correcting', 'queued'].includes(t.status)).length : activeFlowRuns.length;
-  const swarmStrip = (gitStrip && gitStrip.files > 0) || runningSubagentCount > 0 || live ? (
+  const swarmStrip = (
     <div className="swarm-status-strip" role="status" aria-label="工作区与子 Agent 状态">
       <div className="swarm-strip-left">
         {gitStrip && gitStrip.files > 0 ? (
@@ -720,7 +722,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         ) : (
           <span className="swarm-strip-subagents">
             {runningSubagentCount > 0 && <i aria-hidden="true" />}
-            {runningSubagentCount > 0 ? `${runningSubagentCount} subagents running` : '随时可挂新分叉并行探索'}
+            {runningSubagentCount > 0 ? `${runningSubagentCount} subagents running` : '聊天区已精简 · 方案与进度见右侧「方案进度」'}
           </span>
         )}
       </div>
@@ -728,15 +730,17 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         {gitStrip && gitStrip.files > 0 && runningSubagentCount > 0 && (
           <span className="swarm-strip-subagents"><i aria-hidden="true" />{runningSubagentCount} subagents running</span>
         )}
+        {waiting.length > 0 && (
+          <button type="button" className="button small primary" onClick={() => { setBoardOpen(true); setBoardView('plan'); }}>待你处理 ({waiting.length})</button>
+        )}
+        {fresh && !picking && (
+          <button type="button" className="button small primary" disabled={busy || !canStartPlanning} title={!canStartPlanning ? '至少需要两位已准备好的成员参加' : ''} onClick={() => { openPlanning(); setBoardOpen(true); setBoardView('plan'); }}><Hand size={12} />立项 / 起草方案</button>
+        )}
         <button type="button" className="button small quiet" onClick={() => setBranchModal({ memberId: people.find(ready)?.id ?? people[0]?.id ?? '', name: `branch_${Date.now().toString(36).slice(-4)}`, goal: '' })}><GitBranch size={11} />挂新分叉</button>
       </div>
     </div>
-  ) : null;
-  const dock = !data ? null : <>
-    <FlowDock sunk={dockSunk} setSunk={setDockSunk} view={dockView} setView={setDockView} open={dockOpen} onToggle={setDockOpen} waiting={waiting} standing={standing}
-      bodyRef={nextStepBody} action={fresh && !picking ? <button type="button" className="button small primary" disabled={busy || !canStartPlanning} title={!canStartPlanning ? '至少需要两位已准备好的成员参加' : ''} onClick={openPlanning}><Hand size={13} />立项 / 起草方案</button> : nextStep?<span className="flow-next-step" role="group" aria-label="项目下一步"><small>下一步</small><button type="button" className="button small primary" disabled={busy} onClick={nextStep.run}>{nextStep.label}</button></span>:undefined}>{items}</FlowDock>
-    {swarmStrip}
-  </>;
+  );
+  const dock = !data ? null : swarmStrip;
 
   /** Flow messages in the chat: what was posted and where it stands now; acting on it happens in the dock. */
   const renderFlow = (message: RoomMessage) => {
@@ -752,7 +756,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
     return <FlowMessage title={title} status={status} pending={pending} text={message.text} onOpen={target ? () => revealStep(target) : undefined}>{(message.flowPlan||message.flowReport)&&onRoundtable&&<button className="link-button" onClick={()=>onRoundtable(message.flowPlan?{planId:message.flowPlan.planId}:{integrationId:message.flowReport!.integrationId})}>送去圆桌评审</button>}{message.flowReport&&!pending&&<><button className="link-button" onClick={()=>void invoke<{title:string;markdown:string}>('projectFlow.round.report.export',{projectId:project.id,roundId:message.flowReport!.roundId}).then(r=>invoke('file.save',{name:r.title+'.md',content:r.markdown})).catch(e=>setError((e as Error).message))}>导出本轮汇报</button><RoundResults key={message.flowReport.integrationId} projectId={project.id} roundId={message.flowReport.roundId} integrationId={message.flowReport.integrationId} invoke={invoke}/></>}</FlowMessage>;
   };
 
-  const hasPlanProgress = Boolean(flow && (live || !archivedFlowIds.includes(flow.id)));
+  const hasPlanProgress = Boolean(picking || (flow && (live || !archivedFlowIds.includes(flow.id))));
   useEffect(() => {
     if (boardView === 'plan' && !hasPlanProgress) setBoardView('work');
   }, [boardView, hasPlanProgress]);
@@ -881,7 +885,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         <div className="project-side-bar">
           <div className="segmented side-segmented-icons" role="tablist" aria-label="项目工作台视图">
             <button type="button" role="tab" aria-selected={boardView==='work'} className={boardView==='work'?'selected':''} onClick={()=>setBoardView('work')}><Sparkles size={13}/><span>工作</span></button>
-            {hasPlanProgress && <button type="button" role="tab" aria-selected={boardView==='plan'} className={boardView==='plan'?'selected':''} onClick={()=>setBoardView('plan')}><LayoutList size={13}/><span>方案进度</span></button>}
+            {hasPlanProgress && <button type="button" role="tab" aria-selected={boardView==='plan'} className={boardView==='plan'?'selected':''} onClick={()=>setBoardView('plan')}><LayoutList size={13}/><span>方案进度{waiting.length > 0 ? ` (${waiting.length})` : ''}</span></button>}
             <button type="button" role="tab" aria-selected={boardView==='workshop'} className={boardView==='workshop'?'selected':''} onClick={()=>setBoardView('workshop')} title="SDD 双盲规范、并行盲写比稿与挂新分叉"><GitCompareArrows size={13}/><span>工坊</span></button>
             <button type="button" role="tab" aria-selected={boardView==='code'} className={boardView==='code'?'selected':''} onClick={()=>setBoardView('code')}><GitBranch size={13}/><span>代码</span></button>
             <button type="button" role="tab" aria-selected={boardView==='terminal'} className={boardView==='terminal'?'selected':''} onClick={()=>setBoardView('terminal')} title="交互终端与成员 CLI (Ctrl+J)"><Terminal size={13}/><span>终端</span></button>
@@ -891,13 +895,14 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
             <button type="button" className="icon-button" aria-label="收起看板" title="收起右侧栏 (Ctrl+B)" onClick={()=>toggleBoard(false)}><PanelRightClose size={15}/></button>
           </span>
         </div>
-      {boardView==='progress'?<ProjectProgressView project={project} snapshot={snapshot} invoke={invoke}/>:boardView==='terminal'?<WorkspaceTerminalPanel project={project} roomId={roomId} roster={roster} invoke={invoke} focusTerminalId={focusTerminalId}/>:boardView==='code'?<WorkspaceCodePanel project={project} roomId={roomId} roster={roster} invoke={invoke} scriptsOpen={false} onToggleScripts={()=>setBoardView('terminal')} onOpenDocument={(rel, edit)=>setDocument({projectId:project.id,target:rel,edit})} checkpointTrigger={checkpointTrigger}/>:boardView==='workshop'?workshopPanel:boardView==='plan'&&hasPlanProgress?<div className="side-workspace">
+      {boardView==='progress'?<ProjectProgressView project={project} snapshot={snapshot} invoke={invoke}/>:boardView==='terminal'?<WorkspaceTerminalPanel project={project} roomId={roomId} roster={roster} invoke={invoke} focusTerminalId={focusTerminalId}/>:boardView==='code'?<WorkspaceCodePanel project={project} roomId={roomId} roster={roster} invoke={invoke} scriptsOpen={false} onToggleScripts={()=>setBoardView('terminal')} onOpenDocument={(rel, edit)=>setDocument({projectId:project.id,target:rel,edit})} checkpointTrigger={checkpointTrigger}/>:boardView==='workshop'?workshopPanel:boardView==='plan'&&hasPlanProgress?<div className="side-workspace" ref={nextStepBody}>
         {!live && flow && <div className="dock-row" style={{ marginBottom: 8 }}>
           <CheckCircle2 size={14} />
           <p style={{ flex: 1 }}>本次方案已结束，历史记录保留在「历史」中。</p>
           <button type="button" className="button small secondary" onClick={() => archiveFlowProgress(flow.id)}>归档并隐藏</button>
         </div>}
-        <Board focusedTask={focusedTask} invoke={invoke} rounds={rounds} tasks={tasks} data={data} snapshot={snapshot} busy={busy} blocked={blocked} resultUnknown={resultUnknown} onGiveUp={giveUp} onContinue={(op,evidence)=>resolveAttempt(op,'continue',evidence)} members={repairMembers.filter(member => flow?.memberIds.includes(member.id))} onLog={setLogTarget} emptyContent={boardEmpty} onReassign={reassign} />
+        <div className="plan-progress-items" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 12 }}>{items}</div>
+        {!picking && <Board focusedTask={focusedTask} invoke={invoke} rounds={rounds} tasks={tasks} data={data} snapshot={snapshot} busy={busy} blocked={blocked} resultUnknown={resultUnknown} onGiveUp={giveUp} onContinue={(op,evidence)=>resolveAttempt(op,'continue',evidence)} members={repairMembers.filter(member => flow?.memberIds.includes(member.id))} onLog={setLogTarget} emptyContent={boardEmpty} onReassign={reassign} />}
       </div>:<div className="side-workspace">{sideHeaderSummary}</div>}
       </div>}
     </div>}
