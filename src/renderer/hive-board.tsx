@@ -69,32 +69,32 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
     if (sctx) {
       const half = spriteSize / 2;
       const g = sctx.createRadialGradient(half, half, 0, half, half, half);
-      g.addColorStop(0, `${color}99`);
-      g.addColorStop(0.35, `${color}44`);
+      g.addColorStop(0, `${color}cc`);
+      g.addColorStop(0.38, `${color}55`);
       g.addColorStop(1, `${color}00`);
       sctx.fillStyle = g;
       sctx.fillRect(0, 0, spriteSize, spriteSize);
     }
 
-    const falling = Array.from({ length: 7 }, () => ({
+    const falling = Array.from({ length: 8 }, () => ({
       x: Math.random() * Math.max(120, w),
       y: -Math.random() * Math.max(120, h),
       vx: (Math.random() - 0.5) * 5,
       vy: 8 + Math.random() * 12,
-      r: 1.6 + Math.random() * 1.8,
-      a: 0.22 + Math.random() * 0.22,
+      r: 2.4 + Math.random() * 2.2,
+      a: 0.34 + Math.random() * 0.28,
     }));
     const sparks: { x: number; y: number; vx: number; vy: number; r: number; a: number }[] = [];
-    // Fine whisper-soft ambient dust + gentle bokeh mist
-    const bed = Array.from({ length: 90 }, (_, idx) => {
+    // Soft luminous pearls + gentle bokeh mist
+    const bed = Array.from({ length: 95 }, (_, idx) => {
       const bokeh = idx < 20;
       return {
         x: Math.random(),
         ry: Math.pow(Math.random(), 0.72),
-        r: bokeh ? 7 + Math.random() * 9 : 1.4 + Math.random() * 2.2,
+        r: bokeh ? 8 + Math.random() * 9 : 2.1 + Math.random() * 2.6,
         phase: Math.random() * Math.PI * 2,
         speed: 0.5 + Math.random() * 0.9,
-        a: bokeh ? 0.09 + Math.random() * 0.09 : 0.14 + Math.random() * 0.22,
+        a: bokeh ? 0.11 + Math.random() * 0.1 : 0.2 + Math.random() * 0.28,
       };
     });
 
