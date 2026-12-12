@@ -1047,11 +1047,14 @@ ${JSON.stringify(payload)}`;
           const replied = reply.replyTo ? this.store.get<RoomMessage>('room_messages',reply.replyTo) : undefined;
           const mentionedIds = roomMentions(body,this.store.members()).ids;
           d.relevant = [...new Set([...mentionedIds, ...(replied && d.members.includes(replied.author) ? [replied.author] : [])])];
-          // In meeting mode, allow any member (especially Leader) to @mention or hand off via `next` to call in another seated member,
-          // EXCEPT when the user explicitly addressed specific member(s) (`mentionedOnly`), so nobody else chimes in uninvited.
-          if (d.style !== 'chat' && !d.meetingRound?.mentionedOnly) {
+          // In meeting mode, explicit @mentions always hand off to the named member (even in mentionedOnly rounds),
+          // while implicit `next` handoffs are only honored when the user didn't restrict the round to specific members.
+          if (d.style !== 'chat') {
             const current = d;
-            const handoffList = [...new Set([...mentionedIds, ...(reply.next ? [reply.next] : [])])].filter(targetId =>
+            const rawTargets = d.meetingRound?.mentionedOnly
+              ? mentionedIds
+              : [...mentionedIds, ...(reply.next ? [reply.next] : [])];
+            const handoffList = [...new Set(rawTargets)].filter(targetId =>
               targetId !== author &&
               current.members.includes(targetId) &&
               !current.stoppedMembers?.includes(targetId) &&
