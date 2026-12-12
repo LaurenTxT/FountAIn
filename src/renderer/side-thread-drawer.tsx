@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { GitBranch, Send, CornerUpLeft, X } from 'lucide-react';
 import type { RoomMessage, Snapshot } from '../shared/types';
 import type { Invoke } from './ui';
@@ -156,7 +157,7 @@ export function SideThreadDrawer({
     .replace(/\s+/g, ' ')
     .trim();
 
-  return (
+  return createPortal(
     <aside className="side-thread-drawer" role="dialog" aria-label="一次性分支追问">
       <div className="side-thread-head">
         <div className="side-thread-title">
@@ -238,6 +239,7 @@ export function SideThreadDrawer({
           <Send size={13} />
         </button>
       </form>
-    </aside>
+    </aside>,
+    document.body,
   );
 }
