@@ -81,7 +81,7 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
       x: Math.random() * Math.max(120, w),
       y: -i * 48 - Math.random() * 40,
       vy: 12 + Math.random() * 14,
-      r: 2.0 + Math.random() * 1.2,
+      r: 3.4 + Math.random() * 1.8,
     }));
     const splashes: { x: number; y: number; vx: number; vy: number; r: number; a: number }[] = [];
     const motes = Array.from({ length: 34 }, () => ({
@@ -183,9 +183,9 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
               f.y = -14 - Math.random() * 60;
               f.vy = 10 + Math.random() * 12;
             }
-            if (f.y > -8) {
-              ctx.globalAlpha = 0.55;
-              const d = f.r * 2.4;
+            if (f.y > -10) {
+              ctx.globalAlpha = 0.78;
+              const d = f.r * 2.8;
               ctx.drawImage(sprite, f.x - d * 0.5, f.y - d * 0.5, d, d);
             }
           }
