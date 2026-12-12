@@ -540,6 +540,62 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     return { live: map, liveActivity: activityMap, runTraces: traceMap };
   }, [global, messages, snapshot.approvals, snapshot.events, snapshot.runs]);
   const hasSpeaking = messages.some(message => message.status === 'speaking');
+  const [msgGitChanges, setMsgGitChanges] = useState<Map<string, { target: string; detail: string; added: number; deleted: number }[]>>(() => new Map());
+  const gitBeforeRef = useRef<Map<string, Map<string, { added: number; deleted: number }>>>(new Map());
+  const gitProjectId = roomId.startsWith('project:') ? roomId.slice(8) : undefined;
+  useEffect(() => {
+    if (!gitProjectId) return;
+    const speakingIds = messages.filter(m => m.status === 'speaking' && m.author !== 'user').map(m => m.id);
+    const newlyStarted = speakingIds.filter(id => !gitBeforeRef.current.has(id));
+    if (newlyStarted.length > 0) {
+      for (const id of newlyStarted) gitBeforeRef.current.set(id, new Map());
+      void rawInvoke<{ isRepo: boolean; files?: { path: string; added?: number; deleted?: number }[] }>('project.git.status', { projectId: gitProjectId }, undefined, { background: true })
+        .then(res => {
+          if (!res?.isRepo) return;
+          const snap = new Map<string, { added: number; deleted: number }>();
+          for (const f of res.files ?? []) snap.set(f.path, { added: f.added ?? 0, deleted: f.deleted ?? 0 });
+          for (const id of newlyStarted) {
+            if (gitBeforeRef.current.has(id)) gitBeforeRef.current.set(id, new Map(snap));
+          }
+        })
+        .catch(() => {});
+    }
+    const finishedIds = [...gitBeforeRef.current.keys()].filter(id => !speakingIds.includes(id));
+    if (finishedIds.length > 0) {
+      const baselines = new Map<string, Map<string, { added: number; deleted: number }>>();
+      for (const id of finishedIds) {
+        baselines.set(id, gitBeforeRef.current.get(id)!);
+        gitBeforeRef.current.delete(id);
+      }
+      void rawInvoke<{ isRepo: boolean; files?: { path: string; added?: number; deleted?: number }[] }>('project.git.status', { projectId: gitProjectId }, undefined, { background: true })
+        .then(res => {
+          if (!res?.isRepo) return;
+          const cur = res.files ?? [];
+          setMsgGitChanges(prev => {
+            const next = new Map(prev);
+            for (const [id, before] of baselines.entries()) {
+              const changed: { target: string; detail: string; added: number; deleted: number }[] = [];
+              for (const f of cur) {
+                const a = f.added ?? 0;
+                const d = f.deleted ?? 0;
+                const b = before.get(f.path);
+                if (!b || a !== b.added || d !== b.deleted) {
+                  changed.push({
+                    target: f.path.replace(/\\/g, '/').split('/').filter(Boolean).pop() || f.path,
+                    detail: f.path,
+                    added: b ? Math.max(0, a - b.added) : a,
+                    deleted: b ? Math.max(0, d - b.deleted) : d,
+                  });
+                }
+              }
+              if (changed.length > 0) next.set(id, changed);
+            }
+            return next;
+          });
+        })
+        .catch(() => {});
+    }
+  }, [gitProjectId, messages, rawInvoke]);
   const [speakingNow, setSpeakingNow] = useState(Date.now);
   useEffect(() => {
     if (!hasSpeaking) return;
@@ -1135,19 +1191,25 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             <GeneratedImages images={message.generatedImages} invoke={invoke} onEdit={!archived&&!state.active&&canGenerateImage?image=>setImageDialog({text:draft,draftVersion:composer.version,attachments:[image]}):undefined}/>
             {message.status === 'failed' && message.error && text && <small className="room-error">{message.error}</small>}
             {message.status !== 'speaking' && (() => {
-              const edits = (runTraces.get(message.id) ?? []).filter(s => s.kind === 'edit');
-              if (edits.length === 0) return null;
-              const byFile = new Map<string, { target: string; detail?: string; added: number; deleted: number }>();
-              for (const e of edits) {
-                const prev = byFile.get(e.target);
-                if (prev) {
-                  prev.added += e.added ?? 0;
-                  prev.deleted += e.deleted ?? 0;
-                } else {
-                  byFile.set(e.target, { target: e.target, detail: e.detail, added: e.added ?? 0, deleted: e.deleted ?? 0 });
+              const gitFiles = msgGitChanges.get(message.id);
+              let files: { target: string; detail?: string; added: number; deleted: number }[] = [];
+              if (gitFiles && gitFiles.length > 0) {
+                files = gitFiles;
+              } else {
+                const edits = (runTraces.get(message.id) ?? []).filter(s => s.kind === 'edit');
+                const byFile = new Map<string, { target: string; detail?: string; added: number; deleted: number }>();
+                for (const e of edits) {
+                  const prev = byFile.get(e.target);
+                  if (prev) {
+                    prev.added += e.added ?? 0;
+                    prev.deleted += e.deleted ?? 0;
+                  } else {
+                    byFile.set(e.target, { target: e.target, detail: e.detail, added: e.added ?? 0, deleted: e.deleted ?? 0 });
+                  }
                 }
+                files = [...byFile.values()];
               }
-              const files = [...byFile.values()];
+              if (files.length === 0) return null;
               const totalAdd = files.reduce((s, f) => s + f.added, 0);
               const totalDel = files.reduce((s, f) => s + f.deleted, 0);
               return (
