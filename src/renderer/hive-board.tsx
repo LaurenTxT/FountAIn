@@ -60,7 +60,7 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    // Pre-render a crisp 3D luminous orb sprite (white-hot specular core + rich color + soft bloom)
+    // Soft ambient stardust sprite (no harsh white-hot dot)
     const spriteSize = 32;
     const sprite = document.createElement('canvas');
     sprite.width = spriteSize;
@@ -68,35 +68,33 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
     const sctx = sprite.getContext('2d');
     if (sctx) {
       const half = spriteSize / 2;
-      const g = sctx.createRadialGradient(half - 2, half - 2, 0.5, half, half, half);
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.22, `${color}f0`);
-      g.addColorStop(0.55, `${color}66`);
+      const g = sctx.createRadialGradient(half, half, 0, half, half, half);
+      g.addColorStop(0, `${color}99`);
+      g.addColorStop(0.35, `${color}44`);
       g.addColorStop(1, `${color}00`);
       sctx.fillStyle = g;
       sctx.fillRect(0, 0, spriteSize, spriteSize);
     }
 
-    const falling = Array.from({ length: 8 }, () => ({
+    const falling = Array.from({ length: 7 }, () => ({
       x: Math.random() * Math.max(120, w),
       y: -Math.random() * Math.max(120, h),
-      vx: (Math.random() - 0.5) * 6,
-      vy: 8 + Math.random() * 14,
-      r: 3 + Math.random() * 3.5,
-      a: 0.5 + Math.random() * 0.4,
+      vx: (Math.random() - 0.5) * 5,
+      vy: 8 + Math.random() * 12,
+      r: 1.6 + Math.random() * 1.8,
+      a: 0.22 + Math.random() * 0.22,
     }));
     const sparks: { x: number; y: number; vx: number; vy: number; r: number; a: number }[] = [];
-    // Multi-scale luminous particle bed (dense tiny pearls + soft bokeh orbs)
-    const bed = Array.from({ length: 110 }, (_, idx) => {
-      const bokeh = idx < 18;
+    // Fine whisper-soft ambient dust + gentle bokeh mist
+    const bed = Array.from({ length: 90 }, (_, idx) => {
+      const bokeh = idx < 20;
       return {
         x: Math.random(),
-        // Bias density toward bottom for natural piled-up feel
         ry: Math.pow(Math.random(), 0.72),
-        r: bokeh ? 8 + Math.random() * 10 : 2.2 + Math.random() * 4.5,
+        r: bokeh ? 7 + Math.random() * 9 : 1.4 + Math.random() * 2.2,
         phase: Math.random() * Math.PI * 2,
-        speed: 0.6 + Math.random() * 1.1,
-        a: bokeh ? 0.14 + Math.random() * 0.14 : 0.3 + Math.random() * 0.55,
+        speed: 0.5 + Math.random() * 0.9,
+        a: bokeh ? 0.09 + Math.random() * 0.09 : 0.14 + Math.random() * 0.22,
       };
     });
 
