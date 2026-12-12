@@ -60,14 +60,14 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    // 1. Real 1D Spring-Mass Shallow-Water Fluid Engine (48 coupled columns)
+    // 1. Real 1D Shallow-Water Fluid Engine (smooth viscous water, not bouncy jelly)
     const N = 48;
     const cols = Array.from({ length: N }, () => ({ y: 0, v: 0 }));
     const lDeltas = new Float32Array(N);
     const rDeltas = new Float32Array(N);
-    const tension = 0.022;
-    const damping = 0.028;
-    const spread = 0.24;
+    const tension = 0.009;
+    const damping = 0.072;
+    const spread = 0.15;
 
     const splashAt = (xNorm: number, impulse: number) => {
       const idx = Math.max(0, Math.min(N - 1, Math.round(xNorm * (N - 1))));
@@ -172,7 +172,9 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
         }
 
         const colX = (i: number) => (i / (N - 1)) * w;
-        const colY = (i: number) => baseY + (curProgress >= 0.99 ? 0 : cols[i].y + Math.sin(i * 0.22 + t) * 1.4);
+        const rollWave = (i: number) =>
+          Math.sin(i * 0.16 - t * 2.2) * 2.2 + Math.sin(i * 0.31 - t * 3.4) * 0.9;
+        const colY = (i: number) => baseY + (curProgress >= 0.99 ? 0 : cols[i].y * 0.55 + rollWave(i));
 
         // Layer 1: Background depth wave (phase-shifted for 3D parallax sea feel)
         ctx.beginPath();
