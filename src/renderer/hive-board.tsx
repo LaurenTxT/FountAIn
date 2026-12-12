@@ -1,5 +1,5 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import { Crown, GitBranch } from 'lucide-react';
+import { useMemo, type CSSProperties } from 'react';
+import { Crown, GitBranch, Plus } from 'lucide-react';
 import type { Round, Task } from '../shared/project-flow';
 import type { Run, Session, TimelineEvent } from '../shared/types';
 import { Avatar, type TeamMember } from './members';
@@ -22,6 +22,9 @@ interface HiveBoardProps {
   onSpawnBranch?: () => void;
 }
 
+const DONE_STATUSES = new Set(['review_passed', 'review_skipped', 'integrated', 'accepted']);
+const ACTIVE_STATUSES = new Set(['running', 'correcting', 'queued']);
+
 function summarizeLiveEvent(ev?: TimelineEvent): string {
   if (!ev) return '';
   const raw = (ev.text || '').replace(/\s+/g, ' ').trim();
@@ -30,39 +33,21 @@ function summarizeLiveEvent(ev?: TimelineEvent): string {
     const fileMatch = raw.match(/(?:File\s+|[\w./\\-]+[/\\])([\w.-]+\.(?:py|ts|tsx|md|ipynb|json|csv|pdf|css|html|sh|ps1))/i);
     if (fileMatch) return `处理 ${fileMatch[1]}`;
     if (/python|pytest|node|npm|git|pwsh|powershell/i.test(raw)) {
-      const cmd = raw.replace(/^\$env:[^\s;]+[;\s]+/i, '').slice(0, 34);
-      return `运行 ${cmd}${raw.length > 34 ? '…' : ''}`;
+      const cmd = raw.replace(/^\$env:[^\s;]+[;\s]+/i, '').slice(0, 32);
+      return `运行 ${cmd}${raw.length > 32 ? '…' : ''}`;
     }
-    return `工具: ${raw.slice(0, 28)}${raw.length > 28 ? '…' : ''}`;
+    return `工具: ${raw.slice(0, 26)}${raw.length > 26 ? '…' : ''}`;
   }
-  if (ev.kind === 'reasoning') return `思考: ${raw.slice(0, 32)}${raw.length > 32 ? '…' : ''}`;
-  if (ev.kind === 'delta') return `输出: ${raw.slice(-32)}`;
-  return raw.slice(0, 32);
+  if (ev.kind === 'reasoning') return `思考: ${raw.slice(0, 30)}${raw.length > 30 ? '…' : ''}`;
+  if (ev.kind === 'delta') return `输出: ${raw.slice(-30)}`;
+  return raw.slice(0, 30);
 }
 
-const DONE_STATUSES = new Set(['review_passed', 'review_skipped', 'integrated', 'accepted']);
-const ACTIVE_STATUSES = new Set(['running', 'correcting', 'queued']);
-const WAIT_STATUSES = new Set(['reviewing', 'awaiting_review', 'pending', 'blocked']);
-
-function hexPoints(cx: number, cy: number, r: number): string {
-  const pts: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    const rad = (Math.PI / 180) * (60 * i - 30);
-    pts.push(`${(cx + r * Math.cos(rad)).toFixed(1)},${(cy + r * Math.sin(rad)).toFixed(1)}`);
-  }
-  return pts.join(' ');
-}
-
-interface HexGroup {
+interface SubagentItem {
   id: string;
   title: string;
-  done: number;
-  total: number;
-  ratio: number;
-  state: 'active' | 'blocked' | 'waiting' | 'done' | 'idle' | 'off';
-  members: TeamMember[];
-  primaryMemberId?: string;
-  subLabel: string;
+  action: string;
+  tone: 'active' | 'wait' | 'done' | 'blocked';
 }
 
 export function HiveBoard({
@@ -70,7 +55,6 @@ export function HiveBoard({
   people,
   leadId,
   speakingId,
-  rounds = [],
   tasks,
   runs,
   sessions,
@@ -82,32 +66,6 @@ export function HiveBoard({
   onSpawnBranch,
 }: HiveBoardProps) {
   const activeTasksAll = useMemo(() => (live ? tasks.filter((t) => t.status !== 'cancelled') : []), [live, tasks]);
-  const [viewMode, setViewMode] = useState<'groups' | 'members'>(() => (activeTasksAll.length > 0 ? 'groups' : 'members'));
-  const effectiveMode = activeTasksAll.length === 0 ? 'members' : viewMode;
-
-  // Map each memberId -> concrete live activity from their currently running run(s)
-  const liveByMember = useMemo(() => {
-    const map = new Map<string, { count: number; action: string; runIds: string[] }>();
-    const activeRuns = runs.filter((r) => r.projectId === projectId && ['running', 'queued'].includes(r.status));
-    for (const run of activeRuns) {
-      const sess = sessions.find((s) => s.id === run.sessionId);
-      const mid = sess?.memberId ?? sess?.provider;
-      if (!mid) continue;
-      const latestEv = [...events]
-        .reverse()
-        .find((ev) => ev.runId === run.id && ['tool', 'reasoning', 'delta', 'status'].includes(ev.kind) && ev.text?.trim());
-      const action = summarizeLiveEvent(latestEv) || (run.status === 'queued' ? '排队启动中…' : '连接模型中…');
-      const prev = map.get(mid);
-      if (prev) {
-        prev.count += 1;
-        prev.runIds.push(run.id);
-        if (!prev.action && action) prev.action = action;
-      } else {
-        map.set(mid, { count: 1, action, runIds: [run.id] });
-      }
-    }
-    return map;
-  }, [projectId, runs, sessions, events]);
 
   const { center, satellites, totalDone, totalTasks } = useMemo(() => {
     if (!people.length) return { center: undefined, satellites: [] as TeamMember[], totalDone: 0, totalTasks: 0 };
@@ -117,245 +75,200 @@ export function HiveBoard({
     return { center: leader, satellites: others, totalDone: done, totalTasks: activeTasksAll.length };
   }, [people, leadId, activeTasksAll]);
 
-  const groups = useMemo<HexGroup[]>(() => {
-    if (!activeTasksAll.length) return [];
-    const byId = new Map(people.map((m) => [m.id, m]));
-    const buildGroup = (id: string, title: string, list: Task[]): HexGroup => {
-      const done = list.filter((t) => DONE_STATUSES.has(t.status)).length;
-      const running = list.filter((t) => ACTIVE_STATUSES.has(t.status)).length;
-      const blocked = list.some((t) => t.status === 'blocked');
-      const waiting = list.some((t) => WAIT_STATUSES.has(t.status));
-      const state: HexGroup['state'] = running > 0 ? 'active' : blocked ? 'blocked' : waiting ? 'waiting' : done === list.length && list.length > 0 ? 'done' : 'idle';
-      const memberIds = [...new Set(list.map((t) => t.memberId))];
-      const members = memberIds.map((mid) => byId.get(mid)).filter((m): m is TeamMember => Boolean(m));
-      return {
-        id,
-        title,
-        done,
-        total: list.length,
-        ratio: list.length > 0 ? done / list.length : 0,
-        state,
-        members,
-        primaryMemberId: members[0]?.id,
-        subLabel: `${done}/${list.length}`,
-      };
-    };
-
-    if (rounds.length > 1) {
-      return rounds
-        .map((r) => buildGroup(r.id, `R${r.index + 1} ${r.title}`, activeTasksAll.filter((t) => t.roundId === r.id)))
-        .filter((g) => g.total > 0)
-        .slice(0, 6);
+  // Per-member live runs (including Coordinator's own main work & subagents!)
+  const liveRunsByMember = useMemo(() => {
+    const map = new Map<string, { runId: string; title: string; action: string; queued: boolean }[]>();
+    const activeRuns = runs.filter((r) => r.projectId === projectId && ['running', 'queued'].includes(r.status));
+    for (const run of activeRuns) {
+      const sess = sessions.find((s) => s.id === run.sessionId);
+      const mid = sess?.memberId ?? sess?.provider;
+      if (!mid) continue;
+      const latestEv = [...events]
+        .reverse()
+        .find((ev) => ev.runId === run.id && ['tool', 'reasoning', 'delta', 'status'].includes(ev.kind) && ev.text?.trim());
+      const action = summarizeLiveEvent(latestEv) || (run.status === 'queued' ? '排队启动中…' : '正在响应…');
+      const title = sess?.title?.replace(/^任务\s*/, '') || '子 Agent 运行中';
+      const list = map.get(mid) ?? [];
+      list.push({ runId: run.id, title, action, queued: run.status === 'queued' });
+      map.set(mid, list);
     }
-    return activeTasksAll.slice(0, 6).map((t) => buildGroup(t.id, t.title, [t]));
-  }, [activeTasksAll, rounds, people]);
+    return map;
+  }, [projectId, runs, sessions, events]);
 
   if (!center) return null;
 
-  const W = 360;
-  const H = 268;
-  const cx = W / 2;
-  const cy = H / 2 + 4;
-  const R = 54;
-  const dist = R * 1.82;
-
-  const slotAnglesFor = (n: number) =>
-    n === 1 ? [0] : n === 2 ? [-150, -30] : n === 3 ? [-90, 30, 150] : n === 4 ? [-150, -30, 30, 150] : n === 5 ? [-90, -30, 30, 150, -150] : [-90, -30, 30, 90, 150, -150];
-
-  const memberStats = (member: TeamMember) => {
+  const buildMemberCardData = (member: TeamMember) => {
     const mine = activeTasksAll.filter((t) => t.memberId === member.id);
-    const done = mine.filter((t) => DONE_STATUSES.has(t.status)).length;
+    const liveRuns = liveRunsByMember.get(member.id) ?? [];
     const isSpeaking = speakingId === member.id;
-    const activeTasks = mine.filter((t) => ACTIVE_STATUSES.has(t.status));
-    const activeTask = activeTasks[0];
-    const liveInfo = liveByMember.get(member.id);
-    const activeCount = Math.max(activeTasks.length, liveInfo?.count ?? 0);
-    const blockedTask = mine.find((t) => t.status === 'blocked');
-    const waitTask = mine.find((t) => WAIT_STATUSES.has(t.status));
-    const state: 'active' | 'blocked' | 'waiting' | 'done' | 'idle' | 'off' =
-      isSpeaking || activeTask || liveInfo ? 'active' : blockedTask ? 'blocked' : waitTask ? 'waiting' : mine.length > 0 && done === mine.length ? 'done' : ready(member) ? 'idle' : 'off';
-    const concreteAction = liveInfo?.action || activeTask?.title || '';
-    const label = activeCount > 1
-      ? `×${activeCount} · ${concreteAction || '并行中'}`
-      : concreteAction
-        ? concreteAction
-        : isSpeaking
-          ? '回复中'
-          : blockedTask
+    const subagents: SubagentItem[] = [];
+
+    // 1. Live running tasks / subagents
+    for (const t of mine) {
+      if (ACTIVE_STATUSES.has(t.status)) {
+        const matchedRun = liveRuns.find((r) => r.title.includes(t.title.slice(0, 8))) ?? liveRuns[subagents.length];
+        subagents.push({
+          id: t.id,
+          title: t.title,
+          action: matchedRun?.action || (t.status === 'queued' ? '排队中…' : '执行中…'),
+          tone: 'active',
+        });
+      } else if (t.status === 'blocked') {
+        subagents.push({ id: t.id, title: t.title, action: '需处理', tone: 'blocked' });
+      } else if (t.status === 'awaiting_review' || t.status === 'pending') {
+        subagents.push({ id: t.id, title: t.title, action: t.status === 'pending' ? '待开始' : '待复核', tone: 'wait' });
+      }
+    }
+
+    // 2. Extra live runs (e.g. Coordinator chatting/planning/integrating or ad-hoc branch runs)
+    if (subagents.length === 0 && liveRuns.length > 0) {
+      for (const r of liveRuns) {
+        subagents.push({ id: r.runId, title: r.title, action: r.action, tone: 'active' });
+      }
+    } else if (subagents.length === 0 && isSpeaking) {
+      subagents.push({ id: `speak-${member.id}`, title: '会议室对话', action: '回复中…', tone: 'active' });
+    }
+
+    const activeCount = subagents.filter((s) => s.tone === 'active').length;
+    const doneCount = mine.filter((t) => DONE_STATUSES.has(t.status)).length;
+    const state: 'active' | 'blocked' | 'wait' | 'done' | 'idle' | 'off' =
+      activeCount > 0
+        ? 'active'
+        : subagents.some((s) => s.tone === 'blocked')
+          ? 'blocked'
+          : subagents.some((s) => s.tone === 'wait')
+            ? 'wait'
+            : mine.length > 0 && doneCount === mine.length
+              ? 'done'
+              : ready(member)
+                ? 'idle'
+                : 'off';
+
+    const badge =
+      activeCount > 1
+        ? `×${activeCount} 并行`
+        : activeCount === 1
+          ? '运行中'
+          : state === 'blocked'
             ? '需处理'
-            : waitTask
-              ? '待复核'
+            : state === 'wait'
+              ? '待开始'
               : mine.length > 0
-                ? `${done}/${mine.length}`
+                ? `${doneCount}/${mine.length} 完成`
                 : ready(member)
                   ? '待命'
                   : '离线';
-    const ratio = mine.length > 0 ? done / mine.length : state === 'done' ? 1 : 0;
-    return { mine, done, total: mine.length, activeCount, state, label, ratio, headline: concreteAction || (blockedTask ?? waitTask ?? mine[0])?.title };
+
+    return { subagents, activeCount, doneCount, total: mine.length, state, badge };
   };
 
-  const centerStats = memberStats(center);
-  const centerRatio = totalTasks > 0 ? totalDone / totalTasks : centerStats.ratio;
-  const perimeter = R * 6;
-  const runningSubagents = activeTasksAll.filter((t) => ACTIVE_STATUSES.has(t.status)).length;
-  const isLiveAny = Boolean(speakingId) || runningSubagents > 0;
-
-  const hexItems: HexGroup[] =
-    effectiveMode === 'groups'
-      ? groups
-      : satellites.slice(0, 6).map((m) => {
-          const st = memberStats(m);
-          return {
-            id: m.id,
-            title: m.name,
-            done: st.done,
-            total: st.total,
-            ratio: st.ratio,
-            state: st.state,
-            members: [m],
-            primaryMemberId: m.id,
-            subLabel: st.label,
-          };
-        });
-
-  const angles = slotAnglesFor(hexItems.length);
-  const satNodes = hexItems.map((item, idx) => {
-    const deg = angles[idx] ?? -90 + idx * 60;
-    const rad = (Math.PI / 180) * deg;
-    return { item, x: cx + Math.cos(rad) * dist, y: cy + Math.sin(rad) * dist };
-  });
+  const centerData = buildMemberCardData(center);
+  const satCards = satellites.map((member) => ({ member, data: buildMemberCardData(member) }));
+  const totalRunning = centerData.activeCount + satCards.reduce((s, c) => s + c.data.activeCount, 0);
+  const progressPct = totalTasks > 0 ? Math.round((totalDone / totalTasks) * 100) : 0;
 
   return (
-    <div className="hive-board" role="region" aria-label="成员蜂巢协作图">
-      <div className="hive-head">
-        <span className="hive-title">蜂巢协作{runningSubagents > 0 ? ` · ${runningSubagents} 并行` : ''}</span>
-        <div className="hive-head-right">
-          {activeTasksAll.length > 0 && (
-            <div className="hive-view-toggle" role="tablist" aria-label="蜂巢聚合方式">
-              <button type="button" role="tab" aria-selected={effectiveMode === 'groups'} className={effectiveMode === 'groups' ? 'on' : ''} onClick={() => setViewMode('groups')}>任务组</button>
-              <button type="button" role="tab" aria-selected={effectiveMode === 'members'} className={effectiveMode === 'members' ? 'on' : ''} onClick={() => setViewMode('members')}>成员</button>
+    <div className="collab-canvas" role="region" aria-label="成员与子 Agent 协作画布">
+      <div className="collab-head">
+        <span className="collab-title">协作画布</span>
+        <span className={`collab-live-pill ${totalRunning > 0 ? 'on' : ''}`}>
+          <i aria-hidden="true" />
+          {totalRunning > 0 ? `${totalRunning} 个子 Agent 并行中` : live ? '进行中' : '全员待命'}
+        </span>
+      </div>
+
+      {/* Top Coordinator Card (with its own subagents & main work!) */}
+      <div
+        className={`collab-card is-coordinator state-${centerData.state} ${selectedMemberId === center.id ? 'selected' : ''}`}
+        style={{ '--card-color': center.color || 'var(--accent)' } as CSSProperties}
+        onClick={() => onSelectMember(center.id)}
+      >
+        <div className="collab-card-top">
+          <div className="collab-card-id">
+            <div className="collab-avatar-wrap">
+              <span className="collab-crown" aria-hidden="true"><Crown size={12} /></span>
+              <Avatar member={center} size={34} ring={false} mood={centerData.state === 'active' ? 'working' : undefined} />
             </div>
-          )}
-          {onSpawnBranch && (
-            <button type="button" className="hive-branch-btn" title="给当前工作动态挂一个新的分叉子 Agent（独立目录沉淀 synthesis.md）" onClick={onSpawnBranch}>
-              <GitBranch size={11} />挂分叉
-            </button>
-          )}
-          <span className={`hive-live ${isLiveAny ? 'on' : ''}`}>
-            <i aria-hidden="true" />
-            {isLiveAny ? 'Live' : live ? '进行中' : '待命'}
-          </span>
+            <div className="collab-name-col">
+              <strong>{center.name} <small>· Coordinator</small></strong>
+              <span>{totalTasks > 0 ? `统筹 ${totalDone}/${totalTasks} 项任务完成` : `${center.product} · 项目总控`}</span>
+            </div>
+          </div>
+          <span className={`collab-badge state-${centerData.state}`}>{centerData.badge}</span>
         </div>
-      </div>
 
-      <div className="hive-canvas-stage">
-      <div className="hive-canvas-wrap">
-        <svg className="hive-svg" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
-          <defs>
-            <marker id="hive-arrow-blue" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-              <path d="M0,1 L7,4 L0,7 z" fill="#60a5fa" />
-            </marker>
-            <marker id="hive-arrow-amber" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-              <path d="M0,1 L7,4 L0,7 z" fill="#f59e0b" />
-            </marker>
-          </defs>
+        {totalTasks > 0 && (
+          <div className="collab-progress-track" aria-label={`总进度 ${progressPct}%`}>
+            <div className="collab-progress-fill" style={{ width: `${progressPct}%` }} />
+          </div>
+        )}
 
-          {satNodes.map(({ item, x, y }) => (
-            <g key={item.id} className={`hive-hex-group state-${item.state} ${selectedMemberId && selectedMemberId === item.primaryMemberId ? 'selected' : ''}`}>
-              <polygon className="hive-hex-bg" points={hexPoints(x, y, R)} />
-              {item.ratio > 0 && (
-                <polygon className="hive-hex-progress" points={hexPoints(x, y, R)} strokeDasharray={`${(perimeter * item.ratio).toFixed(1)} ${perimeter}`} />
-              )}
-            </g>
-          ))}
-
-          <g className={`hive-hex-group is-center state-${centerStats.state} ${selectedMemberId === center.id ? 'selected' : ''}`}>
-            <polygon className="hive-hex-bg center" points={hexPoints(cx, cy, R + 3)} />
-            {centerRatio > 0 && (
-              <polygon className="hive-hex-progress" points={hexPoints(cx, cy, R + 3)} strokeDasharray={`${((R + 3) * 6 * centerRatio).toFixed(1)} ${(R + 3) * 6}`} />
-            )}
-          </g>
-
-          {satNodes.map(({ item, x, y }) => {
-            if (item.state !== 'active' && item.state !== 'waiting' && item.state !== 'blocked') return null;
-            const mx = (cx + x) / 2 + (y - cy) * 0.14;
-            const my = (cy + y) / 2 - (x - cx) * 0.14;
-            const isActive = item.state === 'active';
-            return (
-              <path
-                key={`arc-${item.id}`}
-                className={`hive-arc ${isActive ? 'is-active' : 'is-wait'}`}
-                d={`M ${cx} ${cy} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`}
-                markerEnd={isActive ? 'url(#hive-arrow-blue)' : 'url(#hive-arrow-amber)'}
-              />
-            );
-          })}
-        </svg>
-
-        <button
-          type="button"
-          className={`hive-node is-center state-${centerStats.state} ${selectedMemberId === center.id ? 'selected' : ''}`}
-          style={{ left: `${(cx / W) * 100}%`, top: `${(cy / H) * 100}%`, '--node-color': center.color || 'var(--accent)' } as CSSProperties}
-          title={`${center.name}（Coordinator / Leader）· ${totalTasks > 0 ? `${totalDone}/${totalTasks} done` : centerStats.label}`}
-          onClick={() => onSelectMember(center.id)}
-        >
-          <span className="hive-crown" aria-hidden="true"><Crown size={14} /></span>
-          <Avatar member={center} size={38} ring={false} mood={centerStats.state === 'active' ? 'working' : undefined} />
-          <strong className="hive-node-name">{center.name}</strong>
-          <small className="hive-node-sub">{totalTasks > 0 ? `${totalDone}/${totalTasks} done` : centerStats.label}</small>
-        </button>
-
-        {satNodes.map(({ item, x, y }) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`hive-node state-${item.state} ${selectedMemberId && selectedMemberId === item.primaryMemberId ? 'selected' : ''}`}
-            style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` } as CSSProperties}
-            title={`${item.title} · ${item.subLabel}（点击打开快捷操作）`}
-            onClick={() => { if (item.primaryMemberId) onSelectMember(item.primaryMemberId); }}
-          >
-            {effectiveMode === 'groups' ? (
-              <>
-                <strong className="hive-node-name">{item.title}</strong>
-                <div className="hive-mini-avatars">
-                  {item.members.slice(0, 3).map((m) => (
-                    <Avatar key={m.id} member={m} size={22} ring={false} mood={item.state === 'active' ? 'working' : undefined} />
-                  ))}
-                </div>
-                <small className="hive-node-sub">{item.subLabel}</small>
-              </>
-            ) : (
-              <>
-                {item.members[0] && <Avatar member={item.members[0]} size={34} ring={false} mood={item.state === 'active' ? 'working' : undefined} />}
-                <strong className="hive-node-name">{item.title}</strong>
-                <small className="hive-node-sub">{item.subLabel}</small>
-              </>
-            )}
-          </button>
-        ))}
-      </div>
-      </div>
-
-      {liveByMember.size > 0 && (
-        <div className="hive-live-feed" aria-label="子 Agent 实时动作">
-          {[...liveByMember.entries()].map(([mid, info]) => {
-            const m = people.find((p) => p.id === mid);
-            if (!m) return null;
-            return (
-              <div key={mid} className="hive-feed-row">
-                <Avatar member={m} size={16} ring={false} mood="working" />
-                <strong>{m.name}{info.count > 1 ? ` ×${info.count}` : ''}</strong>
-                <span>{info.action}</span>
+        {centerData.subagents.length > 0 && (
+          <div className="collab-subagents">
+            {centerData.subagents.slice(0, 3).map((sub, i) => (
+              <div key={sub.id} className={`collab-sub-row tone-${sub.tone}`}>
+                <i className="collab-sub-dot" aria-hidden="true" />
+                <span className="collab-sub-title">{centerData.subagents.length > 1 ? `#${i + 1} ` : ''}{sub.title}</span>
+                <span className="collab-sub-act">{sub.action}</span>
               </div>
-            );
-          })}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
 
-      <div className="hive-legend" aria-hidden="true">
-        <span><i className="leg-done" />已完成</span>
-        <span><i className="leg-active" />执行 / 回复</span>
-        <span><i className="leg-wait" />等待 / 复核</span>
+      {/* Tree Connector */}
+      <div className="collab-tree-connector" aria-hidden="true">
+        <svg viewBox="0 0 320 26" preserveAspectRatio="none">
+          <path d="M 160 0 L 160 12" className={totalRunning > 0 ? 'active' : ''} />
+          <path d="M 80 12 L 240 12" className={totalRunning > 0 ? 'active' : ''} />
+          <path d="M 80 12 L 80 26" className={satCards[0]?.data.state === 'active' ? 'active' : ''} />
+          <path d="M 240 12 L 240 26" className={satCards[1]?.data.state === 'active' ? 'active' : ''} />
+        </svg>
+      </div>
+
+      {/* 2-Column Member & Subagent Cards Grid */}
+      <div className="collab-grid">
+        {satCards.map(({ member, data }) => (
+          <div
+            key={member.id}
+            className={`collab-card state-${data.state} ${selectedMemberId === member.id ? 'selected' : ''}`}
+            style={{ '--card-color': member.color || 'var(--accent)' } as CSSProperties}
+            onClick={() => onSelectMember(member.id)}
+          >
+            <div className="collab-card-top">
+              <div className="collab-card-id">
+                <Avatar member={member} size={28} ring={false} mood={data.state === 'active' ? 'working' : undefined} />
+                <div className="collab-name-col">
+                  <strong>{member.name}</strong>
+                  <span>{member.product}</span>
+                </div>
+              </div>
+              <span className={`collab-badge state-${data.state}`}>{data.badge}</span>
+            </div>
+
+            {data.subagents.length > 0 ? (
+              <div className="collab-subagents">
+                {data.subagents.slice(0, 3).map((sub, i) => (
+                  <div key={sub.id} className={`collab-sub-row tone-${sub.tone}`}>
+                    <i className="collab-sub-dot" aria-hidden="true" />
+                    <span className="collab-sub-title">{data.subagents.length > 1 ? `#${i + 1} ` : ''}{sub.title}</span>
+                    <span className="collab-sub-act">{sub.action}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="collab-idle-hint">待命中 · 点击开终端或调顺位</p>
+            )}
+          </div>
+        ))}
+
+        {onSpawnBranch && (
+          <button type="button" className="collab-card collab-add-branch" onClick={onSpawnBranch}>
+            <span className="collab-add-ico"><Plus size={18} /></span>
+            <strong>挂新分叉子 Agent</strong>
+            <small><GitBranch size={11} /> 独立目录并行探索 · 沉淀 synthesis.md</small>
+          </button>
+        )}
       </div>
     </div>
   );
