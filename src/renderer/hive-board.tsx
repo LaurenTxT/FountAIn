@@ -375,20 +375,18 @@ export function HiveBoard({
   onStartPlanning,
 }: HiveBoardProps) {
   const activeTasksAll = useMemo(() => (live ? tasks.filter((t) => t.status !== 'cancelled') : []), [live, tasks]);
-  const runStartRef = useRef<Map<string, number>>(new Map());
+  const memberStartRef = useRef<Map<string, number>>(new Map());
   const [nowClock, setNowClock] = useState(Date.now);
-  const anyActiveRun = runs.some((r) => r.projectId === projectId && ['running', 'queued'].includes(r.status));
+  const anyActiveRun =
+    Boolean(speakingId) ||
+    runs.some((r) => r.projectId === projectId && ['running', 'queued'].includes(r.status)) ||
+    activeTasksAll.some((t) => ACTIVE_STATUSES.has(t.status));
   useEffect(() => {
-    const now = Date.now();
-    for (const r of runs) {
-      if (r.projectId === projectId && ['running', 'queued'].includes(r.status) && !runStartRef.current.has(r.id)) {
-        runStartRef.current.set(r.id, now);
-      }
-    }
     if (!anyActiveRun) return;
+    setNowClock(Date.now());
     const timer = window.setInterval(() => setNowClock(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [anyActiveRun, projectId, runs]);
+  }, [anyActiveRun]);
 
   const { center, totalDone, totalTasks } = useMemo(() => {
     if (!people.length) return { center: undefined, totalDone: 0, totalTasks: 0 };
@@ -476,10 +474,13 @@ export function HiveBoard({
       }
       return sum + steps + deltaChars / 160;
     }, 0);
-    const maxElapsedSec = liveRuns.reduce((max, r) => {
-      const started = runStartRef.current.get(r.runId) ?? nowClock;
-      return Math.max(max, Math.max(0, (nowClock - started) / 1000));
-    }, 0);
+    if (activeCount > 0) {
+      if (!memberStartRef.current.has(member.id)) memberStartRef.current.set(member.id, nowClock);
+    } else {
+      memberStartRef.current.delete(member.id);
+    }
+    const startedAt = memberStartRef.current.get(member.id) ?? nowClock;
+    const maxElapsedSec = activeCount > 0 ? Math.max(0, (nowClock - startedAt) / 1000) : 0;
     const stepProg = 0.15 + 0.75 * (1 - Math.exp(-activeStepCount / 6));
     const timeProg = 0.15 + 0.72 * (1 - Math.exp(-maxElapsedSec / 22));
     const liveStepProgress = Math.max(stepProg, timeProg);
