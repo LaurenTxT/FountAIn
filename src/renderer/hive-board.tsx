@@ -91,10 +91,10 @@ export function HiveBoard({
               : ready(member)
                 ? 'idle'
                 : 'off';
-    const label = isSpeaking
-      ? '发言中'
-      : activeTask
-        ? '执行中'
+    const label = activeTask
+      ? '执行中'
+      : isSpeaking
+        ? '回复中'
         : blockedTask
           ? '需处理'
           : waitTask
@@ -217,7 +217,7 @@ export function HiveBoard({
 
       <div className="hive-legend" aria-hidden="true">
         <span><i className="leg-done" />已完成</span>
-        <span><i className="leg-active" />执行 / 发言</span>
+        <span><i className="leg-active" />执行 / 回复</span>
         <span><i className="leg-wait" />等待 / 复核</span>
       </div>
     </div>
