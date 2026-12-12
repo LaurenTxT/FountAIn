@@ -1,4 +1,5 @@
 import { MemberSelect } from './member-select';
+import { SideThreadDrawer, type SideThreadTarget } from './side-thread-drawer';
 import {readableContent} from '../shared/content-presentation';
 import { applyCostModeToConfig, classifyCostTier } from '../shared/cost-mode';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
@@ -540,6 +541,27 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     return { live: map, liveActivity: activityMap, runTraces: traceMap };
   }, [global, messages, snapshot.approvals, snapshot.events, snapshot.runs]);
   const hasSpeaking = messages.some(message => message.status === 'speaking');
+  const [sideThread, setSideThread] = useState<SideThreadTarget | null>(null);
+  const [selectionAsk, setSelectionAsk] = useState<{ message: RoomMessage; excerpt: string; x: number; y: number } | null>(null);
+  useEffect(() => { setSideThread(null); setSelectionAsk(null); }, [roomId]);
+  useEffect(() => {
+    const onMouseUp = () => {
+      const sel = window.getSelection();
+      const text = sel?.toString().trim() ?? '';
+      if (!sel || text.length < 4 || sel.rangeCount === 0) { setSelectionAsk(null); return; }
+      const node = sel.anchorNode instanceof HTMLElement ? sel.anchorNode : sel.anchorNode?.parentElement;
+      const lineEl = node?.closest?.('[data-message-id]') as HTMLElement | null;
+      const bubbleEl = node?.closest?.('.room-bubble');
+      if (!lineEl || !bubbleEl) { setSelectionAsk(null); return; }
+      const mid = lineEl.getAttribute('data-message-id');
+      const msg = messages.find(m => m.id === mid && m.author !== 'user' && m.status !== 'speaking');
+      if (!msg) { setSelectionAsk(null); return; }
+      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      setSelectionAsk({ message: msg, excerpt: text.slice(0, 400), x: Math.min(window.innerWidth - 180, Math.max(16, rect.left)), y: Math.max(12, rect.top - 36) });
+    };
+    document.addEventListener('mouseup', onMouseUp);
+    return () => document.removeEventListener('mouseup', onMouseUp);
+  }, [messages]);
   const [msgGitChanges, setMsgGitChanges] = useState<Map<string, { target: string; detail: string; added: number; deleted: number }[]>>(() => new Map());
   const gitBeforeRef = useRef<Map<string, Map<string, { added: number; deleted: number }>>>(new Map());
   const gitProjectId = roomId.startsWith('project:') ? roomId.slice(8) : undefined;
@@ -1256,7 +1278,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             })()}
             <div className="room-message-actions">
               <Reactions message={message} name={authorName} userAvatar={profile.avatar} onToggle={reactable ? emoji => void react(message, emoji) : undefined} />
-              {message.status !== 'speaking' && <span className="room-tools">{canReply && <button type="button" className="link-button room-reply-button" aria-label={`回复 ${name(message)} 的消息`} onClick={() => replyToMessage(message)}>回复这条</button>}{moreButton(message, canReply)}</span>}
+              {message.status !== 'speaking' && <span className="room-tools">{canReply && <button type="button" className="link-button room-reply-button" aria-label={`回复 ${name(message)} 的消息`} onClick={() => replyToMessage(message)}>回复这条</button>}{!archived && <button type="button" className="link-button room-reply-button" title="开一个一次性子 Agent 分支专门追问这条细节，不打断主线" onClick={() => setSideThread({ message })}>分支追问</button>}{moreButton(message, canReply)}</span>}
             </div>
             {personal?.messageActions?.(message,messages)}
           </div>
@@ -1498,5 +1520,32 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     {proposing && thread?.summary?.proposals?.length ? <MemoryProposalDialog snapshot={snapshot} thread={thread} invoke={invoke} onClose={() => setProposing(false)} /> : null}
     {handoff && <HandoffDialog snapshot={snapshot} invoke={invoke} source={handoff} onClose={() => setHandoff(null)} onDone={() => setHandoff(null)} />}
     {newTopic && <NewTopicDialog snapshot={personal?{...snapshot,room}:snapshot} personal={Boolean(personal)} current={current} from={newTopic.from} usable={writers} invoke={invoke} onClose={() => setNewTopic(null)} onDone={() => { setNewTopic(null); setPanel(false); afterTopicChange(); }} />}
+    {selectionAsk && !sideThread && (
+      <button
+        type="button"
+        className="side-thread-sel-pill"
+        style={{ left: selectionAsk.x, top: selectionAsk.y }}
+        onMouseDown={e => e.preventDefault()}
+        onClick={() => {
+          setSideThread({ message: selectionAsk.message, excerpt: selectionAsk.excerpt });
+          setSelectionAsk(null);
+          window.getSelection()?.removeAllRanges();
+        }}
+      >
+        分支追问选中内容
+      </button>
+    )}
+    {sideThread && (
+      <SideThreadDrawer
+        target={sideThread}
+        projectId={gitProjectId}
+        members={writers}
+        recentMessages={messages}
+        snapshot={snapshot}
+        invoke={rawInvoke}
+        onClose={() => setSideThread(null)}
+        onBringBack={(summary) => composer.update(prev => ({ ...prev, text: prev.text ? `${prev.text}\n\n${summary}` : summary }))}
+      />
+    )}
   </Root>;
 }
