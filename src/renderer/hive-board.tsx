@@ -67,12 +67,11 @@ export function HiveBoard({
 }: HiveBoardProps) {
   const activeTasksAll = useMemo(() => (live ? tasks.filter((t) => t.status !== 'cancelled') : []), [live, tasks]);
 
-  const { center, satellites, totalDone, totalTasks } = useMemo(() => {
-    if (!people.length) return { center: undefined, satellites: [] as TeamMember[], totalDone: 0, totalTasks: 0 };
+  const { center, totalDone, totalTasks } = useMemo(() => {
+    if (!people.length) return { center: undefined, totalDone: 0, totalTasks: 0 };
     const leader = people.find((m) => m.id === leadId) ?? people[0];
-    const others = people.filter((m) => m.id !== leader.id);
     const done = activeTasksAll.filter((t) => DONE_STATUSES.has(t.status)).length;
-    return { center: leader, satellites: others, totalDone: done, totalTasks: activeTasksAll.length };
+    return { center: leader, totalDone: done, totalTasks: activeTasksAll.length };
   }, [people, leadId, activeTasksAll]);
 
   // Per-member live runs (including Coordinator's own main work & subagents!)
@@ -163,8 +162,8 @@ export function HiveBoard({
   };
 
   const centerData = buildMemberCardData(center);
-  const satCards = satellites.map((member) => ({ member, data: buildMemberCardData(member) }));
-  const totalRunning = centerData.activeCount + satCards.reduce((s, c) => s + c.data.activeCount, 0);
+  const allCards = people.map((member) => ({ member, data: buildMemberCardData(member), isLead: member.id === center.id }));
+  const totalRunning = allCards.reduce((s, c) => s + c.data.activeCount, 0);
   const progressPct = totalTasks > 0 ? Math.round((totalDone / totalTasks) * 100) : 0;
 
   return (
@@ -177,7 +176,7 @@ export function HiveBoard({
         </span>
       </div>
 
-      {/* Top Coordinator Card (with its own subagents & main work!) */}
+      {/* Top Coordinator Card (orchestration overview) */}
       <div
         className={`collab-card is-coordinator state-${centerData.state} ${selectedMemberId === center.id ? 'selected' : ''}`}
         style={{ '--card-color': center.color || 'var(--accent)' } as CSSProperties}
@@ -185,12 +184,12 @@ export function HiveBoard({
       >
         <div className="collab-card-top">
           <div className="collab-card-id">
-            <div className="collab-avatar-wrap">
-              <span className="collab-crown" aria-hidden="true"><Crown size={12} /></span>
-              <Avatar member={center} size={34} ring={false} mood={centerData.state === 'active' ? 'working' : undefined} />
-            </div>
+            <Avatar member={center} size={34} ring={false} mood={centerData.state === 'active' ? 'working' : undefined} />
             <div className="collab-name-col">
-              <strong>{center.name} <small>· Coordinator</small></strong>
+              <strong>
+                {center.name}
+                <small className="collab-coord-tag"><Crown size={11} /> Coordinator</small>
+              </strong>
               <span>{totalTasks > 0 ? `统筹 ${totalDone}/${totalTasks} 项任务完成` : `${center.product} · 项目总控`}</span>
             </div>
           </div>
@@ -202,18 +201,6 @@ export function HiveBoard({
             <div className="collab-progress-fill" style={{ width: `${progressPct}%` }} />
           </div>
         )}
-
-        {centerData.subagents.length > 0 && (
-          <div className="collab-subagents">
-            {centerData.subagents.slice(0, 3).map((sub, i) => (
-              <div key={sub.id} className={`collab-sub-row tone-${sub.tone}`}>
-                <i className="collab-sub-dot" aria-hidden="true" />
-                <span className="collab-sub-title">{centerData.subagents.length > 1 ? `#${i + 1} ` : ''}{sub.title}</span>
-                <span className="collab-sub-act">{sub.action}</span>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Tree Connector */}
@@ -221,14 +208,14 @@ export function HiveBoard({
         <svg viewBox="0 0 320 26" preserveAspectRatio="none">
           <path d="M 160 0 L 160 12" className={totalRunning > 0 ? 'active' : ''} />
           <path d="M 80 12 L 240 12" className={totalRunning > 0 ? 'active' : ''} />
-          <path d="M 80 12 L 80 26" className={satCards[0]?.data.state === 'active' ? 'active' : ''} />
-          <path d="M 240 12 L 240 26" className={satCards[1]?.data.state === 'active' ? 'active' : ''} />
+          <path d="M 80 12 L 80 26" className={allCards[0]?.data.state === 'active' ? 'active' : ''} />
+          <path d="M 240 12 L 240 26" className={allCards[1]?.data.state === 'active' ? 'active' : ''} />
         </svg>
       </div>
 
-      {/* 2-Column Member & Subagent Cards Grid */}
+      {/* 2-Column Member & Subagent Cards Grid (All members including Coordinator!) */}
       <div className="collab-grid">
-        {satCards.map(({ member, data }) => (
+        {allCards.map(({ member, data, isLead }) => (
           <div
             key={member.id}
             className={`collab-card state-${data.state} ${selectedMemberId === member.id ? 'selected' : ''}`}
@@ -239,7 +226,10 @@ export function HiveBoard({
               <div className="collab-card-id">
                 <Avatar member={member} size={28} ring={false} mood={data.state === 'active' ? 'working' : undefined} />
                 <div className="collab-name-col">
-                  <strong>{member.name}</strong>
+                  <strong>
+                    {member.name}
+                    {isLead && <Crown size={11} className="collab-mini-crown" />}
+                  </strong>
                   <span>{member.product}</span>
                 </div>
               </div>
@@ -263,8 +253,8 @@ export function HiveBoard({
         ))}
 
         {onSpawnBranch && (
-          <button type="button" className="collab-card collab-add-branch" onClick={onSpawnBranch}>
-            <span className="collab-add-ico"><Plus size={18} /></span>
+          <button type="button" className="collab-card collab-add-branch is-full-row" onClick={onSpawnBranch}>
+            <span className="collab-add-ico"><Plus size={15} /></span>
             <strong>挂新分叉子 Agent</strong>
             <small><GitBranch size={11} /> 独立目录并行探索 · 沉淀 synthesis.md</small>
           </button>
