@@ -694,26 +694,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   </> : live ? <span>当前方案暂无可显示的任务轮次。</span>
     : <span>这一段工作已结束，暂无任务清单。</span>;
 
-  const runningSubagentCount = live ? tasks.filter(t => ['running', 'correcting', 'queued'].includes(t.status)).length : activeFlowRuns.length;
-  const showSwarmStrip = Boolean(runningSubagentCount > 0 || waiting.length > 0 || (fresh && !picking));
-  const swarmStrip = showSwarmStrip ? (
-    <div className="swarm-status-strip" role="status" aria-label="工作区与 Agent 状态">
-      <div className="swarm-strip-left">
-        {runningSubagentCount > 0 && (
-          <span className="swarm-strip-subagents"><i aria-hidden="true" />{runningSubagentCount} 个 Agent 工作中</span>
-        )}
-      </div>
-      <div className="swarm-strip-right">
-        {waiting.length > 0 && (
-          <button type="button" className="button small primary" onClick={() => { setBoardOpen(true); setBoardView('plan'); }}>待你处理 ({waiting.length})</button>
-        )}
-        {fresh && !picking && (
-          <button type="button" className="button small primary" disabled={busy || !canStartPlanning} title={!canStartPlanning ? '至少需要两位已准备好的成员参加' : ''} onClick={() => { openPlanning(); setBoardOpen(true); setBoardView('plan'); }}><Hand size={12} />立项 / 起草方案</button>
-        )}
-      </div>
-    </div>
-  ) : null;
-  const dock = !data ? null : swarmStrip;
+  const dock = null;
 
   /** Flow messages in the chat: what was posted and where it stands now; acting on it happens in the dock. */
   const renderFlow = (message: RoomMessage) => {
