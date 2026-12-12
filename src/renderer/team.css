@@ -1883,20 +1883,28 @@ button.md-image-chip:hover {
 .guest-chip-resting small { flex: none; }
 .guest-chip-resting small { color: var(--focus); font-size: var(--fs-xs); }
 
-/* Antigravity-style collapsible execution trace in chat */
+/* Antigravity-style collapsible execution trace in chat (inside member-colored card) */
 .ag-trace {
   margin: 4px 0 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--member-accent, var(--accent)) 45%, var(--line));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--member-accent, var(--accent)) 7%, var(--surface-2)) 0%,
+    var(--surface-1) 100%
+  );
   font-size: 12.5px;
   color: var(--ink-muted);
 }
 .ag-trace-summary {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
   list-style: none;
-  padding: 2px 0;
-  color: var(--ink-2);
+  padding: 0;
+  color: var(--ink);
   user-select: none;
 }
 .ag-trace-summary::-webkit-details-marker {
@@ -1906,18 +1914,28 @@ button.md-image-chip:hover {
   color: var(--ink);
 }
 .ag-trace-headline {
-  font-weight: 500;
+  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ag-trace-time {
   font-style: normal;
-  font-size: 11.5px;
-  color: var(--ink-3);
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 75%, transparent);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 .ag-trace-chev {
   font-size: 12px;
   color: var(--ink-3);
   transition: transform 0.15s ease;
+  flex-shrink: 0;
 }
 .ag-trace[open] .ag-trace-chev {
   transform: rotate(180deg);
@@ -1926,9 +1944,11 @@ button.md-image-chip:hover {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 6px 0 4px 12px;
-  margin-top: 2px;
-  border-left: 1px solid var(--line);
+  padding: 8px 4px 2px 10px;
+  margin-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  max-height: 240px;
+  overflow-y: auto;
 }
 .ag-trace-row {
   display: flex;
