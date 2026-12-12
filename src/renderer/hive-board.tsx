@@ -210,13 +210,26 @@ export function HiveBoard({
         )}
       </div>
 
-      {/* Tree Connector */}
+      {/* Tree Connector (Solid glowing lines + moving light particles) */}
       <div className="collab-tree-connector" aria-hidden="true">
         <svg viewBox="0 0 320 26" preserveAspectRatio="none">
-          <path d="M 160 0 L 160 12" className={totalRunning > 0 ? 'active' : ''} />
-          <path d="M 80 12 L 240 12" className={totalRunning > 0 ? 'active' : ''} />
-          <path d="M 80 12 L 80 26" className={allCards[0]?.data.state === 'active' ? 'active' : ''} />
-          <path d="M 240 12 L 240 26" className={allCards[1]?.data.state === 'active' ? 'active' : ''} />
+          <defs>
+            <filter id="collab-glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="2.2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <path d="M 160 0 L 160 12 L 80 12 L 80 26" className={allCards[0]?.data.state === 'active' || totalRunning > 0 ? 'active' : ''} />
+          <path d="M 160 0 L 160 12 L 240 12 L 240 26" className={allCards[1]?.data.state === 'active' || totalRunning > 0 ? 'active' : ''} />
+          <circle r="2.6" className={`collab-particle ${allCards[0]?.data.state === 'active' ? 'active' : ''}`} filter="url(#collab-glow)">
+            <animateMotion dur={allCards[0]?.data.state === 'active' ? '1.3s' : '3.2s'} repeatCount="indefinite" path="M 160 0 L 160 12 L 80 12 L 80 26" />
+          </circle>
+          <circle r="2.6" className={`collab-particle ${allCards[1]?.data.state === 'active' ? 'active' : ''}`} filter="url(#collab-glow)">
+            <animateMotion dur={allCards[1]?.data.state === 'active' ? '1.3s' : '3.2s'} begin="0.8s" repeatCount="indefinite" path="M 160 0 L 160 12 L 240 12 L 240 26" />
+          </circle>
         </svg>
       </div>
 
@@ -230,6 +243,15 @@ export function HiveBoard({
                   <path d="M 80 0 L 80 20" className={allCards[2]?.data.state === 'active' || allCards[0]?.data.state === 'active' ? 'active' : ''} />
                   <path d="M 240 0 L 240 20" className={allCards[3]?.data.state === 'active' || allCards[1]?.data.state === 'active' ? 'active' : ''} />
                   <path d="M 80 10 L 240 10" className={totalRunning > 0 ? 'active' : ''} />
+                  <circle r="2.3" className={`collab-particle ${allCards[2]?.data.state === 'active' ? 'active' : ''}`} filter="url(#collab-glow)">
+                    <animateMotion dur={allCards[2]?.data.state === 'active' ? '1.1s' : '2.8s'} repeatCount="indefinite" path="M 80 0 L 80 20" />
+                  </circle>
+                  <circle r="2.3" className={`collab-particle ${allCards[3]?.data.state === 'active' ? 'active' : ''}`} filter="url(#collab-glow)">
+                    <animateMotion dur={allCards[3]?.data.state === 'active' ? '1.1s' : '2.8s'} begin="0.7s" repeatCount="indefinite" path="M 240 0 L 240 20" />
+                  </circle>
+                  <circle r="2.2" className={`collab-particle ${totalRunning > 0 ? 'active' : ''}`} filter="url(#collab-glow)">
+                    <animateMotion dur={totalRunning > 0 ? '1.6s' : '3.6s'} begin="0.4s" repeatCount="indefinite" path="M 80 10 L 240 10" />
+                  </circle>
                 </svg>
               </div>
             )}
