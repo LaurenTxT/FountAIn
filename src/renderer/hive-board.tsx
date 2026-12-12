@@ -434,11 +434,23 @@ export function HiveBoard({
           <>
             {idx === 2 && (
               <div key="mid-conn" className="collab-mid-connector" aria-hidden="true">
-                <svg viewBox="0 0 400 22" preserveAspectRatio="none">
-                  <path d="M 100 0 L 100 22" className="collab-wire" vectorEffect="non-scaling-stroke" />
-                  <path d="M 300 0 L 300 22" className="collab-wire" vectorEffect="non-scaling-stroke" />
-                  <path d="M 100 0 L 100 22" pathLength={100} className={`collab-beam delay-2 ${allCards[2]?.data.state === 'active' ? 'active' : ''}`} vectorEffect="non-scaling-stroke" />
-                  <path d="M 300 0 L 300 22" pathLength={100} className={`collab-beam delay-3 ${allCards[3]?.data.state === 'active' ? 'active' : ''}`} vectorEffect="non-scaling-stroke" />
+                <svg viewBox="0 0 400 24" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="collab-beam-v-idle" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#818cf8" stopOpacity="0.15" />
+                      <stop offset="50%" stopColor="#a5b4fc" stopOpacity="0.95" />
+                      <stop offset="100%" stopColor="#818cf8" stopOpacity="0.15" />
+                    </linearGradient>
+                    <linearGradient id="collab-beam-v-active" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.2" />
+                      <stop offset="50%" stopColor="#7dd3fc" stopOpacity="1" />
+                      <stop offset="100%" stopColor="#60a5fa" stopOpacity="0.2" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M 100 0 L 100 24" className="collab-wire" vectorEffect="non-scaling-stroke" />
+                  <path d="M 300 0 L 300 24" className="collab-wire" vectorEffect="non-scaling-stroke" />
+                  <path d="M 100 0 L 100 24" pathLength={100} className={`collab-beam-v delay-2 ${allCards[2]?.data.state === 'active' ? 'active' : ''}`} vectorEffect="non-scaling-stroke" />
+                  <path d="M 300 0 L 300 24" pathLength={100} className={`collab-beam-v delay-3 ${allCards[3]?.data.state === 'active' ? 'active' : ''}`} vectorEffect="non-scaling-stroke" />
                 </svg>
               </div>
             )}

@@ -205,8 +205,8 @@
 .collab-mid-connector {
   grid-column: 1 / -1;
   width: 100%;
-  height: 20px;
-  margin: -6px 0;
+  height: 24px;
+  margin: -10px 0;
 }
 .collab-mid-connector svg,
 .collab-tree-connector svg {
@@ -237,9 +237,26 @@
   filter: drop-shadow(0 0 6px rgba(96, 165, 250, 0.95));
   animation: collab-beam-glide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
-.collab-beam.delay-1 { animation-delay: 0.7s; }
-.collab-beam.delay-2 { animation-delay: 0.35s; }
-.collab-beam.delay-3 { animation-delay: 1.05s; }
+.collab-beam-v {
+  fill: none;
+  stroke: url(#collab-beam-v-idle);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-dasharray: 28 72;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 4px rgba(165, 180, 252, 0.7));
+  animation: collab-beam-glide 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.collab-beam-v.active {
+  stroke: url(#collab-beam-v-active);
+  stroke-width: 2.4px;
+  stroke-dasharray: 34 66;
+  filter: drop-shadow(0 0 6px rgba(96, 165, 250, 0.95));
+  animation: collab-beam-glide 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.collab-beam.delay-1, .collab-beam-v.delay-1 { animation-delay: 0.7s; }
+.collab-beam.delay-2, .collab-beam-v.delay-2 { animation-delay: 0.35s; }
+.collab-beam.delay-3, .collab-beam-v.delay-3 { animation-delay: 1.05s; }
 @keyframes collab-beam-glide {
   0% { stroke-dashoffset: 118; opacity: 0; }
   12% { opacity: 1; }
