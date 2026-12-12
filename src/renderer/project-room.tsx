@@ -573,11 +573,15 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
     {sideAlerts.length > 0 && <div className="side-alerts" role="status">{sideAlerts.map(a => <button key={a.key} type="button" className={`side-alert-pill tone-${a.tone}`} onClick={a.onClick}><span className="t3-dot t3-dot-needs" aria-hidden="true" /><span>{a.label}</span></button>)}</div>}
     {people.length > 0 && <div className="side-team-pulse-wrap">
       <HiveBoard
+        projectId={project.id}
         people={people}
         leadId={live ? flow?.leadMemberId : project.meetingLeaderId}
         speakingId={speakingId}
         rounds={rounds}
         tasks={tasks}
+        runs={snapshot.runs}
+        sessions={snapshot.sessions}
+        events={snapshot.events}
         live={live}
         ready={ready}
         selectedMemberId={memberPopoverId}

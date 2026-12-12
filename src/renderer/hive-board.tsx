@@ -1,20 +1,43 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Crown, GitBranch } from 'lucide-react';
 import type { Round, Task } from '../shared/project-flow';
+import type { Run, Session, TimelineEvent } from '../shared/types';
 import { Avatar, type TeamMember } from './members';
 import './hive-board.css';
 
 interface HiveBoardProps {
+  projectId: string;
   people: TeamMember[];
   leadId?: string;
   speakingId?: string;
   rounds?: Round[];
   tasks: Task[];
+  runs: Pick<Run, 'id' | 'projectId' | 'sessionId' | 'status'>[];
+  sessions: Session[];
+  events: TimelineEvent[];
   live: boolean;
   ready: (member: TeamMember) => boolean;
   selectedMemberId: string | null;
   onSelectMember: (memberId: string) => void;
   onSpawnBranch?: () => void;
+}
+
+function summarizeLiveEvent(ev?: TimelineEvent): string {
+  if (!ev) return '';
+  const raw = (ev.text || '').replace(/\s+/g, ' ').trim();
+  if (!raw) return '';
+  if (ev.kind === 'tool') {
+    const fileMatch = raw.match(/(?:File\s+|[\w./\\-]+[/\\])([\w.-]+\.(?:py|ts|tsx|md|ipynb|json|csv|pdf|css|html|sh|ps1))/i);
+    if (fileMatch) return `处理 ${fileMatch[1]}`;
+    if (/python|pytest|node|npm|git|pwsh|powershell/i.test(raw)) {
+      const cmd = raw.replace(/^\$env:[^\s;]+[;\s]+/i, '').slice(0, 34);
+      return `运行 ${cmd}${raw.length > 34 ? '…' : ''}`;
+    }
+    return `工具: ${raw.slice(0, 28)}${raw.length > 28 ? '…' : ''}`;
+  }
+  if (ev.kind === 'reasoning') return `思考: ${raw.slice(0, 32)}${raw.length > 32 ? '…' : ''}`;
+  if (ev.kind === 'delta') return `输出: ${raw.slice(-32)}`;
+  return raw.slice(0, 32);
 }
 
 const DONE_STATUSES = new Set(['review_passed', 'review_skipped', 'integrated', 'accepted']);
@@ -43,11 +66,15 @@ interface HexGroup {
 }
 
 export function HiveBoard({
+  projectId,
   people,
   leadId,
   speakingId,
   rounds = [],
   tasks,
+  runs,
+  sessions,
+  events,
   live,
   ready,
   selectedMemberId,
@@ -57,6 +84,30 @@ export function HiveBoard({
   const activeTasksAll = useMemo(() => (live ? tasks.filter((t) => t.status !== 'cancelled') : []), [live, tasks]);
   const [viewMode, setViewMode] = useState<'groups' | 'members'>(() => (activeTasksAll.length > 0 ? 'groups' : 'members'));
   const effectiveMode = activeTasksAll.length === 0 ? 'members' : viewMode;
+
+  // Map each memberId -> concrete live activity from their currently running run(s)
+  const liveByMember = useMemo(() => {
+    const map = new Map<string, { count: number; action: string; runIds: string[] }>();
+    const activeRuns = runs.filter((r) => r.projectId === projectId && ['running', 'queued'].includes(r.status));
+    for (const run of activeRuns) {
+      const sess = sessions.find((s) => s.id === run.sessionId);
+      const mid = sess?.memberId ?? sess?.provider;
+      if (!mid) continue;
+      const latestEv = [...events]
+        .reverse()
+        .find((ev) => ev.runId === run.id && ['tool', 'reasoning', 'delta', 'status'].includes(ev.kind) && ev.text?.trim());
+      const action = summarizeLiveEvent(latestEv) || (run.status === 'queued' ? '排队启动中…' : '连接模型中…');
+      const prev = map.get(mid);
+      if (prev) {
+        prev.count += 1;
+        prev.runIds.push(run.id);
+        if (!prev.action && action) prev.action = action;
+      } else {
+        map.set(mid, { count: 1, action, runIds: [run.id] });
+      }
+    }
+    return map;
+  }, [projectId, runs, sessions, events]);
 
   const { center, satellites, totalDone, totalTasks } = useMemo(() => {
     if (!people.length) return { center: undefined, satellites: [] as TeamMember[], totalDone: 0, totalTasks: 0 };
@@ -117,14 +168,30 @@ export function HiveBoard({
     const isSpeaking = speakingId === member.id;
     const activeTasks = mine.filter((t) => ACTIVE_STATUSES.has(t.status));
     const activeTask = activeTasks[0];
-    const activeCount = activeTasks.length;
+    const liveInfo = liveByMember.get(member.id);
+    const activeCount = Math.max(activeTasks.length, liveInfo?.count ?? 0);
     const blockedTask = mine.find((t) => t.status === 'blocked');
     const waitTask = mine.find((t) => WAIT_STATUSES.has(t.status));
     const state: 'active' | 'blocked' | 'waiting' | 'done' | 'idle' | 'off' =
-      isSpeaking || activeTask ? 'active' : blockedTask ? 'blocked' : waitTask ? 'waiting' : mine.length > 0 && done === mine.length ? 'done' : ready(member) ? 'idle' : 'off';
-    const label = activeCount > 1 ? `×${activeCount} 并行` : activeTask ? '执行中' : isSpeaking ? '回复中' : blockedTask ? '需处理' : waitTask ? '待复核' : mine.length > 0 ? `${done}/${mine.length}` : ready(member) ? '待命' : '离线';
+      isSpeaking || activeTask || liveInfo ? 'active' : blockedTask ? 'blocked' : waitTask ? 'waiting' : mine.length > 0 && done === mine.length ? 'done' : ready(member) ? 'idle' : 'off';
+    const concreteAction = liveInfo?.action || activeTask?.title || '';
+    const label = activeCount > 1
+      ? `×${activeCount} · ${concreteAction || '并行中'}`
+      : concreteAction
+        ? concreteAction
+        : isSpeaking
+          ? '回复中'
+          : blockedTask
+            ? '需处理'
+            : waitTask
+              ? '待复核'
+              : mine.length > 0
+                ? `${done}/${mine.length}`
+                : ready(member)
+                  ? '待命'
+                  : '离线';
     const ratio = mine.length > 0 ? done / mine.length : state === 'done' ? 1 : 0;
-    return { mine, done, total: mine.length, activeCount, state, label, ratio, headline: (activeTask ?? blockedTask ?? waitTask ?? mine[0])?.title };
+    return { mine, done, total: mine.length, activeCount, state, label, ratio, headline: concreteAction || (blockedTask ?? waitTask ?? mine[0])?.title };
   };
 
   const centerStats = memberStats(center);
@@ -268,6 +335,22 @@ export function HiveBoard({
         ))}
       </div>
       </div>
+
+      {liveByMember.size > 0 && (
+        <div className="hive-live-feed" aria-label="子 Agent 实时动作">
+          {[...liveByMember.entries()].map(([mid, info]) => {
+            const m = people.find((p) => p.id === mid);
+            if (!m) return null;
+            return (
+              <div key={mid} className="hive-feed-row">
+                <Avatar member={m} size={16} ring={false} mood="working" />
+                <strong>{m.name}{info.count > 1 ? ` ×${info.count}` : ''}</strong>
+                <span>{info.action}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="hive-legend" aria-hidden="true">
         <span><i className="leg-done" />已完成</span>

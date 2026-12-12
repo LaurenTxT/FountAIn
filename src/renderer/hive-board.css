@@ -311,3 +311,34 @@
   background: #4ade80;
   box-shadow: 0 0 6px #4ade80;
 }
+
+.hive-live-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  font-size: 11px;
+}
+.hive-feed-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.hive-feed-row strong {
+  flex-shrink: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+.hive-feed-row span {
+  min-width: 0;
+  color: #60a5fa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 10.5px;
+}
