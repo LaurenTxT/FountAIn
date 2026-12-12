@@ -197,3 +197,97 @@
 .side-quick-cards .side-action-card small {
   display: none !important;
 }
+
+.hive-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hive-view-toggle {
+  display: inline-flex;
+  padding: 1px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.hive-view-toggle button {
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.hive-view-toggle button.on {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+.hive-branch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.hive-branch-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.hive-mini-avatars {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin: 1px 0;
+}
+
+/* Swarm-style status strip right above the chat composer */
+.swarm-status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  margin: 4px 0 2px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-2) 72%, var(--surface));
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.swarm-strip-left,
+.swarm-strip-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.swarm-strip-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11px;
+}
+.swarm-strip-stat .add { color: #4ade80; font-weight: 600; }
+.swarm-strip-stat .del { color: #f87171; font-weight: 600; }
+.swarm-strip-subagents {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-2);
+}
+.swarm-strip-subagents i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #4ade80;
+  box-shadow: 0 0 6px #4ade80;
+}

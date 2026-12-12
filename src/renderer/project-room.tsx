@@ -126,6 +126,24 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   }, [boardOpen]);
   const [sddOpen, setSddOpen] = useState<boolean | string>(false);
   const [sddSummary, setSddSummary] = useState<SddState | null>(null);
+  const [gitStrip, setGitStrip] = useState<{ files: number; add: number; del: number } | null>(null);
+  const [branchModal, setBranchModal] = useState<{ memberId: string; name: string; goal: string } | null>(null);
+  const [branchBusy, setBranchBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void invoke<{ isRepo: boolean; files?: { additions?: number; deletions?: number }[] }>('project.git.status', { projectId: project.id }, undefined, { background: true })
+      .then((res) => {
+        if (!alive || !res?.isRepo) { if (alive) setGitStrip(null); return; }
+        const list = res.files ?? [];
+        setGitStrip({
+          files: list.length,
+          add: list.reduce((s, f) => s + (f.additions ?? 0), 0),
+          del: list.reduce((s, f) => s + (f.deletions ?? 0), 0),
+        });
+      })
+      .catch(() => { if (alive) setGitStrip(null); });
+    return () => { alive = false; };
+  }, [project.id, snapshot.runs.length, invoke]);
   useEffect(() => {
     let alive = true;
     void invoke<SddState>('sdd.get', { projectId: project.id })
@@ -544,11 +562,13 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         people={people}
         leadId={live ? flow?.leadMemberId : project.meetingLeaderId}
         speakingId={speakingId}
+        rounds={rounds}
         tasks={tasks}
         live={live}
         ready={ready}
         selectedMemberId={memberPopoverId}
         onSelectMember={id => setMemberPopoverId(prev => (prev === id ? null : id))}
+        onSpawnBranch={() => setBranchModal({ memberId: people.find(ready)?.id ?? people[0]?.id ?? '', name: `branch_${Date.now().toString(36).slice(-4)}`, goal: '' })}
       />
       {memberPopoverId && (() => {
         const target = people.find(m => m.id === memberPopoverId);
@@ -662,8 +682,39 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   </> : live ? <span>当前方案暂无可显示的任务轮次。</span>
     : <span>这一段工作已结束，暂无任务清单。</span>;
 
-  const dock = !data ? null : <FlowDock sunk={dockSunk} setSunk={setDockSunk} view={dockView} setView={setDockView} open={dockOpen} onToggle={setDockOpen} waiting={waiting} standing={standing}
-    bodyRef={nextStepBody} action={fresh && !picking ? <button type="button" className="button small primary" disabled={busy || !canStartPlanning} title={!canStartPlanning ? '至少需要两位已准备好的成员参加' : ''} onClick={openPlanning}><Hand size={13} />立项 / 起草方案</button> : nextStep?<span className="flow-next-step" role="group" aria-label="项目下一步"><small>下一步</small><button type="button" className="button small primary" disabled={busy} onClick={nextStep.run}>{nextStep.label}</button></span>:undefined}>{items}</FlowDock>;
+  const runningSubagentCount = live ? tasks.filter(t => ['running', 'correcting', 'queued'].includes(t.status)).length : activeFlowRuns.length;
+  const swarmStrip = (gitStrip && gitStrip.files > 0) || runningSubagentCount > 0 || live ? (
+    <div className="swarm-status-strip" role="status" aria-label="工作区与子 Agent 状态">
+      <div className="swarm-strip-left">
+        {gitStrip && gitStrip.files > 0 ? (
+          <>
+            <span className="swarm-strip-stat">
+              {gitStrip.files} files changed
+              <span className="add">+{gitStrip.add}</span>
+              <span className="del">-{gitStrip.del}</span>
+            </span>
+            <button type="button" className="button small quiet" onClick={() => { setBoardOpen(true); setBoardView('code'); }}>Review</button>
+          </>
+        ) : (
+          <span className="swarm-strip-subagents">
+            {runningSubagentCount > 0 && <i aria-hidden="true" />}
+            {runningSubagentCount > 0 ? `${runningSubagentCount} subagents running` : '随时可挂新分叉并行探索'}
+          </span>
+        )}
+      </div>
+      <div className="swarm-strip-right">
+        {gitStrip && gitStrip.files > 0 && runningSubagentCount > 0 && (
+          <span className="swarm-strip-subagents"><i aria-hidden="true" />{runningSubagentCount} subagents running</span>
+        )}
+        <button type="button" className="button small quiet" onClick={() => setBranchModal({ memberId: people.find(ready)?.id ?? people[0]?.id ?? '', name: `branch_${Date.now().toString(36).slice(-4)}`, goal: '' })}><GitBranch size={11} />挂新分叉</button>
+      </div>
+    </div>
+  ) : null;
+  const dock = !data ? null : <>
+    <FlowDock sunk={dockSunk} setSunk={setDockSunk} view={dockView} setView={setDockView} open={dockOpen} onToggle={setDockOpen} waiting={waiting} standing={standing}
+      bodyRef={nextStepBody} action={fresh && !picking ? <button type="button" className="button small primary" disabled={busy || !canStartPlanning} title={!canStartPlanning ? '至少需要两位已准备好的成员参加' : ''} onClick={openPlanning}><Hand size={13} />立项 / 起草方案</button> : nextStep?<span className="flow-next-step" role="group" aria-label="项目下一步"><small>下一步</small><button type="button" className="button small primary" disabled={busy} onClick={nextStep.run}>{nextStep.label}</button></span>:undefined}>{items}</FlowDock>
+    {swarmStrip}
+  </>;
 
   /** Flow messages in the chat: what was posted and where it stands now; acting on it happens in the dock. */
   const renderFlow = (message: RoomMessage) => {
@@ -730,6 +781,63 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
     {materials&&parentProject&&<ProjectMaterialsModal project={project} parent={parentProject} invoke={invoke} onClose={()=>setMaterials(false)}/>}
     {sddOpen&&<SddModal project={project} snapshot={snapshot} roster={roster} reviewLevel={fresh?newReviewLevel:reviewLevel(flow!)} invoke={invoke} initialRequirement={typeof sddOpen === 'string' ? sddOpen : undefined} onClose={()=>setSddOpen(false)} onLaunched={()=>void load()}/>}
     {fanoutOpen&&<FanoutModal project={project} snapshot={snapshot} roster={roster} invoke={invoke} onClose={()=>setFanoutOpen(false)} onAdopted={()=>{setBoardView('code');}}/>}
+    {branchModal && <Modal title="挂新分叉子 Agent" subtitle="在独立分叉目录下并行探索，沉淀干净的 synthesis.md 后再收拢回主干。" onClose={() => { if (!branchBusy) setBranchModal(null); }}>
+      <form onSubmit={async (e) => {
+        e.preventDefault();
+        if (branchBusy || !branchModal.memberId || !branchModal.goal.trim()) return;
+        setBranchBusy(true);
+        const cleanName = (branchModal.name.trim() || 'branch').replace(/[^a-zA-Z0-9_-]+/g, '_');
+        const synthPath = `01_Drafts_and_Code/branches/${cleanName}/synthesis.md`;
+        const fullGoal = `[分叉 ${cleanName}] ${branchModal.goal.trim()}\n请在本分叉独立目录 01_Drafts_and_Code/branches/${cleanName}/ 内完成探索与验证，并将核心结论沉淀到 ${synthPath}，以便后续收拢回主干。`;
+        try {
+          if (live && flow) {
+            await invoke('projectFlow.task.add', {
+              requestId: requestId(),
+              projectId: project.id,
+              flowId: flow.id,
+              memberId: branchModal.memberId,
+              goal: fullGoal,
+            }, `已将新分叉「${cleanName}」挂入当前并行任务树。`);
+            await load();
+          } else {
+            const targetName = team.get(branchModal.memberId)?.name ?? branchModal.memberId;
+            await invoke('room.send', {
+              roomId,
+              text: `@${targetName} ${fullGoal}`,
+              memberIds: roster,
+              mode: 'discuss',
+              style: 'work',
+              maxMinutes: 0,
+              handRaise: false,
+              hostPick: false,
+            }, `已派发新分叉「${cleanName}」给 ${targetName}。`);
+          }
+          setBranchModal(null);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : String(err));
+        } finally {
+          setBranchBusy(false);
+        }
+      }}>
+        <div className="modal-body">
+          <label className="field">指派成员
+            <select value={branchModal.memberId} disabled={branchBusy} onChange={e => setBranchModal({ ...branchModal, memberId: e.target.value })}>
+              {people.filter(ready).map(m => <option key={m.id} value={m.id}>{m.name}（{m.product}）</option>)}
+            </select>
+          </label>
+          <label className="field">分叉名称（自动创建独立目录与 synthesis.md）
+            <input value={branchModal.name} disabled={branchBusy} onChange={e => setBranchModal({ ...branchModal, name: e.target.value })} placeholder="例如：idea_ablation" />
+          </label>
+          <label className="field">分叉目标与探索要求
+            <textarea rows={3} autoFocus value={branchModal.goal} disabled={branchBusy} onChange={e => setBranchModal({ ...branchModal, goal: e.target.value })} placeholder="说明这个分叉要独立攻克什么问题、沉淀什么结论…" />
+          </label>
+        </div>
+        <div className="modal-footer">
+          <button type="button" className="button quiet" disabled={branchBusy} onClick={() => setBranchModal(null)}>取消</button>
+          <button type="submit" className="button primary" disabled={branchBusy || !branchModal.memberId || !branchModal.goal.trim()}>{branchBusy ? '正在挂分叉…' : '立即并行启动分叉'}</button>
+        </div>
+      </form>
+    </Modal>}
     {studyDocs&&<Modal title={studyDocs.name+' · 房间文件'} subtitle="只读查看，不会改文件或触发派工。" onClose={()=>setStudyDocs(null)}><div className="modal-body study-room-documents"><details open><summary>ROOM_BRIEF.md · 门牌</summary><Markdown className="study-room-document-content" text={studyDocs.brief} onDocument={target=>{setStudyDocs(null);setDocument({projectId:project.id,target});}}/></details><details open><summary>HANDOFF.md · 交接</summary><Markdown className="study-room-document-content" text={studyDocs.handoff} onDocument={target=>{setStudyDocs(null);setDocument({projectId:project.id,target});}}/></details></div>{parentProject&&fresh&&<div className="modal-footer"><button className="button small secondary" type="button" disabled={busy} onClick={()=>void initializeRoom()}>补齐任务房结构</button></div>}</Modal>}
     {error && <p className="inline-notice error" role="alert">{error}<button type="button" className="icon-button" aria-label="关闭提示" title="关闭提示" onClick={() => setError('')}><X size={12} /></button></p>}
     {rounds.filter(round=>round.studyHandoffError).map(round=><p key={round.id} className="inline-notice error" role="status">等交接：{round.title} · {round.studyHandoffError} <button type="button" className="button small secondary" disabled={busy} onClick={()=>void invoke<{error?:string}>('projectFlow.study.handoff.retry',{projectId:project.id,roundId:round.id}).then(result=>{if(result.error)setError(result.error);void load();}).catch(reason=>setError((reason as Error).message))}>重新写入交接</button></p>)}

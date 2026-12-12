@@ -1,6 +1,6 @@
-import { useMemo, type CSSProperties } from 'react';
-import { Crown } from 'lucide-react';
-import type { Task } from '../shared/project-flow';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { Crown, GitBranch } from 'lucide-react';
+import type { Round, Task } from '../shared/project-flow';
 import { Avatar, type TeamMember } from './members';
 import './hive-board.css';
 
@@ -8,18 +8,19 @@ interface HiveBoardProps {
   people: TeamMember[];
   leadId?: string;
   speakingId?: string;
+  rounds?: Round[];
   tasks: Task[];
   live: boolean;
   ready: (member: TeamMember) => boolean;
   selectedMemberId: string | null;
   onSelectMember: (memberId: string) => void;
+  onSpawnBranch?: () => void;
 }
 
 const DONE_STATUSES = new Set(['review_passed', 'review_skipped', 'integrated', 'accepted']);
-const ACTIVE_STATUSES = new Set(['running', 'correcting']);
+const ACTIVE_STATUSES = new Set(['running', 'correcting', 'queued']);
 const WAIT_STATUSES = new Set(['reviewing', 'awaiting_review', 'pending', 'blocked']);
 
-/** Pointy-top or flat-top hexagon SVG path centered at (cx, cy) with radius r. */
 function hexPoints(cx: number, cy: number, r: number): string {
   const pts: string[] = [];
   for (let i = 0; i < 6; i++) {
@@ -29,51 +30,89 @@ function hexPoints(cx: number, cy: number, r: number): string {
   return pts.join(' ');
 }
 
+interface HexGroup {
+  id: string;
+  title: string;
+  done: number;
+  total: number;
+  ratio: number;
+  state: 'active' | 'blocked' | 'waiting' | 'done' | 'idle' | 'off';
+  members: TeamMember[];
+  primaryMemberId?: string;
+  subLabel: string;
+}
+
 export function HiveBoard({
   people,
   leadId,
   speakingId,
+  rounds = [],
   tasks,
   live,
   ready,
   selectedMemberId,
   onSelectMember,
+  onSpawnBranch,
 }: HiveBoardProps) {
+  const activeTasksAll = useMemo(() => (live ? tasks.filter((t) => t.status !== 'cancelled') : []), [live, tasks]);
+  const [viewMode, setViewMode] = useState<'groups' | 'members'>(() => (activeTasksAll.length > 0 ? 'groups' : 'members'));
+  const effectiveMode = activeTasksAll.length === 0 ? 'members' : viewMode;
+
   const { center, satellites, totalDone, totalTasks } = useMemo(() => {
     if (!people.length) return { center: undefined, satellites: [] as TeamMember[], totalDone: 0, totalTasks: 0 };
     const leader = people.find((m) => m.id === leadId) ?? people[0];
     const others = people.filter((m) => m.id !== leader.id);
-    const activeTasks = live ? tasks.filter((t) => t.status !== 'cancelled') : [];
-    const done = activeTasks.filter((t) => DONE_STATUSES.has(t.status)).length;
-    return { center: leader, satellites: others, totalDone: done, totalTasks: activeTasks.length };
-  }, [people, leadId, tasks, live]);
+    const done = activeTasksAll.filter((t) => DONE_STATUSES.has(t.status)).length;
+    return { center: leader, satellites: others, totalDone: done, totalTasks: activeTasksAll.length };
+  }, [people, leadId, activeTasksAll]);
+
+  const groups = useMemo<HexGroup[]>(() => {
+    if (!activeTasksAll.length) return [];
+    const byId = new Map(people.map((m) => [m.id, m]));
+    const buildGroup = (id: string, title: string, list: Task[]): HexGroup => {
+      const done = list.filter((t) => DONE_STATUSES.has(t.status)).length;
+      const running = list.filter((t) => ACTIVE_STATUSES.has(t.status)).length;
+      const blocked = list.some((t) => t.status === 'blocked');
+      const waiting = list.some((t) => WAIT_STATUSES.has(t.status));
+      const state: HexGroup['state'] = running > 0 ? 'active' : blocked ? 'blocked' : waiting ? 'waiting' : done === list.length && list.length > 0 ? 'done' : 'idle';
+      const memberIds = [...new Set(list.map((t) => t.memberId))];
+      const members = memberIds.map((mid) => byId.get(mid)).filter((m): m is TeamMember => Boolean(m));
+      return {
+        id,
+        title,
+        done,
+        total: list.length,
+        ratio: list.length > 0 ? done / list.length : 0,
+        state,
+        members,
+        primaryMemberId: members[0]?.id,
+        subLabel: `${done}/${list.length}`,
+      };
+    };
+
+    if (rounds.length > 1) {
+      return rounds
+        .map((r) => buildGroup(r.id, `R${r.index + 1} ${r.title}`, activeTasksAll.filter((t) => t.roundId === r.id)))
+        .filter((g) => g.total > 0)
+        .slice(0, 6);
+    }
+    return activeTasksAll.slice(0, 6).map((t) => buildGroup(t.id, t.title, [t]));
+  }, [activeTasksAll, rounds, people]);
 
   if (!center) return null;
 
-  // Honeycomb geometry inside a crisp 360x268 SVG viewBox
   const W = 360;
   const H = 268;
   const cx = W / 2;
   const cy = H / 2 + 4;
-  const R = 54; // hex radius
-  const dist = R * 1.82; // honeycomb center-to-center distance
+  const R = 54;
+  const dist = R * 1.82;
 
-  // Place up to 6 satellites on honeycomb neighbor angles (top, top-right, bottom-right, bottom, bottom-left, top-left)
-  const slotAngles =
-    satellites.length === 1
-      ? [0]
-      : satellites.length === 2
-        ? [-150, -30]
-        : satellites.length === 3
-          ? [-90, 30, 150]
-          : satellites.length === 4
-            ? [-150, -30, 30, 150]
-            : satellites.length === 5
-              ? [-90, -30, 30, 150, -150]
-              : [-90, -30, 30, 90, 150, -150];
+  const slotAnglesFor = (n: number) =>
+    n === 1 ? [0] : n === 2 ? [-150, -30] : n === 3 ? [-90, 30, 150] : n === 4 ? [-150, -30, 30, 150] : n === 5 ? [-90, -30, 30, 150, -150] : [-90, -30, 30, 90, 150, -150];
 
   const memberStats = (member: TeamMember) => {
-    const mine = live ? tasks.filter((t) => t.memberId === member.id && t.status !== 'cancelled') : [];
+    const mine = activeTasksAll.filter((t) => t.memberId === member.id);
     const done = mine.filter((t) => DONE_STATUSES.has(t.status)).length;
     const isSpeaking = speakingId === member.id;
     const activeTasks = mine.filter((t) => ACTIVE_STATUSES.has(t.status));
@@ -82,32 +121,8 @@ export function HiveBoard({
     const blockedTask = mine.find((t) => t.status === 'blocked');
     const waitTask = mine.find((t) => WAIT_STATUSES.has(t.status));
     const state: 'active' | 'blocked' | 'waiting' | 'done' | 'idle' | 'off' =
-      isSpeaking || activeTask
-        ? 'active'
-        : blockedTask
-          ? 'blocked'
-          : waitTask
-            ? 'waiting'
-            : mine.length > 0 && done === mine.length
-              ? 'done'
-              : ready(member)
-                ? 'idle'
-                : 'off';
-    const label = activeCount > 1
-      ? `×${activeCount} 并行`
-      : activeTask
-        ? '执行中'
-        : isSpeaking
-          ? '回复中'
-          : blockedTask
-            ? '需处理'
-            : waitTask
-              ? '待复核'
-              : mine.length > 0
-                ? `${done}/${mine.length}`
-                : ready(member)
-                  ? '待命'
-                  : '离线';
+      isSpeaking || activeTask ? 'active' : blockedTask ? 'blocked' : waitTask ? 'waiting' : mine.length > 0 && done === mine.length ? 'done' : ready(member) ? 'idle' : 'off';
+    const label = activeCount > 1 ? `×${activeCount} 并行` : activeTask ? '执行中' : isSpeaking ? '回复中' : blockedTask ? '需处理' : waitTask ? '待复核' : mine.length > 0 ? `${done}/${mine.length}` : ready(member) ? '待命' : '离线';
     const ratio = mine.length > 0 ? done / mine.length : state === 'done' ? 1 : 0;
     return { mine, done, total: mine.length, activeCount, state, label, ratio, headline: (activeTask ?? blockedTask ?? waitTask ?? mine[0])?.title };
   };
@@ -115,25 +130,55 @@ export function HiveBoard({
   const centerStats = memberStats(center);
   const centerRatio = totalTasks > 0 ? totalDone / totalTasks : centerStats.ratio;
   const perimeter = R * 6;
-  const runningSubagents = live ? tasks.filter((t) => ACTIVE_STATUSES.has(t.status)).length : 0;
+  const runningSubagents = activeTasksAll.filter((t) => ACTIVE_STATUSES.has(t.status)).length;
   const isLiveAny = Boolean(speakingId) || runningSubagents > 0;
 
-  const satNodes = satellites.slice(0, 6).map((member, idx) => {
-    const deg = slotAngles[idx] ?? -90 + idx * 60;
+  const hexItems: HexGroup[] =
+    effectiveMode === 'groups'
+      ? groups
+      : satellites.slice(0, 6).map((m) => {
+          const st = memberStats(m);
+          return {
+            id: m.id,
+            title: m.name,
+            done: st.done,
+            total: st.total,
+            ratio: st.ratio,
+            state: st.state,
+            members: [m],
+            primaryMemberId: m.id,
+            subLabel: st.label,
+          };
+        });
+
+  const angles = slotAnglesFor(hexItems.length);
+  const satNodes = hexItems.map((item, idx) => {
+    const deg = angles[idx] ?? -90 + idx * 60;
     const rad = (Math.PI / 180) * deg;
-    const x = cx + Math.cos(rad) * dist;
-    const y = cy + Math.sin(rad) * dist;
-    return { member, x, y, deg, stats: memberStats(member) };
+    return { item, x: cx + Math.cos(rad) * dist, y: cy + Math.sin(rad) * dist };
   });
 
   return (
     <div className="hive-board" role="region" aria-label="成员蜂巢协作图">
       <div className="hive-head">
-        <span className="hive-title">蜂巢协作{runningSubagents > 0 ? ` · ${runningSubagents} 个子 Agent 并行中` : ''}</span>
-        <span className={`hive-live ${isLiveAny ? 'on' : ''}`}>
-          <i aria-hidden="true" />
-          {isLiveAny ? 'Live' : live ? '进行中' : '待命'}
-        </span>
+        <span className="hive-title">蜂巢协作{runningSubagents > 0 ? ` · ${runningSubagents} 并行` : ''}</span>
+        <div className="hive-head-right">
+          {activeTasksAll.length > 0 && (
+            <div className="hive-view-toggle" role="tablist" aria-label="蜂巢聚合方式">
+              <button type="button" role="tab" aria-selected={effectiveMode === 'groups'} className={effectiveMode === 'groups' ? 'on' : ''} onClick={() => setViewMode('groups')}>任务组</button>
+              <button type="button" role="tab" aria-selected={effectiveMode === 'members'} className={effectiveMode === 'members' ? 'on' : ''} onClick={() => setViewMode('members')}>成员</button>
+            </div>
+          )}
+          {onSpawnBranch && (
+            <button type="button" className="hive-branch-btn" title="给当前工作动态挂一个新的分叉子 Agent（独立目录沉淀 synthesis.md）" onClick={onSpawnBranch}>
+              <GitBranch size={11} />挂分叉
+            </button>
+          )}
+          <span className={`hive-live ${isLiveAny ? 'on' : ''}`}>
+            <i aria-hidden="true" />
+            {isLiveAny ? 'Live' : live ? '进行中' : '待命'}
+          </span>
+        </div>
       </div>
 
       <div className="hive-canvas-wrap">
@@ -147,41 +192,30 @@ export function HiveBoard({
             </marker>
           </defs>
 
-          {/* Satellite hexagons */}
-          {satNodes.map(({ member, x, y, stats }) => (
-            <g key={member.id} className={`hive-hex-group state-${stats.state} ${selectedMemberId === member.id ? 'selected' : ''}`}>
+          {satNodes.map(({ item, x, y }) => (
+            <g key={item.id} className={`hive-hex-group state-${item.state} ${selectedMemberId && selectedMemberId === item.primaryMemberId ? 'selected' : ''}`}>
               <polygon className="hive-hex-bg" points={hexPoints(x, y, R)} />
-              {stats.ratio > 0 && (
-                <polygon
-                  className="hive-hex-progress"
-                  points={hexPoints(x, y, R)}
-                  strokeDasharray={`${(perimeter * stats.ratio).toFixed(1)} ${perimeter}`}
-                />
+              {item.ratio > 0 && (
+                <polygon className="hive-hex-progress" points={hexPoints(x, y, R)} strokeDasharray={`${(perimeter * item.ratio).toFixed(1)} ${perimeter}`} />
               )}
             </g>
           ))}
 
-          {/* Center coordinator hexagon */}
           <g className={`hive-hex-group is-center state-${centerStats.state} ${selectedMemberId === center.id ? 'selected' : ''}`}>
             <polygon className="hive-hex-bg center" points={hexPoints(cx, cy, R + 3)} />
             {centerRatio > 0 && (
-              <polygon
-                className="hive-hex-progress"
-                points={hexPoints(cx, cy, R + 3)}
-                strokeDasharray={`${((R + 3) * 6 * centerRatio).toFixed(1)} ${(R + 3) * 6}`}
-              />
+              <polygon className="hive-hex-progress" points={hexPoints(cx, cy, R + 3)} strokeDasharray={`${((R + 3) * 6 * centerRatio).toFixed(1)} ${(R + 3) * 6}`} />
             )}
           </g>
 
-          {/* Curved handoff / waiting arcs from center to satellites */}
-          {satNodes.map(({ member, x, y, stats }) => {
-            if (stats.state !== 'active' && stats.state !== 'waiting' && stats.state !== 'blocked') return null;
+          {satNodes.map(({ item, x, y }) => {
+            if (item.state !== 'active' && item.state !== 'waiting' && item.state !== 'blocked') return null;
             const mx = (cx + x) / 2 + (y - cy) * 0.14;
             const my = (cy + y) / 2 - (x - cx) * 0.14;
-            const isActive = stats.state === 'active';
+            const isActive = item.state === 'active';
             return (
               <path
-                key={`arc-${member.id}`}
+                key={`arc-${item.id}`}
                 className={`hive-arc ${isActive ? 'is-active' : 'is-wait'}`}
                 d={`M ${cx} ${cy} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`}
                 markerEnd={isActive ? 'url(#hive-arrow-blue)' : 'url(#hive-arrow-amber)'}
@@ -190,12 +224,11 @@ export function HiveBoard({
           })}
         </svg>
 
-        {/* Interactive HTML overlays positioned at exact hex centers */}
         <button
           type="button"
           className={`hive-node is-center state-${centerStats.state} ${selectedMemberId === center.id ? 'selected' : ''}`}
           style={{ left: `${(cx / W) * 100}%`, top: `${(cy / H) * 100}%`, '--node-color': center.color || 'var(--accent)' } as CSSProperties}
-          title={`${center.name}（Coordinator / Leader）· ${centerStats.label}（点击打开快捷操作）`}
+          title={`${center.name}（Coordinator / Leader）· ${totalTasks > 0 ? `${totalDone}/${totalTasks} done` : centerStats.label}`}
           onClick={() => onSelectMember(center.id)}
         >
           <span className="hive-crown" aria-hidden="true"><Crown size={11} /></span>
@@ -204,18 +237,32 @@ export function HiveBoard({
           <small className="hive-node-sub">{totalTasks > 0 ? `${totalDone}/${totalTasks} done` : centerStats.label}</small>
         </button>
 
-        {satNodes.map(({ member, x, y, stats }) => (
+        {satNodes.map(({ item, x, y }) => (
           <button
-            key={member.id}
+            key={item.id}
             type="button"
-            className={`hive-node state-${stats.state} ${selectedMemberId === member.id ? 'selected' : ''}`}
-            style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, '--node-color': member.color || 'var(--accent)' } as CSSProperties}
-            title={`${member.name} · ${stats.label}${stats.headline ? ` · ${stats.headline}` : ''}（点击打开快捷操作）`}
-            onClick={() => onSelectMember(member.id)}
+            className={`hive-node state-${item.state} ${selectedMemberId && selectedMemberId === item.primaryMemberId ? 'selected' : ''}`}
+            style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` } as CSSProperties}
+            title={`${item.title} · ${item.subLabel}（点击打开快捷操作）`}
+            onClick={() => { if (item.primaryMemberId) onSelectMember(item.primaryMemberId); }}
           >
-            <Avatar member={member} size={26} ring={false} mood={stats.state === 'active' ? 'working' : undefined} />
-            <strong className="hive-node-name">{member.name}</strong>
-            <small className="hive-node-sub">{stats.label}</small>
+            {effectiveMode === 'groups' ? (
+              <>
+                <strong className="hive-node-name">{item.title}</strong>
+                <div className="hive-mini-avatars">
+                  {item.members.slice(0, 3).map((m) => (
+                    <Avatar key={m.id} member={m} size={18} ring={false} mood={item.state === 'active' ? 'working' : undefined} />
+                  ))}
+                </div>
+                <small className="hive-node-sub">{item.subLabel}</small>
+              </>
+            ) : (
+              <>
+                {item.members[0] && <Avatar member={item.members[0]} size={26} ring={false} mood={item.state === 'active' ? 'working' : undefined} />}
+                <strong className="hive-node-name">{item.title}</strong>
+                <small className="hive-node-sub">{item.subLabel}</small>
+              </>
+            )}
           </button>
         ))}
       </div>
