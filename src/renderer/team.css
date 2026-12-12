@@ -1979,3 +1979,57 @@ button.md-image-chip:hover {
   font-size: 12px;
   padding-top: 2px;
 }
+
+.ag-trace-item > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.ag-trace-item > summary::-webkit-details-marker {
+  display: none;
+}
+.ag-trace-item > summary:hover .ag-trace-target {
+  color: var(--ink);
+}
+.ag-trace-item[open] .ag-trace-arrow {
+  transform: rotate(90deg);
+}
+.ag-trace-arrow {
+  display: inline-block;
+  transition: transform 0.14s ease;
+}
+.ag-trace-detail {
+  margin: 4px 0 6px 14px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow: auto;
+}
+.ag-trace-cmd {
+  color: var(--ink-2);
+  word-break: break-all;
+}
+.ag-trace-del {
+  margin: 0;
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.1);
+  padding: 3px 6px;
+  border-radius: 4px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.ag-trace-add {
+  margin: 0;
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.1);
+  padding: 3px 6px;
+  border-radius: 4px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}

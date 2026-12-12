@@ -345,7 +345,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   const { live, liveActivity, runTraces } = useMemo(() => {
     const map = new Map<string, string>();
     type PlanStep = { text: string; status: 'completed' | 'in_progress' | 'pending' };
-    type TraceStep = { kind: 'edit' | 'run' | 'read' | 'search' | 'tool'; label: string; target: string; added?: number; deleted?: number };
+    type TraceStep = { kind: 'edit' | 'run' | 'read' | 'search' | 'tool'; label: string; target: string; detail?: string; oldPreview?: string; newPreview?: string; added?: number; deleted?: number };
     const traceMap = new Map<string, TraceStep[]>();
     const countLines = (s: unknown) => (typeof s === 'string' && s.length > 0 ? s.split(/\r?\n/).length : 0);
     const basename = (p: unknown) => (typeof p === 'string' ? p.replace(/\\/g, '/').split('/').filter(Boolean).pop() || p : '');
@@ -356,29 +356,50 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         const d = (ev.data ?? {}) as Record<string, any>;
         const rawName = String(d.name ?? d.tool ?? '').toLowerCase();
         const inp = (d.input ?? d.args ?? d.arguments ?? {}) as Record<string, any>;
-        const path = inp.file_path ?? inp.path ?? inp.Path ?? inp.TargetFile ?? inp.filename ?? '';
+        const path = String(inp.file_path ?? inp.path ?? inp.Path ?? inp.TargetFile ?? inp.filename ?? '').trim();
         if (/edit|write|replace|patch|create_file|apply/.test(rawName)) {
-          const oldStr = inp.old_string ?? inp.Target ?? inp.old_str ?? '';
-          const newStr = inp.new_string ?? inp.Replacement ?? inp.new_str ?? inp.content ?? inp.Content ?? '';
+          if (!path && !inp.description) continue;
+          const oldStr = String(inp.old_string ?? inp.Target ?? inp.old_str ?? '');
+          const newStr = String(inp.new_string ?? inp.Replacement ?? inp.new_str ?? inp.content ?? inp.Content ?? '');
           const added = countLines(newStr);
           const deleted = countLines(oldStr);
+          const target = basename(path) || String(inp.description || rawName);
+          const prev = out[out.length - 1];
+          if (prev && prev.kind === 'edit' && prev.target === target && prev.added === added && prev.deleted === deleted) continue;
           out.push({
             kind: 'edit',
             label: 'Edited',
-            target: basename(path) || String(inp.description || rawName),
+            target,
+            detail: path || undefined,
+            oldPreview: oldStr ? oldStr.slice(0, 260) : undefined,
+            newPreview: newStr ? newStr.slice(0, 260) : undefined,
             added: added || deleted ? added : undefined,
             deleted: added || deleted ? deleted : undefined,
           });
         } else if (/bash|command|shell|exec|terminal|run/.test(rawName)) {
-          const cmd = String(inp.description ?? inp.toolSummary ?? inp.command ?? inp.CommandLine ?? '').trim();
-          out.push({ kind: 'run', label: 'Ran', target: cmd.length > 72 ? `${cmd.slice(0, 72)}…` : (cmd || 'command') });
+          const summary = String(inp.description ?? inp.toolSummary ?? '').trim();
+          const cmd = String(inp.command ?? inp.CommandLine ?? '').trim();
+          if (!summary && !cmd) continue; // skip empty start-placeholder events ("Ran command")
+          const target = summary || (cmd.length > 72 ? `${cmd.slice(0, 72)}…` : cmd);
+          const prev = out[out.length - 1];
+          if (prev && prev.kind === 'run' && prev.target === target) continue;
+          out.push({ kind: 'run', label: 'Ran', target, detail: cmd || undefined });
         } else if (/read|view|cat|open/.test(rawName)) {
-          out.push({ kind: 'read', label: 'Read', target: basename(path) || String(inp.description || 'file') });
+          if (!path && !inp.description) continue;
+          const target = basename(path) || String(inp.description);
+          const prev = out[out.length - 1];
+          if (prev && prev.kind === 'read' && prev.target === target) continue;
+          out.push({ kind: 'read', label: 'Read', target, detail: path || undefined });
         } else if (/grep|search|glob|find|list/.test(rawName)) {
           const q = String(inp.pattern ?? inp.query ?? inp.description ?? inp.path ?? '').trim();
-          out.push({ kind: 'search', label: 'Searched', target: q.length > 64 ? `${q.slice(0, 64)}…` : (q || rawName) });
+          if (!q) continue;
+          const target = q.length > 64 ? `${q.slice(0, 64)}…` : q;
+          const prev = out[out.length - 1];
+          if (prev && prev.kind === 'search' && prev.target === target) continue;
+          out.push({ kind: 'search', label: 'Searched', target, detail: path || undefined });
         } else if (rawName) {
           const desc = String(inp.description ?? inp.summary ?? '').trim();
+          if (!desc) continue;
           out.push({ kind: 'tool', label: friendlyToolLabel(rawName), target: desc.slice(0, 64) });
         }
       }
@@ -1025,24 +1046,49 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                     <span className="ag-trace-chev" aria-hidden="true">⌄</span>
                   </summary>
                   <div className="ag-trace-list">
-                    {trace.map((s, i) => (
-                      <div key={i} className={`ag-trace-row kind-${s.kind}`}>
-                        <span className="ag-trace-verb">{s.label}</span>
-                        <span className="ag-trace-target">{s.target}</span>
-                        {s.kind === 'edit' && (s.added !== undefined || s.deleted !== undefined) && (
-                          <span className="ag-trace-diff">
-                            {s.added !== undefined && <em className="add">+{s.added}</em>}
-                            {s.deleted !== undefined && <em className="del">-{s.deleted}</em>}
-                          </span>
-                        )}
-                        {s.kind === 'run' && <span className="ag-trace-arrow" aria-hidden="true">›</span>}
-                      </div>
-                    ))}
+                    {trace.map((s, i) => {
+                      const expandable = Boolean(s.detail || s.oldPreview || s.newPreview);
+                      if (!expandable) {
+                        return (
+                          <div key={i} className={`ag-trace-row kind-${s.kind}`}>
+                            <span className="ag-trace-verb">{s.label}</span>
+                            <span className="ag-trace-target">{s.target}</span>
+                            {s.kind === 'edit' && (s.added !== undefined || s.deleted !== undefined) && (
+                              <span className="ag-trace-diff">
+                                {s.added !== undefined && <em className="add">+{s.added}</em>}
+                                {s.deleted !== undefined && <em className="del">-{s.deleted}</em>}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      }
+                      return (
+                        <details key={i} className={`ag-trace-item kind-${s.kind}`}>
+                          <summary className="ag-trace-row">
+                            <span className="ag-trace-verb">{s.label}</span>
+                            <span className="ag-trace-target">{s.target}</span>
+                            {s.kind === 'edit' && (s.added !== undefined || s.deleted !== undefined) && (
+                              <span className="ag-trace-diff">
+                                {s.added !== undefined && <em className="add">+{s.added}</em>}
+                                {s.deleted !== undefined && <em className="del">-{s.deleted}</em>}
+                              </span>
+                            )}
+                            <span className="ag-trace-arrow" aria-hidden="true">›</span>
+                          </summary>
+                          <div className="ag-trace-detail">
+                            {s.detail && <div className="ag-trace-cmd">{s.detail}</div>}
+                            {s.oldPreview && <pre className="ag-trace-del">- {s.oldPreview}</pre>}
+                            {s.newPreview && <pre className="ag-trace-add">+ {s.newPreview}</pre>}
+                          </div>
+                        </details>
+                      );
+                    })}
                     {speakingNowFlag && <div className="ag-trace-working">Working…</div>}
                   </div>
                 </details>
               );
             })()}
+            {(text || message.status !== 'speaking' || !(runTraces.get(message.id)?.length)) && (
             <div className={`room-bubble ${message.status === 'speaking' && !text ? 'thinking' : ''} ${folded ? 'folded' : ''}`} onContextMenu={message.status === 'speaking' ? undefined : event => openMessageMenu(event, messageMenu(message, canReply))}>{text ? <Markdown text={text} onDocument={onDocument} /> : message.status === 'speaking' ? (() => {
               const totalSec = elapsedSec(run?.createdAt ?? message.at);
               const idleSec = activity?.lastEventAt ? elapsedSec(activity.lastEventAt) : totalSec;
@@ -1065,6 +1111,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                 {activity?.reasoning ? <div className="room-thinking-body">{activity.reasoning}</div> : null}
               </div>;
             })() : <span className="room-silent">{silent}</span>}</div>
+            )}
             {long && <button type="button" className="link-button room-fold-button" aria-expanded={!folded} onClick={() => setExpanded(previous => { const next = new Set(previous); if (next.has(message.id)) next.delete(message.id); else next.add(message.id); return next; })}>{folded ? '展开全文' : '收起'}</button>}
             {message.imageGeneration&&message.status==='speaking'&&!message.generatedImages?.length&&<small className="room-reply-note">正在生成图片，可以随时停止。</small>}
             <GeneratedImages images={message.generatedImages} invoke={invoke} onEdit={!archived&&!state.active&&canGenerateImage?image=>setImageDialog({text:draft,draftVersion:composer.version,attachments:[image]}):undefined}/>
