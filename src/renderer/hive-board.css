@@ -183,19 +183,11 @@
   height: 0;
 }
 
-/* Compact 2-column SDD & Fan-out strip so Hive + Task Progress stay visually unified */
-.side-quick-cards {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 6px !important;
-}
-.side-quick-cards .side-action-card {
-  padding: 7px 9px !important;
-  min-height: 0 !important;
-}
-.side-quick-cards .side-action-card .side-sdd-pills,
-.side-quick-cards .side-action-card small {
-  display: none !important;
+/* Dedicated Workshop tab cards */
+.side-quick-cards.workshop-cards {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
 }
 
 .hive-head-right {

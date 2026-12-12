@@ -92,7 +92,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   const [boardOpen,setBoardOpen]=useState(()=>{try{return localStorage.getItem('fountain.projectBoard')!=='closed';}catch{return true;}});
   const toggleBoard=(open:boolean)=>{setBoardOpen(open);try{localStorage.setItem('fountain.projectBoard',open?'open':'closed');}catch{}};
   const [includePreviousRecord,setIncludePreviousRecord]=useState(true),[addition,setAddition]=useState<{memberId:string;goal:string;task?:Task;proposal?:TaskAddition}|null>(null);
-  const [boardView,setBoardView]=useState<'work'|'plan'|'code'|'terminal'|'progress'>('work');
+  const [boardView,setBoardView]=useState<'work'|'plan'|'workshop'|'code'|'terminal'|'progress'>('work');
   const [archivedFlowIds, setArchivedFlowIds] = useState<string[]>(() => {
     try { const raw = localStorage.getItem('fountain.archivedPlanFlows'); return raw ? JSON.parse(raw) : []; } catch { return []; }
   });
@@ -609,7 +609,9 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         </div>;
       })()}
     </div>}
-    <div className="side-quick-cards">
+  </div>;
+  const workshopPanel = <div className="side-workspace">
+    <div className="side-quick-cards workshop-cards">
       <button type="button" className="side-action-card is-sdd" onClick={() => setSddOpen(true)}>
         <span className="side-action-ico"><GitCompareArrows size={15} /></span>
         <span className="side-action-body">
@@ -633,6 +635,15 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
             <kbd>⇧F</kbd>
           </span>
           <small>独立副本写代码 · 横向 Diff 择优</small>
+        </span>
+      </button>
+      <button type="button" className="side-action-card" onClick={() => setBranchModal({ memberId: people.find(ready)?.id ?? people[0]?.id ?? '', name: `branch_${Date.now().toString(36).slice(-4)}`, goal: '' })}>
+        <span className="side-action-ico"><GitBranch size={15} /></span>
+        <span className="side-action-body">
+          <span className="side-action-top">
+            <strong>挂新分叉子 Agent</strong>
+          </span>
+          <small>独立分叉目录并行探索 · 沉淀 synthesis.md</small>
         </span>
       </button>
     </div>
@@ -871,6 +882,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
           <div className="segmented side-segmented-icons" role="tablist" aria-label="项目工作台视图">
             <button type="button" role="tab" aria-selected={boardView==='work'} className={boardView==='work'?'selected':''} onClick={()=>setBoardView('work')}><Sparkles size={13}/><span>工作</span></button>
             {hasPlanProgress && <button type="button" role="tab" aria-selected={boardView==='plan'} className={boardView==='plan'?'selected':''} onClick={()=>setBoardView('plan')}><LayoutList size={13}/><span>方案进度</span></button>}
+            <button type="button" role="tab" aria-selected={boardView==='workshop'} className={boardView==='workshop'?'selected':''} onClick={()=>setBoardView('workshop')} title="SDD 双盲规范、并行盲写比稿与挂新分叉"><GitCompareArrows size={13}/><span>工坊</span></button>
             <button type="button" role="tab" aria-selected={boardView==='code'} className={boardView==='code'?'selected':''} onClick={()=>setBoardView('code')}><GitBranch size={13}/><span>代码</span></button>
             <button type="button" role="tab" aria-selected={boardView==='terminal'} className={boardView==='terminal'?'selected':''} onClick={()=>setBoardView('terminal')} title="交互终端与成员 CLI (Ctrl+J)"><Terminal size={13}/><span>终端</span></button>
             <button type="button" role="tab" aria-selected={boardView==='progress'} className={boardView==='progress'?'selected':''} onClick={()=>setBoardView('progress')}><History size={13}/><span>历史</span></button>
@@ -879,7 +891,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
             <button type="button" className="icon-button" aria-label="收起看板" title="收起右侧栏 (Ctrl+B)" onClick={()=>toggleBoard(false)}><PanelRightClose size={15}/></button>
           </span>
         </div>
-      {boardView==='progress'?<ProjectProgressView project={project} snapshot={snapshot} invoke={invoke}/>:boardView==='terminal'?<WorkspaceTerminalPanel project={project} roomId={roomId} roster={roster} invoke={invoke} focusTerminalId={focusTerminalId}/>:boardView==='code'?<WorkspaceCodePanel project={project} roomId={roomId} roster={roster} invoke={invoke} scriptsOpen={false} onToggleScripts={()=>setBoardView('terminal')} onOpenDocument={(rel, edit)=>setDocument({projectId:project.id,target:rel,edit})} checkpointTrigger={checkpointTrigger}/>:boardView==='plan'&&hasPlanProgress?<div className="side-workspace">
+      {boardView==='progress'?<ProjectProgressView project={project} snapshot={snapshot} invoke={invoke}/>:boardView==='terminal'?<WorkspaceTerminalPanel project={project} roomId={roomId} roster={roster} invoke={invoke} focusTerminalId={focusTerminalId}/>:boardView==='code'?<WorkspaceCodePanel project={project} roomId={roomId} roster={roster} invoke={invoke} scriptsOpen={false} onToggleScripts={()=>setBoardView('terminal')} onOpenDocument={(rel, edit)=>setDocument({projectId:project.id,target:rel,edit})} checkpointTrigger={checkpointTrigger}/>:boardView==='workshop'?workshopPanel:boardView==='plan'&&hasPlanProgress?<div className="side-workspace">
         {!live && flow && <div className="dock-row" style={{ marginBottom: 8 }}>
           <CheckCircle2 size={14} />
           <p style={{ flex: 1 }}>本次方案已结束，历史记录保留在「历史」中。</p>
