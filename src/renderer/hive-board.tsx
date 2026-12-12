@@ -60,8 +60,40 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    // Soft ambient stardust sprite (no harsh white-hot dot)
-    const spriteSize = 32;
+    // 1. Real 1D Spring-Mass Shallow-Water Fluid Engine (48 coupled columns)
+    const N = 48;
+    const cols = Array.from({ length: N }, () => ({ y: 0, v: 0 }));
+    const lDeltas = new Float32Array(N);
+    const rDeltas = new Float32Array(N);
+    const tension = 0.022;
+    const damping = 0.028;
+    const spread = 0.24;
+
+    const splashAt = (xNorm: number, impulse: number) => {
+      const idx = Math.max(0, Math.min(N - 1, Math.round(xNorm * (N - 1))));
+      cols[idx].v += impulse;
+      if (idx > 0) cols[idx - 1].v += impulse * 0.55;
+      if (idx < N - 1) cols[idx + 1].v += impulse * 0.55;
+    };
+
+    // Subtle pointer interaction on parent card so moving mouse gently stirs the sea
+    const cardEl = canvas.parentElement;
+    let lastMouseX = -1;
+    const onPointerMove = (ev: PointerEvent) => {
+      if (!cardEl || curProgress <= 0.02) return;
+      const rect = cardEl.getBoundingClientRect();
+      const xNorm = (ev.clientX - rect.left) / Math.max(1, rect.width);
+      const yNorm = (ev.clientY - rect.top) / Math.max(1, rect.height);
+      const surfaceNorm = 1 - curProgress;
+      if (Math.abs(yNorm - surfaceNorm) < 0.22 && Math.abs(xNorm - lastMouseX) > 0.015) {
+        splashAt(xNorm, 2.4);
+        lastMouseX = xNorm;
+      }
+    };
+    cardEl?.addEventListener('pointermove', onPointerMove);
+
+    // 2. Soft droplet sprite
+    const spriteSize = 24;
     const sprite = document.createElement('canvas');
     sprite.width = spriteSize;
     sprite.height = spriteSize;
@@ -69,114 +101,199 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
     if (sctx) {
       const half = spriteSize / 2;
       const g = sctx.createRadialGradient(half, half, 0, half, half, half);
-      g.addColorStop(0, `${color}cc`);
-      g.addColorStop(0.38, `${color}55`);
+      g.addColorStop(0, `${color}dd`);
+      g.addColorStop(0.45, `${color}55`);
       g.addColorStop(1, `${color}00`);
       sctx.fillStyle = g;
       sctx.fillRect(0, 0, spriteSize, spriteSize);
     }
 
-    const falling = Array.from({ length: 8 }, () => ({
+    // 3. Falling droplets that transfer real momentum into the water surface
+    const drops = Array.from({ length: 5 }, (_, i) => ({
       x: Math.random() * Math.max(120, w),
-      y: -Math.random() * Math.max(120, h),
-      vx: (Math.random() - 0.5) * 5,
-      vy: 8 + Math.random() * 12,
-      r: 2.4 + Math.random() * 2.2,
-      a: 0.34 + Math.random() * 0.28,
+      y: -i * 45 - Math.random() * 40,
+      vy: 12 + Math.random() * 14,
+      r: 2.2 + Math.random() * 1.4,
     }));
-    const sparks: { x: number; y: number; vx: number; vy: number; r: number; a: number }[] = [];
-    // Soft luminous pearls + gentle bokeh mist
-    const bed = Array.from({ length: 95 }, (_, idx) => {
-      const bokeh = idx < 20;
-      return {
-        x: Math.random(),
-        ry: Math.pow(Math.random(), 0.72),
-        r: bokeh ? 8 + Math.random() * 9 : 2.1 + Math.random() * 2.6,
-        phase: Math.random() * Math.PI * 2,
-        speed: 0.5 + Math.random() * 0.9,
-        a: bokeh ? 0.11 + Math.random() * 0.1 : 0.2 + Math.random() * 0.28,
-      };
-    });
+    const splashes: { x: number; y: number; vx: number; vy: number; r: number; a: number }[] = [];
+    // Submerged bioluminescent plankton drifting with fluid currents
+    const motes = Array.from({ length: 36 }, () => ({
+      x: Math.random(),
+      ry: 0.08 + Math.random() * 0.88,
+      r: 1.5 + Math.random() * 2.2,
+      phase: Math.random() * Math.PI * 2,
+      a: 0.16 + Math.random() * 0.22,
+    }));
 
     let last = performance.now();
+    let swellTimer = 0;
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.min(0.04, (now - last) / 1000);
       last = now;
+      const stepScale = dt * 60;
       const target = targetRef.current;
-      curProgress += (target - curProgress) * Math.min(1, dt * 4);
+      curProgress += (target - curProgress) * Math.min(1, dt * 3.5);
 
       ctx.clearRect(0, 0, w, h);
       if (curProgress > 0.005) {
         const fillH = h * curProgress;
-        const fillY = h - fillH;
-        const t = now * 0.0018;
+        const baseY = h - fillH;
+        const t = now * 0.0016;
 
-        // 1. Soft feathered aurora under-glow (NO hard top line!)
-        const feather = Math.min(36, fillH * 0.55 + 14);
-        const grad = ctx.createLinearGradient(0, Math.max(0, fillY - feather), 0, h);
-        grad.addColorStop(0, `${color}00`);
-        grad.addColorStop(0.32, `${color}18`);
-        grad.addColorStop(0.75, `${color}28`);
-        grad.addColorStop(1, `${color}3a`);
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, Math.max(0, fillY - feather), w, h - Math.max(0, fillY - feather));
-
-        // 2. Additive-bloom 3D luminous particle sea
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        for (const p of bed) {
-          const py = fillY + p.ry * fillH;
-          if (py > h + p.r) continue;
-          const px = p.x * w + Math.sin(t * p.speed + p.phase) * 3.5;
-          const edgeFade = Math.min(1, (py - fillY + 10) / 22);
-          ctx.globalAlpha = Math.max(0, p.a * edgeFade * (0.72 + 0.28 * Math.sin(t * 1.5 + p.phase)));
-          const d = p.r * 2;
-          ctx.drawImage(sprite, px - p.r, py - p.r, d, d);
+        // Gentle organic ocean swell impulse
+        swellTimer += dt;
+        if (swellTimer > 1.35 && curProgress < 0.99) {
+          swellTimer = 0;
+          splashAt(0.15 + Math.random() * 0.7, (Math.random() - 0.5) * 3.2);
         }
 
-        // 3. Gentle gravity-accelerated falling orbs + impact sparkle bursts
+        // Step spring-mass wave physics
+        for (let i = 0; i < N; i++) {
+          const c = cols[i];
+          const acc = -tension * c.y - damping * c.v;
+          c.v += acc * stepScale;
+          c.y += c.v * stepScale;
+        }
+        for (let iter = 0; iter < 6; iter++) {
+          for (let i = 0; i < N; i++) {
+            if (i > 0) {
+              lDeltas[i] = spread * (cols[i].y - cols[i - 1].y);
+              cols[i - 1].v += lDeltas[i] * stepScale * 0.25;
+            }
+            if (i < N - 1) {
+              rDeltas[i] = spread * (cols[i].y - cols[i + 1].y);
+              cols[i + 1].v += rDeltas[i] * stepScale * 0.25;
+            }
+          }
+          for (let i = 0; i < N; i++) {
+            if (i > 0) cols[i - 1].y += lDeltas[i] * 0.25;
+            if (i < N - 1) cols[i + 1].y += rDeltas[i] * 0.25;
+          }
+        }
+
+        const colX = (i: number) => (i / (N - 1)) * w;
+        const colY = (i: number) => baseY + (curProgress >= 0.99 ? 0 : cols[i].y + Math.sin(i * 0.22 + t) * 1.4);
+
+        // Layer 1: Background depth wave (phase-shifted for 3D parallax sea feel)
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let i = 0; i < N; i++) {
+          const x = colX(i);
+          const y = baseY - 2 + (curProgress >= 0.99 ? 0 : -cols[N - 1 - i].y * 0.55 + Math.cos(i * 0.18 - t * 0.85) * 2.2);
+          if (i === 0) ctx.lineTo(x, y);
+          else {
+            const px = colX(i - 1);
+            const py = baseY - 2 + (curProgress >= 0.99 ? 0 : -cols[N - i].y * 0.55 + Math.cos((i - 1) * 0.18 - t * 0.85) * 2.2);
+            ctx.quadraticCurveTo(px, py, (px + x) * 0.5, (py + y) * 0.5);
+          }
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        const backGrad = ctx.createLinearGradient(0, Math.max(0, baseY - 8), 0, h);
+        backGrad.addColorStop(0, `${color}1e`);
+        backGrad.addColorStop(1, `${color}0a`);
+        ctx.fillStyle = backGrad;
+        ctx.fill();
+
+        // Layer 2: Primary physics fluid body
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(0, colY(0));
+        for (let i = 1; i < N; i++) {
+          const px = colX(i - 1);
+          const py = colY(i - 1);
+          const x = colX(i);
+          const y = colY(i);
+          ctx.quadraticCurveTo(px, py, (px + x) * 0.5, (py + y) * 0.5);
+        }
+        ctx.lineTo(w, colY(N - 1));
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        const bodyGrad = ctx.createLinearGradient(0, Math.max(0, baseY - 6), 0, h);
+        bodyGrad.addColorStop(0, `${color}40`);
+        bodyGrad.addColorStop(0.3, `${color}28`);
+        bodyGrad.addColorStop(1, `${color}14`);
+        ctx.fillStyle = bodyGrad;
+        ctx.fill();
+
+        // Layer 3: Soft luminous surface crest highlight
+        if (curProgress < 0.99) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(0, colY(0));
+          for (let i = 1; i < N; i++) {
+            const px = colX(i - 1);
+            const py = colY(i - 1);
+            const x = colX(i);
+            const y = colY(i);
+            ctx.quadraticCurveTo(px, py, (px + x) * 0.5, (py + y) * 0.5);
+          }
+          ctx.lineTo(w, colY(N - 1));
+          ctx.strokeStyle = `${color}88`;
+          ctx.lineWidth = 1.4;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 8;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Layer 4: Submerged bioluminescent motes drifting with the fluid
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const m of motes) {
+          const ci = Math.min(N - 1, Math.floor(m.x * (N - 1)));
+          const py = colY(ci) + 6 + m.ry * Math.max(0, fillH - 10);
+          if (py > h) continue;
+          const px = m.x * w + Math.sin(t + m.phase) * 4 + cols[ci].v * 0.6;
+          ctx.globalAlpha = m.a * (0.7 + 0.3 * Math.sin(t * 1.4 + m.phase));
+          const d = m.r * 2.4;
+          ctx.drawImage(sprite, px - d * 0.5, py - d * 0.5, d, d);
+        }
+
+        // Layer 5: Gravity-falling droplets that physically splash the water surface
         if (active && curProgress < 0.99) {
-          const gravity = 110;
-          for (const f of falling) {
+          const gravity = 140;
+          for (const f of drops) {
             f.vy += gravity * dt;
-            f.x += f.vx * dt;
             f.y += f.vy * dt;
-            if (f.y >= fillY + 6) {
-              for (let k = 0; k < 2; k++) {
-                sparks.push({
+            const ci = Math.max(0, Math.min(N - 1, Math.round((f.x / Math.max(1, w)) * (N - 1))));
+            const surfY = colY(ci);
+            if (f.y >= surfY) {
+              // Real momentum transfer into the wave engine!
+              splashAt(f.x / Math.max(1, w), Math.min(7.5, f.vy * 0.045));
+              for (let k = 0; k < 3; k++) {
+                splashes.push({
                   x: f.x,
-                  y: fillY + 4,
-                  vx: (Math.random() - 0.5) * 38,
-                  vy: -(18 + Math.random() * 30),
-                  r: 2 + Math.random() * 2,
-                  a: 0.65,
+                  y: surfY,
+                  vx: (Math.random() - 0.5) * 48,
+                  vy: -(24 + Math.random() * 40),
+                  r: 1.5 + Math.random() * 1.4,
+                  a: 0.7,
                 });
               }
               f.x = Math.random() * w;
-              f.y = -14 - Math.random() * 50;
-              f.vx = (Math.random() - 0.5) * 6;
-              f.vy = 8 + Math.random() * 14;
+              f.y = -12 - Math.random() * 60;
+              f.vy = 10 + Math.random() * 14;
             }
-            if (f.y > -12) {
-              ctx.globalAlpha = f.a;
-              const d = f.r * 2;
-              ctx.drawImage(sprite, f.x - f.r, f.y - f.r, d, d);
+            if (f.y > -8) {
+              ctx.globalAlpha = 0.65;
+              const d = f.r * 2.6;
+              ctx.drawImage(sprite, f.x - d * 0.5, f.y - d * 0.5, d, d);
             }
           }
-
-          for (let i = sparks.length - 1; i >= 0; i--) {
-            const sp = sparks[i];
-            sp.vy += 180 * dt;
+          for (let i = splashes.length - 1; i >= 0; i--) {
+            const sp = splashes[i];
+            sp.vy += 170 * dt;
             sp.x += sp.vx * dt;
             sp.y += sp.vy * dt;
-            sp.a -= 1.8 * dt;
+            sp.a -= 1.5 * dt;
             if (sp.a <= 0) {
-              sparks.splice(i, 1);
+              splashes.splice(i, 1);
               continue;
             }
             ctx.globalAlpha = sp.a;
-            const d = sp.r * 2;
-            ctx.drawImage(sprite, sp.x - sp.r, sp.y - sp.r, d, d);
+            const d = sp.r * 2.2;
+            ctx.drawImage(sprite, sp.x - d * 0.5, sp.y - d * 0.5, d, d);
           }
         }
         ctx.restore();
@@ -187,6 +304,7 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      cardEl?.removeEventListener('pointermove', onPointerMove);
     };
   }, [color, active, progress > 0]);
 
