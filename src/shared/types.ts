@@ -152,7 +152,7 @@ export interface Project { meetingLeaderId?: string }
 export interface Project { memberConfigs?: Record<string, import('./executor-config').ConfigSelection>; memberConfigRevision?: number }
 export interface Project { /** Optional detailed logs under .fountain/logs; independent from H3 project records. */ writeWorkLogs?:boolean }
 export interface Project { /** Independent default-off H3 record export. */ projectRecordToFolder?:boolean }
-export interface Project { /** Logical ownership does not change the filesystem directory. */ parentId?:string;order?:number;hierarchyRevision?:number;/** Explicit relative write paths; absent means the entire directory. */ writeScopes?:string[] }
+export interface Project { /** Logical ownership does not change the filesystem directory. */ parentId?:string;order?:number;hierarchyRevision?:number;/** Explicit relative write paths; absent means the entire directory. */ writeScopes?:string[];approvedPaths?:string[] }
 /** Frozen physical boundaries survive pauses and restarts; history without one remains conservative. */
 export interface WriteBoundary {directoryKey:string;writeScopes:string[];scopeKeys:string[]}
 export interface Run {writeBoundary?:WriteBoundary}

@@ -45,7 +45,7 @@ export function assertProjectBoundary(store:Store,id:string,b?:WriteBoundary){
 export function assertProjectPaths(store:Store,projectId:string,paths:string[],ownerApproved=false){
   const p=project(store,projectId),scopes=(p.kind?p.writeScopes:studyWriteScopes(p.directory,p.writeScopes))??['.'];try{
     const projectRoot=folderPath(p.directory).key;
-    const allowed=scopes.map(s=>physicalPath(p,s));
+    const allowed=[...scopes,...(p.approvedPaths??[])].map(s=>physicalPath(p,s));
     const referenceRoot=path.join(projectRoot,process.platform==='win32'?PROJECT_CONTEXT_DIRECTORY.toLowerCase():PROJECT_CONTEXT_DIRECTORY);
     for(const value of paths){
       const relative=scopePath(value),target=physicalPath(p,relative);

@@ -7165,13 +7165,19 @@ export class ProjectFlowController {
           task.latestSubmissionId!,
         );
       if (choice === "确认范围调整") {
+        const outPaths = sub.outOfScopeChanges.map((c) => c.path);
         const paths = [
           ...new Set([
             ...task.allowedPaths,
-            ...sub.outOfScopeChanges.map((c) => c.path),
+            ...outPaths,
           ]),
         ];
         assertProjectPaths(this.store, flow.projectId, paths, true);
+        const proj = this.store.get<Project>("projects", flow.projectId);
+        if (proj && outPaths.length) {
+          const nextApproved = [...new Set([...(proj.approvedPaths ?? []), ...outPaths])];
+          this.store.put("projects", proj.id, { ...proj, approvedPaths: nextApproved });
+        }
         if (
           this.tasks(flow.id).some(
             (t) =>
