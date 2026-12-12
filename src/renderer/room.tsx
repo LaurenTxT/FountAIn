@@ -1035,8 +1035,13 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               const lastStep = trace[trace.length - 1];
               const speakingNowFlag = message.status === 'speaking';
               return (
-                <details className="ag-trace" open={speakingNowFlag}>
+                <details
+                  className="ag-trace"
+                  open={speakingNowFlag}
+                  style={{ '--member-accent': member?.color || 'var(--accent)' } as Record<string, string>}
+                >
                   <summary className="ag-trace-summary">
+                    {speakingNowFlag && <span className="room-thinking-dot tone-active" aria-hidden="true" />}
                     <span className="ag-trace-headline">
                       {speakingNowFlag
                         ? `${lastStep.label} ${lastStep.target}`

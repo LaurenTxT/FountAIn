@@ -321,17 +321,19 @@ export function HiveBoard({
                 ? 'idle'
                 : 'off';
 
+    const activeStepCount = liveRuns.reduce((sum, r) => sum + events.filter((e) => e.runId === r.runId && (e.kind === 'tool' || e.kind === 'reasoning')).length, 0);
+    const liveStepProgress = 0.15 + 0.75 * (1 - Math.exp(-activeStepCount / 6));
     const progress = mine.length > 0
-      ? Math.min(1, (doneCount + activeCount * 0.45) / mine.length)
+      ? Math.min(1, (doneCount + activeCount * liveStepProgress) / mine.length)
       : activeCount > 0
-        ? 0.48
+        ? liveStepProgress
         : 0;
     const pct = Math.round(progress * 100);
     const badge =
       activeCount > 1
         ? `×${activeCount} · ${pct}%`
         : activeCount === 1
-          ? (mine.length > 0 ? `${pct}%` : '运行中')
+          ? `${pct}%`
           : state === 'blocked'
             ? '需处理'
             : state === 'wait'
