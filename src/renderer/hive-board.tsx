@@ -385,13 +385,14 @@ function GlowingConnectorCanvas({ mode, leftColor, rightColor, leftActive, right
         for (let k = 0; k < particleCount; k++) {
           const t = (baseT + k / particleCount + pi * 0.35) % 1;
           const [x, y] = cubicAt(t, p0, p1, p2, p3);
-          const g = ctx.createRadialGradient(x, y, 0.4, x, y, 5.2);
-          g.addColorStop(0, '#ffffff');
-          g.addColorStop(0.38, `${b.color}ee`);
+          const pr = b.active ? 3.4 : 2.8;
+          const g = ctx.createRadialGradient(x, y, 0, x, y, pr);
+          g.addColorStop(0, `${b.color}cc`);
+          g.addColorStop(0.5, `${b.color}55`);
           g.addColorStop(1, `${b.color}00`);
           ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.arc(x, y, 5.2, 0, Math.PI * 2);
+          ctx.arc(x, y, pr, 0, Math.PI * 2);
           ctx.fill();
         }
       }
