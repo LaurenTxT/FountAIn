@@ -42,14 +42,16 @@ export function assertProjectBoundary(store:Store,id:string,b?:WriteBoundary){
   if(!b)return;const current=captureProjectBoundary(store,id);
   if(!validBoundary(b)||JSON.stringify(current)!==JSON.stringify(b))throw new FlowError('STALE_SCOPE','项目的实际文件夹或修改范围已改变，已停止派发或写回，请先核对。');
 }
-export function assertProjectPaths(store:Store,projectId:string,paths:string[]){
+export function assertProjectPaths(store:Store,projectId:string,paths:string[],ownerApproved=false){
   const p=project(store,projectId),scopes=(p.kind?p.writeScopes:studyWriteScopes(p.directory,p.writeScopes))??['.'];try{
+    const projectRoot=folderPath(p.directory).key;
     const allowed=scopes.map(s=>physicalPath(p,s));
-    const referenceRoot=path.join(folderPath(p.directory).key,process.platform==='win32'?PROJECT_CONTEXT_DIRECTORY.toLowerCase():PROJECT_CONTEXT_DIRECTORY);
+    const referenceRoot=path.join(projectRoot,process.platform==='win32'?PROJECT_CONTEXT_DIRECTORY.toLowerCase():PROJECT_CONTEXT_DIRECTORY);
     for(const value of paths){
       const relative=scopePath(value),target=physicalPath(p,relative);
-      if(!p.kind&&(contains(referenceRoot,target)||contains(referenceRoot,path.resolve(folderPath(p.directory).key,process.platform==='win32'?relative.toLowerCase():relative))))
+      if(!p.kind&&(contains(referenceRoot,target)||contains(referenceRoot,path.resolve(projectRoot,process.platform==='win32'?relative.toLowerCase():relative))))
         throw new FlowError('OUT_OF_SCOPE','立项资料为只读副本，不能写回：'+value);
+      if(ownerApproved&&contains(projectRoot,target)&&!/^AGENTS\.md$/i.test(relative.replace(/\\/g,'/')))continue;
       if(!allowed.some(root=>contains(root,target)))throw new FlowError('OUT_OF_SCOPE','任务或改动超出项目声明的修改范围：'+value);
     }
   }catch(error){if(error instanceof FlowError)throw error;throw new FlowError('INVALID_SCOPE','无法安全核对项目目录或修改范围：'+(error as Error).message);}

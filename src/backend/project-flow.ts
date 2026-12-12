@@ -7165,30 +7165,13 @@ export class ProjectFlowController {
           task.latestSubmissionId!,
         );
       if (choice === "确认范围调整") {
-        const outPaths = sub.outOfScopeChanges.map((c) => c.path);
         const paths = [
           ...new Set([
             ...task.allowedPaths,
-            ...outPaths,
+            ...sub.outOfScopeChanges.map((c) => c.path),
           ]),
         ];
-        const proj = this.store.get<Project>("projects", flow.projectId);
-        if (proj?.writeScopes?.length) {
-          const safeApproved = outPaths.filter(
-            (rel) =>
-              !rel.startsWith("..") &&
-              !/^[a-zA-Z]:|^\/|^\\/.test(rel) &&
-              !/^00_Context_and_Specs(?:\/|$)/i.test(rel.replace(/\\/g, "/")) &&
-              !/^AGENTS\.md$/i.test(rel.replace(/\\/g, "/")),
-          );
-          if (safeApproved.length) {
-            const nextScopes = [...new Set([...proj.writeScopes, ...safeApproved])];
-            if (nextScopes.length !== proj.writeScopes.length) {
-              this.store.put("projects", proj.id, { ...proj, writeScopes: nextScopes });
-            }
-          }
-        }
-        assertProjectPaths(this.store, flow.projectId, paths);
+        assertProjectPaths(this.store, flow.projectId, paths, true);
         if (
           this.tasks(flow.id).some(
             (t) =>
