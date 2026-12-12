@@ -76,7 +76,9 @@ export function HiveBoard({
     const mine = live ? tasks.filter((t) => t.memberId === member.id && t.status !== 'cancelled') : [];
     const done = mine.filter((t) => DONE_STATUSES.has(t.status)).length;
     const isSpeaking = speakingId === member.id;
-    const activeTask = mine.find((t) => ACTIVE_STATUSES.has(t.status));
+    const activeTasks = mine.filter((t) => ACTIVE_STATUSES.has(t.status));
+    const activeTask = activeTasks[0];
+    const activeCount = activeTasks.length;
     const blockedTask = mine.find((t) => t.status === 'blocked');
     const waitTask = mine.find((t) => WAIT_STATUSES.has(t.status));
     const state: 'active' | 'blocked' | 'waiting' | 'done' | 'idle' | 'off' =
@@ -91,27 +93,30 @@ export function HiveBoard({
               : ready(member)
                 ? 'idle'
                 : 'off';
-    const label = activeTask
-      ? '执行中'
-      : isSpeaking
-        ? '回复中'
-        : blockedTask
-          ? '需处理'
-          : waitTask
-            ? '待复核'
-            : mine.length > 0
-              ? `${done}/${mine.length}`
-              : ready(member)
-                ? '待命'
-                : '离线';
+    const label = activeCount > 1
+      ? `×${activeCount} 并行`
+      : activeTask
+        ? '执行中'
+        : isSpeaking
+          ? '回复中'
+          : blockedTask
+            ? '需处理'
+            : waitTask
+              ? '待复核'
+              : mine.length > 0
+                ? `${done}/${mine.length}`
+                : ready(member)
+                  ? '待命'
+                  : '离线';
     const ratio = mine.length > 0 ? done / mine.length : state === 'done' ? 1 : 0;
-    return { mine, done, total: mine.length, state, label, ratio, headline: (activeTask ?? blockedTask ?? waitTask ?? mine[0])?.title };
+    return { mine, done, total: mine.length, activeCount, state, label, ratio, headline: (activeTask ?? blockedTask ?? waitTask ?? mine[0])?.title };
   };
 
   const centerStats = memberStats(center);
   const centerRatio = totalTasks > 0 ? totalDone / totalTasks : centerStats.ratio;
   const perimeter = R * 6;
-  const isLiveAny = Boolean(speakingId) || live && tasks.some((t) => ACTIVE_STATUSES.has(t.status));
+  const runningSubagents = live ? tasks.filter((t) => ACTIVE_STATUSES.has(t.status)).length : 0;
+  const isLiveAny = Boolean(speakingId) || runningSubagents > 0;
 
   const satNodes = satellites.slice(0, 6).map((member, idx) => {
     const deg = slotAngles[idx] ?? -90 + idx * 60;
@@ -124,7 +129,7 @@ export function HiveBoard({
   return (
     <div className="hive-board" role="region" aria-label="成员蜂巢协作图">
       <div className="hive-head">
-        <span className="hive-title">蜂巢协作</span>
+        <span className="hive-title">蜂巢协作{runningSubagents > 0 ? ` · ${runningSubagents} 个子 Agent 并行中` : ''}</span>
         <span className={`hive-live ${isLiveAny ? 'on' : ''}`}>
           <i aria-hidden="true" />
           {isLiveAny ? 'Live' : live ? '进行中' : '待命'}

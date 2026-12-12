@@ -2486,8 +2486,7 @@ export class ProjectFlowController {
             index === plan.rounds.length - 1 || roundLevel === "low"
               ? true
               : (choice ?? r.requiresUserAcceptance),
-          requiresPeerReview: peerChoices?.[r.key] === true ||
-            Boolean(studyContinuation && plan.tasks.some(task => task.roundKey === r.key && task.memberId === flow.leadMemberId)),
+          requiresPeerReview: peerChoices?.[r.key] === true,
           taskIds: [],
           integrationFixCount: 0,
           status: index === 0 && !waitForFirstRoundStart ? "executing" : "pending",
@@ -3853,10 +3852,12 @@ export class ProjectFlowController {
           this.need<Task>("flow_tasks", id),
         );
         if (dependencies.some((t) => !finished.has(t.status))) continue;
+        const memberActiveCount = active.filter((t) => t.memberId === task.memberId).length;
         if (
           active.some((t) =>
             scopesOverlap(task.allowedPaths, t.allowedPaths),
           ) ||
+          memberActiveCount >= 3 ||
           active.length >= this.host.maxParallel()
         )
           continue;

@@ -4722,9 +4722,9 @@ export class Engine {
         if (
           !Number.isInteger(next.maxParallel) ||
           next.maxParallel < 1 ||
-          next.maxParallel > 8
+          next.maxParallel > 12
         )
-          throw new Error("同时运行数量应为 1–8");
+          throw new Error("同时运行数量应为 1–12");
         next.maxRunMinutes = bounded(
           next.maxRunMinutes,
           1,
