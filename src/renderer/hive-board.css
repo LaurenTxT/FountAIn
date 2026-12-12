@@ -214,30 +214,37 @@
   height: 100%;
   display: block;
 }
-.collab-mid-connector path,
-.collab-tree-connector path {
+.collab-wire {
   fill: none;
-  stroke: color-mix(in srgb, var(--accent) 42%, var(--line-strong));
-  stroke-width: 1.6;
+  stroke: color-mix(in srgb, var(--line-strong) 85%, transparent);
+  stroke-width: 1.5px;
   stroke-linecap: round;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 35%, transparent));
-  animation: collab-line-breathe 3.2s ease-in-out infinite;
 }
-.collab-mid-connector path.active,
-.collab-tree-connector path.active {
-  stroke: #60a5fa;
-  stroke-width: 2;
-  filter: drop-shadow(0 0 6px rgba(96, 165, 250, 0.75));
-  animation: collab-line-breathe-active 1.8s ease-in-out infinite;
+.collab-beam {
+  fill: none;
+  stroke: url(#collab-beam-idle);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-dasharray: 18 82;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 4px rgba(165, 180, 252, 0.7));
+  animation: collab-beam-glide 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
-.collab-particle {
-  fill: #a5b4fc;
-  opacity: 0.85;
+.collab-beam.active {
+  stroke: url(#collab-beam-active);
+  stroke-width: 2.4px;
+  stroke-dasharray: 24 76;
+  filter: drop-shadow(0 0 6px rgba(96, 165, 250, 0.95));
+  animation: collab-beam-glide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
-.collab-particle.active {
-  fill: #7dd3fc;
-  opacity: 1;
+.collab-beam.delay-1 { animation-delay: 0.7s; }
+.collab-beam.delay-2 { animation-delay: 0.35s; }
+.collab-beam.delay-3 { animation-delay: 1.05s; }
+@keyframes collab-beam-glide {
+  0% { stroke-dashoffset: 118; opacity: 0; }
+  12% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { stroke-dashoffset: -18; opacity: 0; }
 }
 @keyframes collab-line-breathe {
   0%, 100% { opacity: 0.45; }
