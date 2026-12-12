@@ -1241,6 +1241,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               if (files.length === 0) return null;
               const totalAdd = files.reduce((s, f) => s + f.added, 0);
               const totalDel = files.reduce((s, f) => s + f.deleted, 0);
+              if (totalAdd === 0 && totalDel === 0) return null;
               return (
                 <details className="ag-msg-changes">
                   <summary className="ag-msg-changes-bar">
