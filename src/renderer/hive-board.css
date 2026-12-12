@@ -1,8 +1,11 @@
 .collab-canvas {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 100%;
+  height: 100%;
   gap: 0;
-  padding: 2px 0 8px;
+  padding: 4px 2px 10px;
 }
 
 .collab-head {
@@ -181,7 +184,8 @@
 
 .collab-tree-connector {
   width: 100%;
-  height: 24px;
+  height: 32px;
+  flex-shrink: 0;
 }
 .collab-tree-connector svg {
   width: 100%;
@@ -200,8 +204,15 @@
 
 .collab-grid {
   display: grid;
+  flex: 1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-rows: repeat(2, minmax(156px, 1fr)) auto;
+  gap: 14px;
+  align-content: stretch;
+}
+.collab-grid > .collab-card:not(.collab-add-branch) {
+  height: 100%;
+  padding: 14px 16px;
 }
 .collab-coord-tag {
   display: inline-flex;
