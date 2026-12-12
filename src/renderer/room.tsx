@@ -562,7 +562,13 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     document.addEventListener('mouseup', onMouseUp);
     return () => document.removeEventListener('mouseup', onMouseUp);
   }, [messages]);
-  const [msgGitChanges, setMsgGitChanges] = useState<Map<string, { target: string; detail: string; added: number; deleted: number }[]>>(() => new Map());
+  const [msgGitChanges, setMsgGitChanges] = useState<Map<string, { target: string; detail: string; added: number; deleted: number }[]>>(() => {
+    try {
+      const raw = localStorage.getItem('fountain.msgGitChanges');
+      if (raw) return new Map(JSON.parse(raw));
+    } catch {}
+    return new Map();
+  });
   const gitBeforeRef = useRef<Map<string, Map<string, { added: number; deleted: number }>>>(new Map());
   const gitProjectId = roomId.startsWith('project:') ? roomId.slice(8) : undefined;
   useEffect(() => {
@@ -612,6 +618,10 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               }
               if (changed.length > 0) next.set(id, changed);
             }
+            try {
+              const entries = [...next.entries()].slice(-200);
+              localStorage.setItem('fountain.msgGitChanges', JSON.stringify(entries));
+            } catch {}
             return next;
           });
         })
