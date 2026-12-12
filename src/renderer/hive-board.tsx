@@ -481,9 +481,15 @@ export function HiveBoard({
     }
     const startedAt = memberStartRef.current.get(member.id) ?? nowClock;
     const maxElapsedSec = activeCount > 0 ? Math.max(0, (nowClock - startedAt) / 1000) : 0;
-    const stepProg = 0.15 + 0.75 * (1 - Math.exp(-activeStepCount / 6));
-    const timeProg = 0.15 + 0.72 * (1 - Math.exp(-maxElapsedSec / 22));
-    const liveStepProgress = Math.max(stepProg, timeProg);
+    const tieredProgress = (sec: number): number => {
+      if (sec <= 15) return 0.1 + (sec / 15) * 0.35; // Tier 1: 10% -> 45%
+      if (sec <= 45) return 0.45 + ((sec - 15) / 30) * 0.27; // Tier 2: 45% -> 72%
+      if (sec <= 120) return 0.72 + ((sec - 45) / 75) * 0.18; // Tier 3: 72% -> 90%
+      return 0.9 + 0.08 * (1 - Math.exp(-(sec - 120) / 180)); // Tier 4: 90% -> 98%
+    };
+    const stepProg = 0.1 + 0.85 * (1 - Math.exp(-activeStepCount / 10));
+    const timeProg = tieredProgress(maxElapsedSec);
+    const liveStepProgress = Math.min(0.98, Math.max(stepProg, timeProg));
     const progress = mine.length > 0
       ? Math.min(1, (doneCount + activeCount * liveStepProgress) / mine.length)
       : activeCount > 0
