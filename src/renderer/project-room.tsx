@@ -707,10 +707,11 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
     : <span>这一段工作已结束，暂无任务清单。</span>;
 
   const runningSubagentCount = live ? tasks.filter(t => ['running', 'correcting', 'queued'].includes(t.status)).length : activeFlowRuns.length;
-  const swarmStrip = (
+  const showSwarmStrip = Boolean((gitStrip && gitStrip.files > 0) || runningSubagentCount > 0 || waiting.length > 0 || (fresh && !picking));
+  const swarmStrip = showSwarmStrip ? (
     <div className="swarm-status-strip" role="status" aria-label="工作区与子 Agent 状态">
       <div className="swarm-strip-left">
-        {gitStrip && gitStrip.files > 0 ? (
+        {gitStrip && gitStrip.files > 0 && (
           <>
             <span className="swarm-strip-stat">
               {gitStrip.files} files changed
@@ -719,17 +720,12 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
             </span>
             <button type="button" className="button small quiet" onClick={() => { setBoardOpen(true); setBoardView('code'); }}>Review</button>
           </>
-        ) : (
-          <span className="swarm-strip-subagents">
-            {runningSubagentCount > 0 && <i aria-hidden="true" />}
-            {runningSubagentCount > 0 ? `${runningSubagentCount} subagents running` : '聊天区已精简 · 方案与进度见右侧「方案进度」'}
-          </span>
+        )}
+        {runningSubagentCount > 0 && (
+          <span className="swarm-strip-subagents"><i aria-hidden="true" />{runningSubagentCount} subagents running</span>
         )}
       </div>
       <div className="swarm-strip-right">
-        {gitStrip && gitStrip.files > 0 && runningSubagentCount > 0 && (
-          <span className="swarm-strip-subagents"><i aria-hidden="true" />{runningSubagentCount} subagents running</span>
-        )}
         {waiting.length > 0 && (
           <button type="button" className="button small primary" onClick={() => { setBoardOpen(true); setBoardView('plan'); }}>待你处理 ({waiting.length})</button>
         )}
@@ -739,7 +735,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         <button type="button" className="button small quiet" onClick={() => setBranchModal({ memberId: people.find(ready)?.id ?? people[0]?.id ?? '', name: `branch_${Date.now().toString(36).slice(-4)}`, goal: '' })}><GitBranch size={11} />挂新分叉</button>
       </div>
     </div>
-  );
+  ) : null;
   const dock = !data ? null : swarmStrip;
 
   /** Flow messages in the chat: what was posted and where it stands now; acting on it happens in the dock. */
