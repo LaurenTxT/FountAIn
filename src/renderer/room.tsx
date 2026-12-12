@@ -342,9 +342,48 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   useLayoutEffect(()=>{const key=roomId+':'+selectedId;if(personal&&messages.length&&list.current&&openedAtBottom.current!==key){openedAtBottom.current=key;pinned.current=true;list.current.scrollTop=list.current.scrollHeight;}},[roomId,selectedId,messages,Boolean(personal)]);
 
   const streamedBodies = useRef(new Map<string,{key:string;text:string}>());
-  const { live, liveActivity } = useMemo(() => {
+  const { live, liveActivity, runTraces } = useMemo(() => {
     const map = new Map<string, string>();
     type PlanStep = { text: string; status: 'completed' | 'in_progress' | 'pending' };
+    type TraceStep = { kind: 'edit' | 'run' | 'read' | 'search' | 'tool'; label: string; target: string; added?: number; deleted?: number };
+    const traceMap = new Map<string, TraceStep[]>();
+    const countLines = (s: unknown) => (typeof s === 'string' && s.length > 0 ? s.split(/\r?\n/).length : 0);
+    const basename = (p: unknown) => (typeof p === 'string' ? p.replace(/\\/g, '/').split('/').filter(Boolean).pop() || p : '');
+    const parseTraceSteps = (evs: Snapshot['events']): TraceStep[] => {
+      const out: TraceStep[] = [];
+      for (const ev of evs) {
+        if (ev.kind !== 'tool' || (ev.data as any)?.type === 'tool_result') continue;
+        const d = (ev.data ?? {}) as Record<string, any>;
+        const rawName = String(d.name ?? d.tool ?? '').toLowerCase();
+        const inp = (d.input ?? d.args ?? d.arguments ?? {}) as Record<string, any>;
+        const path = inp.file_path ?? inp.path ?? inp.Path ?? inp.TargetFile ?? inp.filename ?? '';
+        if (/edit|write|replace|patch|create_file|apply/.test(rawName)) {
+          const oldStr = inp.old_string ?? inp.Target ?? inp.old_str ?? '';
+          const newStr = inp.new_string ?? inp.Replacement ?? inp.new_str ?? inp.content ?? inp.Content ?? '';
+          const added = countLines(newStr);
+          const deleted = countLines(oldStr);
+          out.push({
+            kind: 'edit',
+            label: 'Edited',
+            target: basename(path) || String(inp.description || rawName),
+            added: added || deleted ? added : undefined,
+            deleted: added || deleted ? deleted : undefined,
+          });
+        } else if (/bash|command|shell|exec|terminal|run/.test(rawName)) {
+          const cmd = String(inp.description ?? inp.toolSummary ?? inp.command ?? inp.CommandLine ?? '').trim();
+          out.push({ kind: 'run', label: 'Ran', target: cmd.length > 72 ? `${cmd.slice(0, 72)}…` : (cmd || 'command') });
+        } else if (/read|view|cat|open/.test(rawName)) {
+          out.push({ kind: 'read', label: 'Read', target: basename(path) || String(inp.description || 'file') });
+        } else if (/grep|search|glob|find|list/.test(rawName)) {
+          const q = String(inp.pattern ?? inp.query ?? inp.description ?? inp.path ?? '').trim();
+          out.push({ kind: 'search', label: 'Searched', target: q.length > 64 ? `${q.slice(0, 64)}…` : (q || rawName) });
+        } else if (rawName) {
+          const desc = String(inp.description ?? inp.summary ?? '').trim();
+          out.push({ kind: 'tool', label: friendlyToolLabel(rawName), target: desc.slice(0, 64) });
+        }
+      }
+      return out.slice(-40);
+    };
     const activityMap = new Map<string, {
       phaseLabel: string;
       waitingApproval: boolean;
@@ -400,6 +439,12 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       return '正在处理任务';
     };
     const retained = new Map<string,{key:string;text:string}>();
+    for (const message of messages) {
+      if (!message.runId) continue;
+      const evs = snapshot.events.filter(event => event.runId === message.runId);
+      const steps = parseTraceSteps(evs);
+      if (steps.length > 0) traceMap.set(message.id, steps);
+    }
     for (const message of messages) if (message.status === 'speaking' && message.runId) {
       const events = snapshot.events.filter(event => event.runId === message.runId);
       const deltas = events.filter(event => event.kind === 'delta').map(event => event.text).join('');
@@ -458,7 +503,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       if (!global) retained.set(message.id,{key,text});
     }
     streamedBodies.current = retained;
-    return { live: map, liveActivity: activityMap };
+    return { live: map, liveActivity: activityMap, runTraces: traceMap };
   }, [global, messages, snapshot.approvals, snapshot.events, snapshot.runs]);
   const hasSpeaking = messages.some(message => message.status === 'speaking');
   const [speakingNow, setSpeakingNow] = useState(Date.now);
@@ -963,6 +1008,41 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         return <Fragment key={message.id}><div className={`room-line member-${member?.id ?? 'claude'}${enter(message)}`} data-message-id={message.id}>
           {member ? (!archived && !personal ? <button type="button" className="room-avatar-mention" title={`点击 @${member.name}`} aria-label={`@${member.name}`} onClick={() => quickMention(member.name)}><Avatar member={member} size={36} mood={message.status === 'speaking' ? 'working' : undefined} /></button> : <Avatar member={member} size={36} mood={message.status === 'speaking' ? 'working' : undefined} />) : <span className="room-retired-avatar" aria-hidden="true">{[...name(message)][0]}</span>}
           <div className="room-bubble-wrap"><span className="room-meta"><strong>{name(message)}</strong><time title={run ? effectiveConfigText(run.requestedConfig, run.effectiveConfig) : undefined}>{time(message.at)}</time>{actual && <span className="room-model" title={run ? effectiveConfigText(run.requestedConfig, run.effectiveConfig) : '这一轮使用的模型与思考程度'}>{actual}</span>}{message.inReplyTo && <span className="room-reply-to">回复 {messages.find(m => m.id === message.inReplyTo)?.authorName ?? '较早的消息'}</span>}{message.kind === 'summary' && <em>会议总结</em>}{message.status === 'failed' && <em className="room-failed">{unknown ? '结果待核对' : run?.delivery==='prepared' ? '未发送' : '回复失败'}</em>}{message.status === 'stopped' && <em>已停止</em>}</span>
+            {(() => {
+              const trace = runTraces.get(message.id);
+              if (!trace || trace.length === 0) return null;
+              const lastStep = trace[trace.length - 1];
+              const speakingNowFlag = message.status === 'speaking';
+              return (
+                <details className="ag-trace" open={speakingNowFlag}>
+                  <summary className="ag-trace-summary">
+                    <span className="ag-trace-headline">
+                      {speakingNowFlag
+                        ? `${lastStep.label} ${lastStep.target}`
+                        : `执行过程 · ${trace.length} 步操作`}
+                    </span>
+                    {speakingNowFlag && <em className="ag-trace-time">{formatSeconds(elapsedSec(run?.createdAt ?? message.at))}</em>}
+                    <span className="ag-trace-chev" aria-hidden="true">⌄</span>
+                  </summary>
+                  <div className="ag-trace-list">
+                    {trace.map((s, i) => (
+                      <div key={i} className={`ag-trace-row kind-${s.kind}`}>
+                        <span className="ag-trace-verb">{s.label}</span>
+                        <span className="ag-trace-target">{s.target}</span>
+                        {s.kind === 'edit' && (s.added !== undefined || s.deleted !== undefined) && (
+                          <span className="ag-trace-diff">
+                            {s.added !== undefined && <em className="add">+{s.added}</em>}
+                            {s.deleted !== undefined && <em className="del">-{s.deleted}</em>}
+                          </span>
+                        )}
+                        {s.kind === 'run' && <span className="ag-trace-arrow" aria-hidden="true">›</span>}
+                      </div>
+                    ))}
+                    {speakingNowFlag && <div className="ag-trace-working">Working…</div>}
+                  </div>
+                </details>
+              );
+            })()}
             <div className={`room-bubble ${message.status === 'speaking' && !text ? 'thinking' : ''} ${folded ? 'folded' : ''}`} onContextMenu={message.status === 'speaking' ? undefined : event => openMessageMenu(event, messageMenu(message, canReply))}>{text ? <Markdown text={text} onDocument={onDocument} /> : message.status === 'speaking' ? (() => {
               const totalSec = elapsedSec(run?.createdAt ?? message.at);
               const idleSec = activity?.lastEventAt ? elapsedSec(activity.lastEventAt) : totalSec;

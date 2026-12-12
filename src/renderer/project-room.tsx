@@ -137,68 +137,8 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   }, [boardOpen]);
   const [sddOpen, setSddOpen] = useState<boolean | string>(false);
   const [sddSummary, setSddSummary] = useState<SddState | null>(null);
-  const [gitStrip, setGitStrip] = useState<{ files: number; add: number; del: number; items: { path: string; added: number; deleted: number }[] } | null>(null);
-  const gitBaselineRef = useRef<{ projectId: string; map: Map<string, { added: number; deleted: number }> } | null>(null);
-  const latestGitRef = useRef<Map<string, { added: number; deleted: number }>>(new Map());
-  const prevRunningCountRef = useRef<number>(0);
   const [branchModal, setBranchModal] = useState<{ memberId: string; name: string; goal: string } | null>(null);
   const [branchBusy, setBranchBusy] = useState(false);
-  const projectRunningCount = snapshot.runs.filter(r => r.projectId === project.id && (r.status === 'running' || r.status === 'queued')).length;
-  useEffect(() => {
-    if (gitBaselineRef.current?.projectId !== project.id) {
-      gitBaselineRef.current = null;
-      latestGitRef.current = new Map();
-      prevRunningCountRef.current = projectRunningCount;
-      setGitStrip(null);
-    } else if (prevRunningCountRef.current === 0 && projectRunningCount > 0 && latestGitRef.current.size > 0) {
-      // New turn just started: advance baseline so we only show files changed in THIS turn.
-      gitBaselineRef.current = { projectId: project.id, map: new Map(latestGitRef.current) };
-      setGitStrip(null);
-    }
-    prevRunningCountRef.current = projectRunningCount;
-  }, [project.id, projectRunningCount]);
-  useEffect(() => {
-    let alive = true;
-    void invoke<{ isRepo: boolean; files?: { path: string; added?: number; deleted?: number }[] }>('project.git.status', { projectId: project.id }, undefined, { background: true })
-      .then((res) => {
-        if (!alive || !res?.isRepo) { if (alive) setGitStrip(null); return; }
-        const list = res.files ?? [];
-        const currentMap = new Map<string, { added: number; deleted: number }>();
-        for (const f of list) currentMap.set(f.path, { added: f.added ?? 0, deleted: f.deleted ?? 0 });
-        latestGitRef.current = currentMap;
-        if (!gitBaselineRef.current || gitBaselineRef.current.projectId !== project.id) {
-          gitBaselineRef.current = { projectId: project.id, map: new Map(currentMap) };
-          setGitStrip(null);
-          return;
-        }
-        const base = gitBaselineRef.current.map;
-        const deltaItems: { path: string; added: number; deleted: number }[] = [];
-        for (const [path, cur] of currentMap.entries()) {
-          const prev = base.get(path);
-          if (!prev) {
-            deltaItems.push({ path, added: cur.added, deleted: cur.deleted });
-          } else if (cur.added !== prev.added || cur.deleted !== prev.deleted) {
-            deltaItems.push({
-              path,
-              added: Math.max(0, cur.added - prev.added),
-              deleted: Math.max(0, cur.deleted - prev.deleted),
-            });
-          }
-        }
-        if (deltaItems.length === 0) {
-          setGitStrip(null);
-          return;
-        }
-        setGitStrip({
-          files: deltaItems.length,
-          add: deltaItems.reduce((s, f) => s + f.added, 0),
-          del: deltaItems.reduce((s, f) => s + f.deleted, 0),
-          items: deltaItems,
-        });
-      })
-      .catch(() => { if (alive) setGitStrip(null); });
-    return () => { alive = false; };
-  }, [project.id, snapshot.runs.length, projectRunningCount, invoke]);
   useEffect(() => {
     let alive = true;
     void invoke<SddState>('sdd.get', { projectId: project.id })
@@ -755,34 +695,10 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
     : <span>这一段工作已结束，暂无任务清单。</span>;
 
   const runningSubagentCount = live ? tasks.filter(t => ['running', 'correcting', 'queued'].includes(t.status)).length : activeFlowRuns.length;
-  const showSwarmStrip = Boolean((gitStrip && gitStrip.files > 0) || runningSubagentCount > 0 || waiting.length > 0 || (fresh && !picking));
+  const showSwarmStrip = Boolean(runningSubagentCount > 0 || waiting.length > 0 || (fresh && !picking));
   const swarmStrip = showSwarmStrip ? (
-    <div className="swarm-status-strip" role="status" aria-label="工作区与子 Agent 状态">
+    <div className="swarm-status-strip" role="status" aria-label="工作区与 Agent 状态">
       <div className="swarm-strip-left">
-        {gitStrip && gitStrip.files > 0 && (
-          <>
-            <span className="swarm-strip-stat has-popover">
-              {gitStrip.files} files changed
-              <span className="add">+{gitStrip.add}</span>
-              <span className="del">-{gitStrip.del}</span>
-              <div className="swarm-files-popover" role="tooltip">
-                {gitStrip.items.slice(0, 14).map((f) => (
-                  <div key={f.path} className="swarm-popover-row">
-                    <span className="swarm-popover-path">{f.path}</span>
-                    {(f.added > 0 || f.deleted > 0) && (
-                      <span className="swarm-popover-num">
-                        {f.added > 0 && <em className="add">+{f.added}</em>}
-                        {f.deleted > 0 && <em className="del">-{f.deleted}</em>}
-                      </span>
-                    )}
-                  </div>
-                ))}
-                {gitStrip.items.length > 14 && <div className="swarm-popover-more">…等共 {gitStrip.items.length} 个文件（点 Review 查看全部）</div>}
-              </div>
-            </span>
-            <button type="button" className="button small quiet" onClick={() => { setBoardOpen(true); setBoardView('code'); }}>Review</button>
-          </>
-        )}
         {runningSubagentCount > 0 && (
           <span className="swarm-strip-subagents"><i aria-hidden="true" />{runningSubagentCount} 个 Agent 工作中</span>
         )}
@@ -794,7 +710,6 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         {fresh && !picking && (
           <button type="button" className="button small primary" disabled={busy || !canStartPlanning} title={!canStartPlanning ? '至少需要两位已准备好的成员参加' : ''} onClick={() => { openPlanning(); setBoardOpen(true); setBoardView('plan'); }}><Hand size={12} />立项 / 起草方案</button>
         )}
-        <button type="button" className="button small quiet" onClick={() => setBranchModal({ memberId: people.find(ready)?.id ?? people[0]?.id ?? '', name: `branch_${Date.now().toString(36).slice(-4)}`, goal: '' })}><GitBranch size={11} />挂新分叉</button>
       </div>
     </div>
   ) : null;

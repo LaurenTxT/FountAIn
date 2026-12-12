@@ -1882,3 +1882,100 @@ button.md-image-chip:hover {
 .guest-chip-resting { color: var(--ink-2); }
 .guest-chip-resting small { flex: none; }
 .guest-chip-resting small { color: var(--focus); font-size: var(--fs-xs); }
+
+/* Antigravity-style collapsible execution trace in chat */
+.ag-trace {
+  margin: 4px 0 8px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+.ag-trace-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  padding: 2px 0;
+  color: var(--ink-2);
+  user-select: none;
+}
+.ag-trace-summary::-webkit-details-marker {
+  display: none;
+}
+.ag-trace-summary:hover {
+  color: var(--ink);
+}
+.ag-trace-headline {
+  font-weight: 500;
+}
+.ag-trace-time {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.ag-trace-chev {
+  font-size: 12px;
+  color: var(--ink-3);
+  transition: transform 0.15s ease;
+}
+.ag-trace[open] .ag-trace-chev {
+  transform: rotate(180deg);
+}
+.ag-trace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 0 4px 12px;
+  margin-top: 2px;
+  border-left: 1px solid var(--line);
+}
+.ag-trace-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  line-height: 1.4;
+}
+.ag-trace-verb {
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+.ag-trace-target {
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ag-trace-row.kind-edit .ag-trace-target {
+  color: var(--ink);
+  font-weight: 500;
+}
+.ag-trace-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+.ag-trace-diff em {
+  font-style: normal;
+}
+.ag-trace-diff .add {
+  color: #4ade80;
+}
+.ag-trace-diff .del {
+  color: #f87171;
+}
+.ag-trace-arrow {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.ag-trace-working {
+  color: var(--ink-3);
+  font-size: 12px;
+  padding-top: 2px;
+}
