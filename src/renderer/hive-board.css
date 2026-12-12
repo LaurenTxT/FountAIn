@@ -342,3 +342,55 @@
   font-family: var(--mono, ui-monospace, monospace);
   font-size: 10.5px;
 }
+
+.swarm-strip-stat.has-popover {
+  position: relative;
+  cursor: default;
+}
+.swarm-files-popover {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 40;
+  min-width: 280px;
+  max-width: 460px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  flex-direction: column;
+  gap: 4px;
+}
+.swarm-strip-stat.has-popover:hover .swarm-files-popover {
+  display: flex;
+}
+.swarm-popover-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.swarm-popover-path {
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.swarm-popover-num {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.swarm-popover-num em { font-style: normal; }
+.swarm-popover-more {
+  font-size: 10.5px;
+  color: var(--ink-3);
+  padding-top: 3px;
+  border-top: 1px dashed var(--line);
+}

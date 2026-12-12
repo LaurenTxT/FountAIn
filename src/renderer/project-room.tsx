@@ -137,7 +137,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   }, [boardOpen]);
   const [sddOpen, setSddOpen] = useState<boolean | string>(false);
   const [sddSummary, setSddSummary] = useState<SddState | null>(null);
-  const [gitStrip, setGitStrip] = useState<{ files: number; add: number; del: number; names: string[] } | null>(null);
+  const [gitStrip, setGitStrip] = useState<{ files: number; add: number; del: number; items: { path: string; added: number; deleted: number }[] } | null>(null);
   const [branchModal, setBranchModal] = useState<{ memberId: string; name: string; goal: string } | null>(null);
   const [branchBusy, setBranchBusy] = useState(false);
   useEffect(() => {
@@ -150,7 +150,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
           files: list.length,
           add: list.reduce((s, f) => s + (f.added ?? 0), 0),
           del: list.reduce((s, f) => s + (f.deleted ?? 0), 0),
-          names: list.map((f) => f.path),
+          items: list.map((f) => ({ path: f.path, added: f.added ?? 0, deleted: f.deleted ?? 0 })),
         });
       })
       .catch(() => { if (alive) setGitStrip(null); });
@@ -718,10 +718,24 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
       <div className="swarm-strip-left">
         {gitStrip && gitStrip.files > 0 && (
           <>
-            <span className="swarm-strip-stat" title={gitStrip.names.join('\n')}>
+            <span className="swarm-strip-stat has-popover">
               {gitStrip.files} files changed
               <span className="add">+{gitStrip.add}</span>
               <span className="del">-{gitStrip.del}</span>
+              <div className="swarm-files-popover" role="tooltip">
+                {gitStrip.items.slice(0, 14).map((f) => (
+                  <div key={f.path} className="swarm-popover-row">
+                    <span className="swarm-popover-path">{f.path}</span>
+                    {(f.added > 0 || f.deleted > 0) && (
+                      <span className="swarm-popover-num">
+                        {f.added > 0 && <em className="add">+{f.added}</em>}
+                        {f.deleted > 0 && <em className="del">-{f.deleted}</em>}
+                      </span>
+                    )}
+                  </div>
+                ))}
+                {gitStrip.items.length > 14 && <div className="swarm-popover-more">…等共 {gitStrip.items.length} 个文件（点 Review 查看全部）</div>}
+              </div>
             </span>
             <button type="button" className="button small quiet" onClick={() => { setBoardOpen(true); setBoardView('code'); }}>Review</button>
           </>
