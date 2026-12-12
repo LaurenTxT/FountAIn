@@ -35,11 +35,14 @@ export function ProjectProgressView({project,snapshot,invoke}:{project:Project;s
       <div className="progress-kpi"><strong>{counts.latestPlans.acceptedRounds}/{counts.latestPlans.rounds}</strong><span>已验收轮次</span></div>
     </section>}
     {page?.items.map(flow=>{const open=expanded===flow.id;return <article className={`progress-flow status-${flow.status} ${open?'open':''}`} key={flow.id}>
-      <button type="button" className="progress-flow-title" aria-expanded={open} onClick={()=>setExpanded(open?undefined:flow.id)}>{open?<ChevronDown size={14}/>:<ChevronRight size={14}/>}<strong>{flow.objective}</strong><span className="progress-status">{label(flow.status)}</span></button>
+      <button type="button" className="progress-flow-title" aria-expanded={open} onClick={()=>setExpanded(open?undefined:flow.id)}>{open?<ChevronDown size={14}/>:<ChevronRight size={14}/>}<strong>{(() => {
+        const clean = (flow.objective || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`#>~]+/g, '').replace(/\s+/g, ' ').trim();
+        return clean.length > 110 ? `${clean.slice(0, 110)}…` : clean;
+      })()}</strong><span className="progress-status">{label(flow.status)}</span></button>
       <p className="progress-flow-meta"><Who id={flow.leadMemberId}/> 负责 · {dateTime(flow.createdAt)} 开始{flow.stage&&flow.status==='active'?' · '+flow.stage:''}</p>
       <p className="progress-flow-meta">{flow.adoptedPlanVersion!==undefined?'第 '+flow.adoptedPlanVersion+' 版方案':flow.plan?'第 '+flow.plan.version+' 版待确认，尚未开工':'尚无方案'} · 轮次已验收 {flow.rounds.accepted}/{flow.rounds.total}{flow.planCount>1?` · 共 ${flow.planCount} 个方案`:''}{flow.resultCount?` · ${flow.resultCount} 个成果版本`:''}{flow.lastAcceptedAt?` · 最近验收 ${dateTime(flow.lastAcceptedAt)}`:''}</p>
       {hasChildren&&<p className="progress-flow-meta">{(flow.projectPath??[flow.projectName??project.name]).join(' / ')}</p>}
-      {flow.reportSummary&&<p className="progress-flow-summary">{flow.reportSummary}</p>}
+      {flow.reportSummary&&<div className="progress-flow-summary"><Markdown text={flow.reportSummary}/></div>}
       {open&&(()=>{const owner=snapshot.projects.find(p=>p.id===flow.projectId);return owner?<ProgressDetails key={flow.id} project={owner} flow={flow} invoke={invoke}/>:<p role="alert">这个项目的记录当前不可读取，请刷新。</p>;})()}
     </article>;})}
     {page&&!page.items.length&&<p className="task-meta">项目里还没有保存的工作流程。</p>}{page&&<footer className="progress-foot"><small title={'分页集合建立于 '+dateTime(page.capturedAt)}>已显示 {page.items.length} / {page.total} 段工作</small>{page.hasMore&&<button type="button" className="button small secondary" disabled={busy} onClick={()=>void load(true)}>更多工作</button>}</footer>}
