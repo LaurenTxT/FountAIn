@@ -21,7 +21,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 10px;
+}
+.collab-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .collab-title {
@@ -203,12 +209,29 @@
 }
 .collab-tree-connector path {
   fill: none;
-  stroke: var(--line-strong);
-  stroke-width: 1.5;
+  stroke: color-mix(in srgb, var(--accent) 45%, var(--line-strong));
+  stroke-width: 1.75;
+  stroke-dasharray: 5 4;
+  animation: collab-line-breathe 3.2s ease-in-out infinite, collab-line-flow 2.4s linear infinite;
 }
 .collab-tree-connector path.active {
   stroke: #60a5fa;
-  filter: drop-shadow(0 0 4px rgba(96, 165, 250, 0.5));
+  stroke-width: 2.2;
+  stroke-dasharray: 6 4;
+  filter: drop-shadow(0 0 6px rgba(96, 165, 250, 0.7));
+  animation: collab-line-breathe-active 1.6s ease-in-out infinite, collab-line-flow 0.9s linear infinite;
+}
+@keyframes collab-line-breathe {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+@keyframes collab-line-breathe-active {
+  0%, 100% { opacity: 0.7; filter: drop-shadow(0 0 4px rgba(96, 165, 250, 0.45)); }
+  50% { opacity: 1; filter: drop-shadow(0 0 10px rgba(96, 165, 250, 0.95)); }
+}
+@keyframes collab-line-flow {
+  from { stroke-dashoffset: 20; }
+  to { stroke-dashoffset: 0; }
 }
 
 .collab-grid {

@@ -20,6 +20,7 @@ interface HiveBoardProps {
   selectedMemberId: string | null;
   onSelectMember: (memberId: string) => void;
   onSpawnBranch?: (memberId?: string) => void;
+  onStartPlanning?: () => void;
 }
 
 const DONE_STATUSES = new Set(['review_passed', 'review_skipped', 'integrated', 'accepted']);
@@ -64,6 +65,7 @@ export function HiveBoard({
   selectedMemberId,
   onSelectMember,
   onSpawnBranch,
+  onStartPlanning,
 }: HiveBoardProps) {
   const activeTasksAll = useMemo(() => (live ? tasks.filter((t) => t.status !== 'cancelled') : []), [live, tasks]);
 
@@ -170,10 +172,15 @@ export function HiveBoard({
     <div className="collab-canvas" role="region" aria-label="成员与子 Agent 协作画布">
       <div className="collab-head">
         <span className="collab-title">协作画布</span>
-        <span className={`collab-live-pill ${totalRunning > 0 ? 'on' : ''}`}>
-          <i aria-hidden="true" />
-          {totalRunning > 0 ? `${totalRunning} 个 Agent 工作中` : live ? '进行中' : '全员待命'}
-        </span>
+        <div className="collab-head-right">
+          {onStartPlanning && (
+            <button type="button" className="button small primary" onClick={onStartPlanning}>立项 / 起草方案</button>
+          )}
+          <span className={`collab-live-pill ${totalRunning > 0 ? 'on' : ''}`}>
+            <i aria-hidden="true" />
+            {totalRunning > 0 ? `${totalRunning} 个 Agent 工作中` : live ? '进行中' : '全员待命'}
+          </span>
+        </div>
       </div>
 
       {/* Top Coordinator Card (orchestration overview) */}
