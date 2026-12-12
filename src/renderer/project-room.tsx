@@ -625,7 +625,6 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
             <strong>并行盲写比稿</strong>
             <kbd>⇧F</kbd>
           </span>
-          <small>独立副本写代码 · 横向 Diff 择优</small>
         </span>
       </button>
       <button type="button" className="side-action-card" onClick={() => setBranchModal({ memberId: people.find(ready)?.id ?? people[0]?.id ?? '', name: `branch_${Date.now().toString(36).slice(-4)}`, goal: '' })}>
@@ -634,7 +633,6 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
           <span className="side-action-top">
             <strong>挂新分叉子 Agent</strong>
           </span>
-          <small>独立分叉目录并行探索 · 沉淀 synthesis.md</small>
         </span>
       </button>
     </div>
