@@ -139,6 +139,12 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   const [sddSummary, setSddSummary] = useState<SddState | null>(null);
   const [branchModal, setBranchModal] = useState<{ memberId: string; name: string; goal: string } | null>(null);
   const [branchBusy, setBranchBusy] = useState(false);
+  const trackedBranchesRef = useRef<{ name: string; synthPath: string }[]>([]);
+  const branchSeenRunningRef = useRef(false);
+  useEffect(() => {
+    trackedBranchesRef.current = [];
+    branchSeenRunningRef.current = false;
+  }, [project.id]);
   useEffect(() => {
     let alive = true;
     void invoke<SddState>('sdd.get', { projectId: project.id })
@@ -694,6 +700,33 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
     : <span>这一段工作已结束，暂无任务清单。</span>;
 
   const dock = null;
+  const anyBranchOrRunActive =
+    snapshot.runs.some(r => r.projectId === project.id && ['running', 'queued'].includes(r.status)) ||
+    Boolean(snapshot.room?.state?.active);
+  useEffect(() => {
+    if (trackedBranchesRef.current.length === 0) return;
+    if (anyBranchOrRunActive) {
+      branchSeenRunningRef.current = true;
+      return;
+    }
+    if (!branchSeenRunningRef.current) return;
+    const doneBranches = [...trackedBranchesRef.current];
+    trackedBranchesRef.current = [];
+    branchSeenRunningRef.current = false;
+    const leader = people.find(m => m.id === (project.meetingLeaderId || flow?.leadMemberId)) ?? people.find(ready) ?? people[0];
+    if (!leader) return;
+    const listText = doneBranches.map(b => `- \`${b.synthPath}\``).join('\n');
+    void invoke('room.send', {
+      roomId,
+      text: `@${leader.name} 【自动收拢回主干】所有并行分叉探索已完成，请读取以下分叉的 \`synthesis.md\` 结论，将深层结论收拢回主干；如各分叉间冲撞出新矛盾或需要拍板，请直接向我汇报：\n${listText}`,
+      memberIds: roster,
+      mode: 'discuss',
+      style: 'work',
+      maxMinutes: 0,
+      handRaise: false,
+      hostPick: false,
+    }, '所有分叉已完成，已自动触发 Leader 收拢回主干汇报。').catch(() => {});
+  }, [anyBranchOrRunActive, flow?.leadMemberId, invoke, people, project.meetingLeaderId, ready, roomId, roster]);
 
   /** Flow messages in the chat: what was posted and where it stands now; acting on it happens in the dock. */
   const renderFlow = (message: RoomMessage) => {
@@ -771,9 +804,12 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         if (branchBusy || !branchModal.memberId || !branchModal.goal.trim()) return;
         setBranchBusy(true);
         const cleanName = (branchModal.name.trim() || 'branch').replace(/[^a-zA-Z0-9_-]+/g, '_');
-        const synthPath = `01_Drafts_and_Code/branches/${cleanName}/synthesis.md`;
-        const fullGoal = `[分叉 ${cleanName}] ${branchModal.goal.trim()}\n请在本分叉独立目录 01_Drafts_and_Code/branches/${cleanName}/ 内完成探索与验证，并将核心结论沉淀到 ${synthPath}，以便后续收拢回主干。`;
+        const branchDir = `01_Drafts_and_Code/branches/${cleanName}`;
+        const dialoguePath = `${branchDir}/dialogue.md`;
+        const synthPath = `${branchDir}/synthesis.md`;
+        const fullGoal = `[分叉 ${cleanName}] ${branchModal.goal.trim()}\n请在本分叉独立目录 ${branchDir}/ 内完成多轮深入探索与验证：\n1. 将完整推导与验证过程归档到 ${dialoguePath}；\n2. 沉淀一份干净的核心结论到 ${synthPath}（完成后系统将自动触发 Leader 收拢回主干并汇报）。`;
         try {
+          trackedBranchesRef.current.push({ name: cleanName, synthPath });
           if (live && flow) {
             await invoke('projectFlow.task.add', {
               requestId: requestId(),
