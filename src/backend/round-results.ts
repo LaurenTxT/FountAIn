@@ -107,6 +107,26 @@ export class RoundResultReader {
     if (!project) throw new FlowError('NOT_FOUND', '项目不存在。');
     const link = projectFileLink(text(p.target));
     if (!link) throw new FlowError('INVALID_REQUEST', '请选择当前项目中的文件或文件夹。');
+    const isExternalAbsolute = path.isAbsolute(link) && (() => {
+      const rel = path.relative(project.directory, link);
+      return rel.startsWith('..') || path.isAbsolute(rel);
+    })();
+    if (isExternalAbsolute) {
+      try {
+        const realTarget = await fs.realpath(link);
+        const info = await fs.stat(realTarget);
+        if (!info.isFile() && !info.isDirectory()) throw new FlowError('NOT_FILE', '请选择本机文件或文件夹。');
+        const openable = info.isFile() && OPENABLE_DOCUMENT.test(realTarget);
+        const document = info.isFile() && TEXT_DOCUMENT.test(realTarget)
+          ? await readArtifact(path.dirname(realTarget), path.basename(realTarget))
+          : undefined;
+        const embedded = info.isFile() && !document ? await readEmbeddedDocument(realTarget, info.size) : {};
+        return { relativePath: link, openable, directory: info.isDirectory(), ...embedded, document: document && { ...document, content: redact(document.content) } };
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new FlowError('NOT_FOUND', '找不到这个本机文件，可能已移动或删除。');
+        throw error;
+      }
+    }
     const relativePath = scopePath(path.isAbsolute(link) ? path.relative(project.directory, link) || '.' : link.replace(/^\.[/\\]/, '') || '.');
     const root = await fs.realpath(project.directory);
     const target = resolveSafePath(root, relativePath);
