@@ -352,11 +352,24 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     const parseTraceSteps = (evs: Snapshot['events']): TraceStep[] => {
       const out: TraceStep[] = [];
       for (const ev of evs) {
+        if (ev.kind === 'reasoning') {
+          const matches = (ev.text || '').match(/\*\*([^*]{3,80})\*\*/g);
+          if (matches) {
+            for (const m of matches) {
+              const title = m.replace(/\*\*/g, '').trim();
+              const prev = out[out.length - 1];
+              if (title && (!prev || prev.target !== title)) {
+                out.push({ kind: 'tool', label: 'Thought', target: title });
+              }
+            }
+          }
+          continue;
+        }
         if (ev.kind !== 'tool' || (ev.data as any)?.type === 'tool_result') continue;
         const d = (ev.data ?? {}) as Record<string, any>;
-        const rawName = String(d.name ?? d.tool ?? '').toLowerCase();
-        const inp = (d.input ?? d.args ?? d.arguments ?? {}) as Record<string, any>;
-        const path = String(inp.file_path ?? inp.path ?? inp.Path ?? inp.TargetFile ?? inp.filename ?? '').trim();
+        const rawName = String(d.name ?? d.tool ?? d.type ?? '').toLowerCase();
+        const inp = (d.input ?? d.args ?? d.arguments ?? d) as Record<string, any>;
+        const path = String(inp.file_path ?? inp.path ?? inp.Path ?? inp.TargetFile ?? inp.filename ?? d.path ?? '').trim();
         if (/edit|write|replace|patch|create_file|apply/.test(rawName)) {
           if (!path && !inp.description) continue;
           const oldStr = String(inp.old_string ?? inp.Target ?? inp.old_str ?? '');
@@ -481,7 +494,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       map.set(message.id,text);
       if (!hidden && !text) {
         const waitingApproval = snapshot.approvals.some(a => a.runId === message.runId && a.state === 'pending');
-        const reasoning = events.filter(event => event.kind === 'reasoning').map(event => event.text).join('').trim();
+        const reasoning = events.filter(event => event.kind === 'reasoning').map(event => event.text.trim()).filter(Boolean).join('\n').replace(/\*\*/g, '');
         // Extract latest structured stage checklist (Claude TodoWrite / Codex plan / ACP plan / Cursor todos)
         const latestPlanEvent = events.filter(event => event.kind === 'plan').at(-1);
         const plan = latestPlanEvent ? parsePlanSteps(latestPlanEvent) : [];
