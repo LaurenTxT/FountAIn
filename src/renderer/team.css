@@ -2053,3 +2053,86 @@ button.md-image-chip:hover {
   white-space: pre-wrap;
   word-break: break-all;
 }
+
+/* Per-message file-changed summary pill (Antigravity style) */
+.ag-msg-changes {
+  margin: 8px 0 4px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.ag-msg-changes-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px 7px 12px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.ag-msg-changes-bar::-webkit-details-marker {
+  display: none;
+}
+.ag-msg-changes-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  font-family: var(--mono);
+}
+.ag-msg-changes-left em {
+  font-style: normal;
+}
+.ag-msg-changes-left .add {
+  color: #4ade80;
+}
+.ag-msg-changes-left .del {
+  color: #f87171;
+}
+.ag-msg-changes-chev {
+  color: var(--ink-3);
+  transition: transform 0.14s ease;
+  display: inline-block;
+}
+.ag-msg-changes[open] .ag-msg-changes-chev {
+  transform: rotate(90deg);
+}
+.ag-msg-review-btn {
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-1);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.ag-msg-review-btn:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-1));
+}
+.ag-msg-changes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 12px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-1);
+}
+.ag-msg-changes-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-family: var(--mono);
+}
+.ag-msg-changes-file {
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

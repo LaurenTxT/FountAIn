@@ -1121,6 +1121,57 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             {message.imageGeneration&&message.status==='speaking'&&!message.generatedImages?.length&&<small className="room-reply-note">正在生成图片，可以随时停止。</small>}
             <GeneratedImages images={message.generatedImages} invoke={invoke} onEdit={!archived&&!state.active&&canGenerateImage?image=>setImageDialog({text:draft,draftVersion:composer.version,attachments:[image]}):undefined}/>
             {message.status === 'failed' && message.error && text && <small className="room-error">{message.error}</small>}
+            {message.status !== 'speaking' && (() => {
+              const edits = (runTraces.get(message.id) ?? []).filter(s => s.kind === 'edit');
+              if (edits.length === 0) return null;
+              const byFile = new Map<string, { target: string; detail?: string; added: number; deleted: number }>();
+              for (const e of edits) {
+                const prev = byFile.get(e.target);
+                if (prev) {
+                  prev.added += e.added ?? 0;
+                  prev.deleted += e.deleted ?? 0;
+                } else {
+                  byFile.set(e.target, { target: e.target, detail: e.detail, added: e.added ?? 0, deleted: e.deleted ?? 0 });
+                }
+              }
+              const files = [...byFile.values()];
+              const totalAdd = files.reduce((s, f) => s + f.added, 0);
+              const totalDel = files.reduce((s, f) => s + f.deleted, 0);
+              return (
+                <details className="ag-msg-changes">
+                  <summary className="ag-msg-changes-bar">
+                    <span className="ag-msg-changes-left">
+                      <span>{files.length} {files.length === 1 ? 'file' : 'files'} changed</span>
+                      <em className="add">+{totalAdd}</em>
+                      <em className="del">-{totalDel}</em>
+                      <span className="ag-msg-changes-chev" aria-hidden="true">›</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="ag-msg-review-btn"
+                      onClick={(ev) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        window.dispatchEvent(new CustomEvent('fountain:cmd', { detail: 'open-code' }));
+                      }}
+                    >
+                      Review
+                    </button>
+                  </summary>
+                  <div className="ag-msg-changes-list">
+                    {files.map(f => (
+                      <div key={f.target} className="ag-msg-changes-row">
+                        <span className="ag-msg-changes-file" title={f.detail}>{f.target}</span>
+                        <span className="ag-trace-diff">
+                          <em className="add">+{f.added}</em>
+                          <em className="del">-{f.deleted}</em>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              );
+            })()}
             <div className="room-message-actions">
               <Reactions message={message} name={authorName} userAvatar={profile.avatar} onToggle={reactable ? emoji => void react(message, emoji) : undefined} />
               {message.status !== 'speaking' && <span className="room-tools">{canReply && <button type="button" className="link-button room-reply-button" aria-label={`回复 ${name(message)} 的消息`} onClick={() => replyToMessage(message)}>回复这条</button>}{moreButton(message, canReply)}</span>}
