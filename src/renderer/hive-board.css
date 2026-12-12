@@ -275,6 +275,19 @@
   padding: 12px 14px;
   overflow: hidden;
 }
+.collab-particle-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  border-radius: inherit;
+}
+.collab-card > *:not(.collab-particle-canvas) {
+  position: relative;
+  z-index: 1;
+}
 .collab-coord-tag {
   display: inline-flex;
   align-items: center;

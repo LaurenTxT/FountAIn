@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { Crown, GitBranch, Plus } from 'lucide-react';
 import type { Round, Task } from '../shared/project-flow';
 import type { Run, Session, TimelineEvent } from '../shared/types';
@@ -25,6 +25,144 @@ interface HiveBoardProps {
 
 const DONE_STATUSES = new Set(['review_passed', 'review_skipped', 'integrated', 'accepted']);
 const ACTIVE_STATUSES = new Set(['running', 'correcting', 'queued']);
+
+function ParticleProgressCanvas({ color, progress, active }: { color: string; progress: number; active: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const targetRef = useRef(progress);
+  targetRef.current = Math.max(0, Math.min(1, progress));
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    if (targetRef.current <= 0 && !active) {
+      const ctx = canvas.getContext('2d');
+      ctx?.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let raf = 0;
+    let w = 0;
+    let h = 0;
+    let curProgress = targetRef.current;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      w = Math.max(1, rect.width);
+      h = Math.max(1, rect.height);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+
+    const falling = Array.from({ length: 18 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.4 + Math.random() * 2.2,
+      vy: 0.14 + Math.random() * 0.24,
+      a: 0.35 + Math.random() * 0.55,
+    }));
+    const settled = Array.from({ length: 44 }, () => ({
+      x: Math.random(),
+      ry: Math.random(),
+      r: 1.5 + Math.random() * 2.8,
+      phase: Math.random() * Math.PI * 2,
+      a: 0.22 + Math.random() * 0.45,
+    }));
+
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const target = targetRef.current;
+      curProgress += (target - curProgress) * Math.min(1, dt * 4.5);
+
+      ctx.clearRect(0, 0, w, h);
+      if (curProgress > 0.005) {
+        const fillH = h * curProgress;
+        const fillY = h - fillH;
+
+        const grad = ctx.createLinearGradient(0, fillY, 0, h);
+        grad.addColorStop(0, `${color}38`);
+        grad.addColorStop(0.25, `${color}26`);
+        grad.addColorStop(1, `${color}14`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(0, fillY);
+        const t = now * 0.0022;
+        for (let x = 0; x <= w; x += 16) {
+          const wave = curProgress >= 0.99 ? 0 : Math.sin(x * 0.03 + t) * 2.5;
+          ctx.lineTo(x, fillY + wave);
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+
+        if (curProgress < 0.99) {
+          ctx.strokeStyle = `${color}88`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          for (let x = 0; x <= w; x += 16) {
+            const wave = Math.sin(x * 0.03 + t) * 2.5;
+            if (x === 0) ctx.moveTo(x, fillY + wave);
+            else ctx.lineTo(x, fillY + wave);
+          }
+          ctx.stroke();
+        }
+
+        for (const p of settled) {
+          const py = fillY + 4 + p.ry * Math.max(0, fillH - 8);
+          if (py > h) continue;
+          const px = p.x * w + Math.sin(t + p.phase) * 3;
+          ctx.save();
+          ctx.globalAlpha = p.a * (0.75 + 0.25 * Math.sin(t * 1.4 + p.phase));
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 7;
+          ctx.beginPath();
+          ctx.arc(px, py, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        if (active && curProgress < 0.99) {
+          for (const f of falling) {
+            f.y += f.vy * dt;
+            const py = f.y * Math.max(20, fillY);
+            if (py >= fillY || f.y >= 1) {
+              f.y = 0;
+              f.x = Math.random();
+            }
+            ctx.save();
+            ctx.globalAlpha = f.a;
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.arc(f.x * w, py, f.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [color, active, progress > 0]);
+
+  if (progress <= 0 && !active) return null;
+  return <canvas ref={canvasRef} className="collab-particle-canvas" aria-hidden="true" />;
+}
 
 function summarizeLiveEvent(ev?: TimelineEvent): string {
   if (!ev) return '';
@@ -145,22 +283,30 @@ export function HiveBoard({
                 ? 'idle'
                 : 'off';
 
+    const progress = mine.length > 0
+      ? Math.min(1, (doneCount + activeCount * 0.45) / mine.length)
+      : activeCount > 0
+        ? 0.48
+        : 0;
+    const pct = Math.round(progress * 100);
     const badge =
       activeCount > 1
-        ? `×${activeCount} 并行`
+        ? `×${activeCount} · ${pct}%`
         : activeCount === 1
-          ? '运行中'
+          ? (mine.length > 0 ? `${pct}%` : '运行中')
           : state === 'blocked'
             ? '需处理'
             : state === 'wait'
               ? '待开始'
-              : mine.length > 0
-                ? `${doneCount}/${mine.length} 完成`
-                : ready(member)
-                  ? '待命'
-                  : '离线';
+              : mine.length > 0 && doneCount === mine.length
+                ? '已完成 100%'
+                : mine.length > 0
+                  ? `${pct}%`
+                  : ready(member)
+                    ? '待命'
+                    : '离线';
 
-    return { subagents, activeCount, doneCount, total: mine.length, state, badge };
+    return { subagents, activeCount, doneCount, total: mine.length, state, badge, progress };
   };
 
   const centerData = buildMemberCardData(center);
@@ -252,6 +398,7 @@ export function HiveBoard({
               style={{ '--card-color': member.color || 'var(--accent)' } as CSSProperties}
               onClick={() => onSelectMember(member.id)}
             >
+              <ParticleProgressCanvas color={member.color || '#818cf8'} progress={data.progress} active={data.state === 'active'} />
               <div className="collab-card-top">
                 <div className="collab-card-id">
                   <Avatar member={member} size={28} ring={false} mood={data.state === 'active' ? 'working' : undefined} />
