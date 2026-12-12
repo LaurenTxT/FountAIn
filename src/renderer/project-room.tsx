@@ -576,7 +576,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         selectedMemberId={memberPopoverId}
         onSelectMember={id => setMemberPopoverId(prev => (prev === id ? null : id))}
         onSpawnBranch={(memberId) => setBranchModal({ memberId: memberId || people.find(ready)?.id || people[0]?.id || '', name: `branch_${Date.now().toString(36).slice(-4)}`, goal: '' })}
-        onStartPlanning={fresh && !picking && people.filter(ready).length >= 2 ? () => { openPlanning(); setBoardOpen(true); setBoardView('plan'); } : undefined}
+        onStartPlanning={!live && !picking && people.filter(ready).length >= 2 ? () => { setPicking(true); setBoardOpen(true); setBoardView('plan'); } : undefined}
       />
       {memberPopoverId && (() => {
         const target = people.find(m => m.id === memberPopoverId);
@@ -684,7 +684,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
     return false;
   }
   function openPlanning() {
-    if (fresh && !picking) setPicking(true);
+    if (!live && !picking) setPicking(true);
     revealStep('[data-flow-next="kickoff"]');
   }
   const boardEmpty = fresh ? <>
