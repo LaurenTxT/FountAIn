@@ -77,13 +77,13 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
       sctx.fillRect(0, 0, spriteSize, spriteSize);
     }
 
-    const falling = Array.from({ length: 14 }, () => ({
+    const falling = Array.from({ length: 8 }, () => ({
       x: Math.random() * Math.max(120, w),
-      y: -Math.random() * Math.max(100, h),
-      vx: (Math.random() - 0.5) * 10,
-      vy: 20 + Math.random() * 40,
-      r: 3 + Math.random() * 4,
-      a: 0.55 + Math.random() * 0.4,
+      y: -Math.random() * Math.max(120, h),
+      vx: (Math.random() - 0.5) * 6,
+      vy: 8 + Math.random() * 14,
+      r: 3 + Math.random() * 3.5,
+      a: 0.5 + Math.random() * 0.4,
     }));
     const sparks: { x: number; y: number; vx: number; vy: number; r: number; a: number }[] = [];
     // Multi-scale luminous particle bed (dense tiny pearls + soft bokeh orbs)
@@ -136,29 +136,28 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
           ctx.drawImage(sprite, px - p.r, py - p.r, d, d);
         }
 
-        // 3. Gravity-accelerated falling light-streaks + impact sparkle bursts
+        // 3. Gentle gravity-accelerated falling orbs + impact sparkle bursts
         if (active && curProgress < 0.99) {
-          const gravity = 360;
+          const gravity = 110;
           for (const f of falling) {
             f.vy += gravity * dt;
             f.x += f.vx * dt;
             f.y += f.vy * dt;
             if (f.y >= fillY + 6) {
-              // Spawn 3 tiny additive sparkles on impact
-              for (let k = 0; k < 3; k++) {
+              for (let k = 0; k < 2; k++) {
                 sparks.push({
                   x: f.x,
                   y: fillY + 4,
-                  vx: (Math.random() - 0.5) * 64,
-                  vy: -(28 + Math.random() * 52),
-                  r: 2 + Math.random() * 2.5,
-                  a: 0.75,
+                  vx: (Math.random() - 0.5) * 38,
+                  vy: -(18 + Math.random() * 30),
+                  r: 2 + Math.random() * 2,
+                  a: 0.65,
                 });
               }
               f.x = Math.random() * w;
-              f.y = -10 - Math.random() * 40;
-              f.vx = (Math.random() - 0.5) * 10;
-              f.vy = 18 + Math.random() * 35;
+              f.y = -14 - Math.random() * 50;
+              f.vx = (Math.random() - 0.5) * 6;
+              f.vy = 8 + Math.random() * 14;
             }
             if (f.y > -12) {
               ctx.globalAlpha = f.a;
@@ -197,7 +196,7 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
   return <canvas ref={canvasRef} className="collab-particle-canvas" aria-hidden="true" />;
 }
 
-function GlowingConnectorCanvas({ mode, active }: { mode: 'top' | 'mid'; active: boolean }) {
+function GlowingConnectorCanvas({ mode, leftColor, rightColor, leftActive, rightActive }: { mode: 'top' | 'mid'; leftColor: string; rightColor: string; leftActive: boolean; rightActive: boolean }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -230,52 +229,53 @@ function GlowingConnectorCanvas({ mode, active }: { mode: 'top' | 'mid'; active:
 
     const tick = (now: number) => {
       ctx.clearRect(0, 0, w, h);
-      const lineColor = active ? '#60a5fa' : '#818cf8';
-      const speed = active ? 0.00085 : 0.00042;
-      const baseT = (now * speed) % 1;
 
-      const paths: [number, number][][] =
+      const branches: { pts: [number, number][]; color: string; active: boolean }[] =
         mode === 'top'
           ? [
-              [[w * 0.5, 0], [w * 0.5, h * 0.55], [w * 0.25, h * 0.45], [w * 0.25, h]],
-              [[w * 0.5, 0], [w * 0.5, h * 0.55], [w * 0.75, h * 0.45], [w * 0.75, h]],
+              { pts: [[w * 0.5, 0], [w * 0.5, h * 0.55], [w * 0.25, h * 0.45], [w * 0.25, h]], color: leftColor, active: leftActive },
+              { pts: [[w * 0.5, 0], [w * 0.5, h * 0.55], [w * 0.75, h * 0.45], [w * 0.75, h]], color: rightColor, active: rightActive },
             ]
           : [
-              [[w * 0.25, 0], [w * 0.25, h * 0.35], [w * 0.25, h * 0.65], [w * 0.25, h]],
-              [[w * 0.75, 0], [w * 0.75, h * 0.35], [w * 0.75, h * 0.65], [w * 0.75, h]],
+              { pts: [[w * 0.25, 0], [w * 0.25, h * 0.35], [w * 0.25, h * 0.65], [w * 0.25, h]], color: leftColor, active: leftActive },
+              { pts: [[w * 0.75, 0], [w * 0.75, h * 0.35], [w * 0.75, h * 0.65], [w * 0.75, h]], color: rightColor, active: rightActive },
             ];
 
-      // 1. Full-length brightly lit glowing wire
-      ctx.save();
-      ctx.strokeStyle = lineColor;
-      ctx.lineWidth = active ? 2 : 1.7;
-      ctx.shadowColor = lineColor;
-      ctx.shadowBlur = active ? 10 : 6;
-      ctx.globalAlpha = active ? 0.95 : 0.75;
-      for (const [p0, p1, p2, p3] of paths) {
+      // 1. Full-length brightly lit per-member-colored glowing wires
+      for (const b of branches) {
+        const [p0, p1, p2, p3] = b.pts;
+        ctx.save();
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = b.active ? 2 : 1.5;
+        ctx.shadowColor = b.color;
+        ctx.shadowBlur = b.active ? 9 : 5;
+        ctx.globalAlpha = b.active ? 0.92 : 0.55;
         ctx.beginPath();
         ctx.moveTo(p0[0], p0[1]);
         ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
         ctx.stroke();
+        ctx.restore();
       }
-      ctx.restore();
 
-      // 2. Perfectly round white-hot glowing particles shuttling continuously along each wire
+      // 2. Calm, slow-gliding round white-hot particles tinted with each branch's color
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const particleCount = mode === 'top' ? 3 : 2;
-      for (let pi = 0; pi < paths.length; pi++) {
-        const [p0, p1, p2, p3] = paths[pi];
+      const particleCount = mode === 'top' ? 2 : 1;
+      for (let pi = 0; pi < branches.length; pi++) {
+        const b = branches[pi];
+        const [p0, p1, p2, p3] = b.pts;
+        const speed = b.active ? 0.00028 : 0.00014;
+        const baseT = (now * speed) % 1;
         for (let k = 0; k < particleCount; k++) {
-          const t = (baseT + k / particleCount + pi * 0.18) % 1;
+          const t = (baseT + k / particleCount + pi * 0.35) % 1;
           const [x, y] = cubicAt(t, p0, p1, p2, p3);
-          const g = ctx.createRadialGradient(x, y, 0.4, x, y, 5.5);
+          const g = ctx.createRadialGradient(x, y, 0.4, x, y, 5.2);
           g.addColorStop(0, '#ffffff');
-          g.addColorStop(0.35, active ? '#7dd3fc' : '#c7d2fe');
-          g.addColorStop(1, 'rgba(96, 165, 250, 0)');
+          g.addColorStop(0.38, `${b.color}ee`);
+          g.addColorStop(1, `${b.color}00`);
           ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+          ctx.arc(x, y, 5.2, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -288,7 +288,7 @@ function GlowingConnectorCanvas({ mode, active }: { mode: 'top' | 'mid'; active:
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [mode, active]);
+  }, [mode, leftColor, rightColor, leftActive, rightActive]);
 
   return <canvas ref={ref} style={{ width: '100%', height: '100%', display: 'block' }} aria-hidden="true" />;
 }
@@ -487,9 +487,15 @@ export function HiveBoard({
         )}
       </div>
 
-      {/* Tree Connector (Full-bright glowing wires + round shuttling light particles) */}
+      {/* Tree Connector (Full-bright per-member colored wires + calm shuttling light particles) */}
       <div className="collab-tree-connector" aria-hidden="true">
-        <GlowingConnectorCanvas mode="top" active={totalRunning > 0} />
+        <GlowingConnectorCanvas
+          mode="top"
+          leftColor={allCards[0]?.member.color || '#818cf8'}
+          rightColor={allCards[1]?.member.color || '#f97316'}
+          leftActive={allCards[0]?.data.state === 'active'}
+          rightActive={allCards[1]?.data.state === 'active'}
+        />
       </div>
 
       {/* 2-Column Member & Subagent Cards Grid (All members including Coordinator!) */}
@@ -498,7 +504,13 @@ export function HiveBoard({
           <>
             {idx === 2 && (
               <div key="mid-conn" className="collab-mid-connector" aria-hidden="true">
-                <GlowingConnectorCanvas mode="mid" active={totalRunning > 0} />
+                <GlowingConnectorCanvas
+                  mode="mid"
+                  leftColor={allCards[2]?.member.color || '#38bdf8'}
+                  rightColor={allCards[3]?.member.color || '#6366f1'}
+                  leftActive={allCards[2]?.data.state === 'active'}
+                  rightActive={allCards[3]?.data.state === 'active'}
+                />
               </div>
             )}
             <div
