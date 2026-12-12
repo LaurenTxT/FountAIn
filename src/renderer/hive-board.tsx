@@ -60,134 +60,144 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    const falling = Array.from({ length: 16 }, () => ({
-      x: Math.random() * Math.max(100, w),
-      y: -Math.random() * Math.max(80, h * 0.6),
-      vx: (Math.random() - 0.5) * 18,
-      vy: 15 + Math.random() * 30,
-      r: 1.8 + Math.random() * 2.2,
-      bounces: 0,
-      a: 0.45 + Math.random() * 0.5,
+    // Pre-render a crisp 3D luminous orb sprite (white-hot specular core + rich color + soft bloom)
+    const spriteSize = 32;
+    const sprite = document.createElement('canvas');
+    sprite.width = spriteSize;
+    sprite.height = spriteSize;
+    const sctx = sprite.getContext('2d');
+    if (sctx) {
+      const half = spriteSize / 2;
+      const g = sctx.createRadialGradient(half - 2, half - 2, 0.5, half, half, half);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.22, `${color}f0`);
+      g.addColorStop(0.55, `${color}66`);
+      g.addColorStop(1, `${color}00`);
+      sctx.fillStyle = g;
+      sctx.fillRect(0, 0, spriteSize, spriteSize);
+    }
+
+    const falling = Array.from({ length: 14 }, () => ({
+      x: Math.random() * Math.max(120, w),
+      y: -Math.random() * Math.max(100, h),
+      vx: (Math.random() - 0.5) * 10,
+      vy: 20 + Math.random() * 40,
+      r: 3 + Math.random() * 4,
+      a: 0.55 + Math.random() * 0.4,
     }));
-    const ripples: { x: number; y: number; r: number; a: number }[] = [];
-    const settled = Array.from({ length: 44 }, () => ({
-      x: Math.random(),
-      ry: Math.random(),
-      r: 1.5 + Math.random() * 2.8,
-      phase: Math.random() * Math.PI * 2,
-      a: 0.22 + Math.random() * 0.45,
-    }));
+    const sparks: { x: number; y: number; vx: number; vy: number; r: number; a: number }[] = [];
+    // Multi-scale luminous particle bed (dense tiny pearls + soft bokeh orbs)
+    const bed = Array.from({ length: 110 }, (_, idx) => {
+      const bokeh = idx < 18;
+      return {
+        x: Math.random(),
+        // Bias density toward bottom for natural piled-up feel
+        ry: Math.pow(Math.random(), 0.72),
+        r: bokeh ? 8 + Math.random() * 10 : 2.2 + Math.random() * 4.5,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.6 + Math.random() * 1.1,
+        a: bokeh ? 0.14 + Math.random() * 0.14 : 0.3 + Math.random() * 0.55,
+      };
+    });
 
     let last = performance.now();
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const target = targetRef.current;
-      curProgress += (target - curProgress) * Math.min(1, dt * 4.5);
+      curProgress += (target - curProgress) * Math.min(1, dt * 4);
 
       ctx.clearRect(0, 0, w, h);
       if (curProgress > 0.005) {
         const fillH = h * curProgress;
         const fillY = h - fillH;
-        const t = now * 0.0022;
-        const waveAt = (x: number) => (curProgress >= 0.99 ? 0 : Math.sin(x * 0.03 + t) * 2.5);
+        const t = now * 0.0018;
 
-        const grad = ctx.createLinearGradient(0, fillY, 0, h);
-        grad.addColorStop(0, `${color}38`);
-        grad.addColorStop(0.25, `${color}26`);
-        grad.addColorStop(1, `${color}14`);
+        // 1. Soft feathered aurora under-glow (NO hard top line!)
+        const feather = Math.min(36, fillH * 0.55 + 14);
+        const grad = ctx.createLinearGradient(0, Math.max(0, fillY - feather), 0, h);
+        grad.addColorStop(0, `${color}00`);
+        grad.addColorStop(0.32, `${color}18`);
+        grad.addColorStop(0.75, `${color}28`);
+        grad.addColorStop(1, `${color}3a`);
         ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(0, h);
-        ctx.lineTo(0, fillY + waveAt(0));
-        for (let x = 16; x < w; x += 16) {
-          ctx.lineTo(x, fillY + waveAt(x));
-        }
-        ctx.lineTo(w, fillY + waveAt(w));
-        ctx.lineTo(w, h);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillRect(0, Math.max(0, fillY - feather), w, h - Math.max(0, fillY - feather));
 
-        if (curProgress < 0.99) {
-          ctx.strokeStyle = `${color}88`;
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(0, fillY + waveAt(0));
-          for (let x = 16; x < w; x += 16) {
-            ctx.lineTo(x, fillY + waveAt(x));
-          }
-          ctx.lineTo(w, fillY + waveAt(w));
-          ctx.stroke();
+        // 2. Additive-bloom 3D luminous particle sea
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const p of bed) {
+          const py = fillY + p.ry * fillH;
+          if (py > h + p.r) continue;
+          const px = p.x * w + Math.sin(t * p.speed + p.phase) * 3.5;
+          const edgeFade = Math.min(1, (py - fillY + 10) / 22);
+          ctx.globalAlpha = Math.max(0, p.a * edgeFade * (0.72 + 0.28 * Math.sin(t * 1.5 + p.phase)));
+          const d = p.r * 2;
+          ctx.drawImage(sprite, px - p.r, py - p.r, d, d);
         }
 
-        for (const p of settled) {
-          const py = fillY + 4 + p.ry * Math.max(0, fillH - 8);
-          if (py > h) continue;
-          const px = p.x * w + Math.sin(t + p.phase) * 3;
-          ctx.save();
-          ctx.globalAlpha = p.a * (0.75 + 0.25 * Math.sin(t * 1.4 + p.phase));
-          ctx.fillStyle = color;
-          ctx.shadowColor = color;
-          ctx.shadowBlur = 7;
-          ctx.beginPath();
-          ctx.arc(px, py, p.r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-
-        // Gravity-accelerated falling orbs with bounce + landing ripples
+        // 3. Gravity-accelerated falling light-streaks + impact sparkle bursts
         if (active && curProgress < 0.99) {
-          const gravity = 340;
+          const gravity = 360;
           for (const f of falling) {
             f.vy += gravity * dt;
             f.x += f.vx * dt;
             f.y += f.vy * dt;
-            const surfaceY = fillY + waveAt(f.x) - f.r;
-            if (f.y >= surfaceY) {
-              if (f.bounces === 0 && f.vy > 70) {
-                f.y = surfaceY;
-                f.vy = -f.vy * 0.34;
-                f.vx = (Math.random() - 0.5) * 42;
-                f.bounces = 1;
-                ripples.push({ x: f.x, y: fillY + waveAt(f.x), r: 2, a: 0.65 });
-              } else {
-                f.x = Math.random() * w;
-                f.y = -4 - Math.random() * 28;
-                f.vx = (Math.random() - 0.5) * 14;
-                f.vy = 10 + Math.random() * 25;
-                f.bounces = 0;
+            if (f.y >= fillY + 6) {
+              // Spawn 3 tiny additive sparkles on impact
+              for (let k = 0; k < 3; k++) {
+                sparks.push({
+                  x: f.x,
+                  y: fillY + 4,
+                  vx: (Math.random() - 0.5) * 64,
+                  vy: -(28 + Math.random() * 52),
+                  r: 2 + Math.random() * 2.5,
+                  a: 0.75,
+                });
               }
+              f.x = Math.random() * w;
+              f.y = -10 - Math.random() * 40;
+              f.vx = (Math.random() - 0.5) * 10;
+              f.vy = 18 + Math.random() * 35;
             }
-            if (f.y > -6) {
-              ctx.save();
-              ctx.globalAlpha = f.bounces > 0 ? f.a * 0.7 : f.a;
-              ctx.fillStyle = color;
-              ctx.shadowColor = color;
-              ctx.shadowBlur = 8;
+            if (f.y > -12) {
+              // Soft comet tail
+              const tailLen = Math.min(22, f.vy * 0.08);
+              const tg = ctx.createLinearGradient(f.x, f.y - tailLen, f.x, f.y);
+              tg.addColorStop(0, `${color}00`);
+              tg.addColorStop(1, `${color}aa`);
+              ctx.globalAlpha = f.a * 0.65;
+              ctx.strokeStyle = tg;
+              ctx.lineWidth = Math.max(1, f.r * 0.35);
+              ctx.lineCap = 'round';
               ctx.beginPath();
-              ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.restore();
+              ctx.moveTo(f.x, f.y - tailLen);
+              ctx.lineTo(f.x, f.y);
+              ctx.stroke();
+
+              // Luminous head orb
+              ctx.globalAlpha = f.a;
+              const d = f.r * 2;
+              ctx.drawImage(sprite, f.x - f.r, f.y - f.r, d, d);
             }
           }
-          for (let i = ripples.length - 1; i >= 0; i--) {
-            const rp = ripples[i];
-            rp.r += 26 * dt;
-            rp.a -= 1.4 * dt;
-            if (rp.a <= 0) {
-              ripples.splice(i, 1);
+
+          for (let i = sparks.length - 1; i >= 0; i--) {
+            const sp = sparks[i];
+            sp.vy += 180 * dt;
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+            sp.a -= 1.8 * dt;
+            if (sp.a <= 0) {
+              sparks.splice(i, 1);
               continue;
             }
-            ctx.save();
-            ctx.globalAlpha = rp.a;
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.35, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
+            ctx.globalAlpha = sp.a;
+            const d = sp.r * 2;
+            ctx.drawImage(sprite, sp.x - sp.r, sp.y - sp.r, d, d);
           }
         }
+        ctx.restore();
       }
       raf = requestAnimationFrame(tick);
     };
