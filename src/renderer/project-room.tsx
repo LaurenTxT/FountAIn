@@ -138,24 +138,67 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   const [sddOpen, setSddOpen] = useState<boolean | string>(false);
   const [sddSummary, setSddSummary] = useState<SddState | null>(null);
   const [gitStrip, setGitStrip] = useState<{ files: number; add: number; del: number; items: { path: string; added: number; deleted: number }[] } | null>(null);
+  const gitBaselineRef = useRef<{ projectId: string; map: Map<string, { added: number; deleted: number }> } | null>(null);
+  const latestGitRef = useRef<Map<string, { added: number; deleted: number }>>(new Map());
+  const prevRunningCountRef = useRef<number>(0);
   const [branchModal, setBranchModal] = useState<{ memberId: string; name: string; goal: string } | null>(null);
   const [branchBusy, setBranchBusy] = useState(false);
+  const projectRunningCount = snapshot.runs.filter(r => r.projectId === project.id && (r.status === 'running' || r.status === 'queued')).length;
+  useEffect(() => {
+    if (gitBaselineRef.current?.projectId !== project.id) {
+      gitBaselineRef.current = null;
+      latestGitRef.current = new Map();
+      prevRunningCountRef.current = projectRunningCount;
+      setGitStrip(null);
+    } else if (prevRunningCountRef.current === 0 && projectRunningCount > 0 && latestGitRef.current.size > 0) {
+      // New turn just started: advance baseline so we only show files changed in THIS turn.
+      gitBaselineRef.current = { projectId: project.id, map: new Map(latestGitRef.current) };
+      setGitStrip(null);
+    }
+    prevRunningCountRef.current = projectRunningCount;
+  }, [project.id, projectRunningCount]);
   useEffect(() => {
     let alive = true;
     void invoke<{ isRepo: boolean; files?: { path: string; added?: number; deleted?: number }[] }>('project.git.status', { projectId: project.id }, undefined, { background: true })
       .then((res) => {
         if (!alive || !res?.isRepo) { if (alive) setGitStrip(null); return; }
         const list = res.files ?? [];
+        const currentMap = new Map<string, { added: number; deleted: number }>();
+        for (const f of list) currentMap.set(f.path, { added: f.added ?? 0, deleted: f.deleted ?? 0 });
+        latestGitRef.current = currentMap;
+        if (!gitBaselineRef.current || gitBaselineRef.current.projectId !== project.id) {
+          gitBaselineRef.current = { projectId: project.id, map: new Map(currentMap) };
+          setGitStrip(null);
+          return;
+        }
+        const base = gitBaselineRef.current.map;
+        const deltaItems: { path: string; added: number; deleted: number }[] = [];
+        for (const [path, cur] of currentMap.entries()) {
+          const prev = base.get(path);
+          if (!prev) {
+            deltaItems.push({ path, added: cur.added, deleted: cur.deleted });
+          } else if (cur.added !== prev.added || cur.deleted !== prev.deleted) {
+            deltaItems.push({
+              path,
+              added: Math.max(0, cur.added - prev.added),
+              deleted: Math.max(0, cur.deleted - prev.deleted),
+            });
+          }
+        }
+        if (deltaItems.length === 0) {
+          setGitStrip(null);
+          return;
+        }
         setGitStrip({
-          files: list.length,
-          add: list.reduce((s, f) => s + (f.added ?? 0), 0),
-          del: list.reduce((s, f) => s + (f.deleted ?? 0), 0),
-          items: list.map((f) => ({ path: f.path, added: f.added ?? 0, deleted: f.deleted ?? 0 })),
+          files: deltaItems.length,
+          add: deltaItems.reduce((s, f) => s + f.added, 0),
+          del: deltaItems.reduce((s, f) => s + f.deleted, 0),
+          items: deltaItems,
         });
       })
       .catch(() => { if (alive) setGitStrip(null); });
     return () => { alive = false; };
-  }, [project.id, snapshot.runs.length, invoke]);
+  }, [project.id, snapshot.runs.length, projectRunningCount, invoke]);
   useEffect(() => {
     let alive = true;
     void invoke<SddState>('sdd.get', { projectId: project.id })
