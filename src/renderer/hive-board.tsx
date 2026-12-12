@@ -529,7 +529,16 @@ export function HiveBoard({
                 ? 'idle'
                 : 'off';
 
-    const activeStepCount = liveRuns.reduce((sum, r) => sum + events.filter((e) => e.runId === r.runId && (e.kind === 'tool' || e.kind === 'reasoning')).length, 0);
+    const activeStepCount = liveRuns.reduce((sum, r) => {
+      let steps = 0;
+      let deltaChars = 0;
+      for (const e of events) {
+        if (e.runId !== r.runId) continue;
+        if (e.kind === 'tool' || e.kind === 'reasoning') steps += 1;
+        else if (e.kind === 'delta' || e.kind === 'output') deltaChars += (e.text?.length ?? 0);
+      }
+      return sum + steps + deltaChars / 160;
+    }, 0);
     const liveStepProgress = 0.15 + 0.75 * (1 - Math.exp(-activeStepCount / 6));
     const progress = mine.length > 0
       ? Math.min(1, (doneCount + activeCount * liveStepProgress) / mine.length)
