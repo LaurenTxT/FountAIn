@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
-import { Crown, GitBranch, Plus } from 'lucide-react';
+import { Crown, Plus } from 'lucide-react';
 import type { Round, Task } from '../shared/project-flow';
 import type { Run, Session, TimelineEvent } from '../shared/types';
 import { Avatar, type TeamMember } from './members';
@@ -383,7 +383,7 @@ export function HiveBoard({
                 {center.name}
                 <small className="collab-coord-tag"><Crown size={11} /> Coordinator</small>
               </strong>
-              <span>{totalTasks > 0 ? `统筹 ${totalDone}/${totalTasks} 项任务完成` : `${center.product} · 项目总控`}</span>
+              {totalTasks > 0 && <span>统筹 {totalDone}/{totalTasks}</span>}
             </div>
           </div>
           <span className={`collab-badge state-${centerData.state}`}>{centerData.badge}</span>
@@ -447,7 +447,6 @@ export function HiveBoard({
                       {member.name}
                       {isLead && <Crown size={11} className="collab-mini-crown" />}
                     </strong>
-                    <span>{member.product}</span>
                   </div>
                 </div>
                 <div className="collab-card-actions">
@@ -466,7 +465,7 @@ export function HiveBoard({
                 </div>
               </div>
 
-              {data.subagents.length > 0 ? (
+              {data.subagents.length > 0 && (
                 <div className="collab-subagents">
                   {data.subagents.slice(0, 3).map((sub, i) => (
                     <div key={sub.id} className={`collab-sub-row tone-${sub.tone}`}>
@@ -476,8 +475,6 @@ export function HiveBoard({
                     </div>
                   ))}
                 </div>
-              ) : (
-                <p className="collab-idle-hint">待命中 · 点击开终端或点右上角 + 派生子 Agent</p>
               )}
             </div>
           </>
@@ -487,7 +484,6 @@ export function HiveBoard({
           <button type="button" className="collab-card collab-add-branch is-full-row" onClick={() => onSpawnBranch()}>
             <span className="collab-add-ico"><Plus size={15} /></span>
             <strong>挂新分叉子 Agent</strong>
-            <small><GitBranch size={11} /> 独立目录并行探索 · 沉淀 synthesis.md</small>
           </button>
         )}
       </div>
