@@ -666,6 +666,12 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     if (archived || !messages.length) return;
     const latest = messages.reduce((top, message) => message.at > top ? message.at : top, ''), before = newest.current;
     if (!before || latest > before) newest.current = latest;
+    const node = list.current;
+    const nearBottom = !node || (node.scrollHeight - node.scrollTop - node.clientHeight < 140);
+    if (nearBottom) {
+      pinned.current = true;
+      setUnseen(0);
+    }
     if (before && !pinned.current) {
       const arrived = messages.filter(message => message.at > before && message.author !== 'user' && !message.discussionControl).length;
       if (arrived) setUnseen(count => count + arrived);
@@ -1078,7 +1084,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     <div className="room-stage-layout">
     <div className="room-stage-main">
     <div className="room-messages-wrap">
-    <div className="room-messages" role="log" aria-label={surface?'圆桌消息':personal?personal.kind==='desk'?'个人工位消息':'个人汇报消息':project?'项目会议室消息':'茶歇室消息'} ref={list} onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80; if (pinned.current && !archived) { if (unseen) setUnseen(0); markSeen();acknowledge(); } if (node.scrollTop < 40 && hasMore && !loadingRef.current) void loadHistory(true); }}>
+    <div className="room-messages" role="log" aria-label={surface?'圆桌消息':personal?personal.kind==='desk'?'个人工位消息':'个人汇报消息':project?'项目会议室消息':'茶歇室消息'} ref={list} onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 140; if (pinned.current && !archived) { if (unseen) setUnseen(0); markSeen();acknowledge(); } if (node.scrollTop < 40 && hasMore && !loadingRef.current) void loadHistory(true); }}>
       {hasMore && <button type="button" className="button small quiet room-load-more" disabled={loading} onClick={() => void loadHistory(true)}>{loading ? '正在加载…' : '加载更早的消息'}</button>}
       {loading && !messages.length && <div className="room-system">正在加载历史…</div>}
       {!messages.length && !archived && project?.empty}
