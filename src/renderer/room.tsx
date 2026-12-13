@@ -565,25 +565,29 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   const [msgGitChanges, setMsgGitChanges] = useState<Map<string, { target: string; detail: string; added: number; deleted: number }[]>>(() => {
     try {
       const raw = localStorage.getItem('fountain.msgGitChanges');
-      if (raw) return new Map(JSON.parse(raw));
+      if (raw) {
+        const parsed = (JSON.parse(raw) as [string, { target: string; detail: string; added: number; deleted: number }[]][])
+          .filter(([, list]) => Array.isArray(list) && list.length > 0 && list.length <= 120);
+        return new Map(parsed);
+      }
     } catch {}
     return new Map();
   });
-  const gitBeforeRef = useRef<Map<string, Map<string, { added: number; deleted: number }>>>(new Map());
+  const gitBeforeRef = useRef<Map<string, Map<string, { added: number; deleted: number }> | 'loading'>>(new Map());
   const gitProjectId = roomId.startsWith('project:') ? roomId.slice(8) : undefined;
   useEffect(() => {
     if (!gitProjectId) return;
     const speakingIds = messages.filter(m => m.status === 'speaking' && m.author !== 'user').map(m => m.id);
     const newlyStarted = speakingIds.filter(id => !gitBeforeRef.current.has(id));
     if (newlyStarted.length > 0) {
-      for (const id of newlyStarted) gitBeforeRef.current.set(id, new Map());
+      for (const id of newlyStarted) gitBeforeRef.current.set(id, 'loading');
       void rawInvoke<{ isRepo: boolean; files?: { path: string; added?: number; deleted?: number }[] }>('project.git.status', { projectId: gitProjectId }, undefined, { background: true })
         .then(res => {
           if (!res?.isRepo) return;
           const snap = new Map<string, { added: number; deleted: number }>();
           for (const f of res.files ?? []) snap.set(f.path, { added: f.added ?? 0, deleted: f.deleted ?? 0 });
           for (const id of newlyStarted) {
-            if (gitBeforeRef.current.has(id)) gitBeforeRef.current.set(id, new Map(snap));
+            if (gitBeforeRef.current.get(id) === 'loading') gitBeforeRef.current.set(id, new Map(snap));
           }
         })
         .catch(() => {});
@@ -592,9 +596,12 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     if (finishedIds.length > 0) {
       const baselines = new Map<string, Map<string, { added: number; deleted: number }>>();
       for (const id of finishedIds) {
-        baselines.set(id, gitBeforeRef.current.get(id)!);
+        const snap = gitBeforeRef.current.get(id);
         gitBeforeRef.current.delete(id);
+        // Never diff against an unfinished 'loading' placeholder (prevents reporting entire repo!)
+        if (snap && snap !== 'loading') baselines.set(id, snap);
       }
+      if (baselines.size === 0) return;
       void rawInvoke<{ isRepo: boolean; files?: { path: string; added?: number; deleted?: number }[] }>('project.git.status', { projectId: gitProjectId }, undefined, { background: true })
         .then(res => {
           if (!res?.isRepo) return;
