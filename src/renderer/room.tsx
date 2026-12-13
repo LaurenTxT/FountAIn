@@ -1241,9 +1241,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             <GeneratedImages images={message.generatedImages} invoke={invoke} onEdit={!archived&&!state.active&&canGenerateImage?image=>setImageDialog({text:draft,draftVersion:composer.version,attachments:[image]}):undefined}/>
             {message.status === 'failed' && message.error && text && <small className="room-error">{message.error}</small>}
             {message.status !== 'speaking' && (() => {
-              const traceForMsg = runTraces.get(message.id) ?? [];
-              const didInvokeTool = traceForMsg.some(s => s.kind === 'edit' || s.kind === 'run' || (s.kind === 'tool' && s.label !== 'Thought'));
-              const gitFiles = didInvokeTool ? msgGitChanges.get(message.id) : undefined;
+              const gitFiles = msgGitChanges.get(message.id);
               let files: { target: string; detail?: string; added: number; deleted: number }[] = [];
               if (gitFiles && gitFiles.length > 0) {
                 files = gitFiles;
