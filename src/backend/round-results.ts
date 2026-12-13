@@ -175,8 +175,18 @@ export class RoundResultReader {
       return { root, relativePath, target, mode: 'reveal' as const, source: 'submitted' as const };
     }
     if (p.roundId !== undefined && !this.context(p).applied) throw new FlowError('NOT_APPLIED', '尚未确认写入项目，不能打开项目当前文件。');
-    const relativePath = scopePath(text(p.relativePath)), mode = p.mode;
+    const mode = p.mode;
     if (mode !== 'open' && mode !== 'reveal') throw new FlowError('INVALID_REQUEST', '打开方式无效。');
+    const rawRel = text(p.relativePath);
+    if (p.roundId === undefined && path.isAbsolute(rawRel)) {
+      const realTarget = await fs.realpath(rawRel);
+      const info = await fs.stat(realTarget);
+      if (info.isDirectory()) return { root: path.dirname(realTarget), relativePath: rawRel, target: realTarget, mode: 'folder' as const };
+      if (!info.isFile()) throw new FlowError('NOT_FILE', '请选择本机文件或文件夹。');
+      const openable = OPENABLE_DOCUMENT.test(realTarget);
+      return { root: path.dirname(realTarget), relativePath: rawRel, target: realTarget, mode: mode === 'open' && openable ? 'open' as const : 'reveal' as const };
+    }
+    const relativePath = scopePath(rawRel);
     const root = await fs.realpath(project.directory), target = resolveSafePath(root, relativePath);
     const info = await fs.stat(target);
     if (p.roundId === undefined && info.isDirectory()) return { root, relativePath, target, mode: 'folder' as const };
