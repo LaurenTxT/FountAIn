@@ -573,7 +573,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     } catch {}
     return new Map();
   });
-  const gitBeforeRef = useRef<Map<string, Map<string, { added: number; deleted: number }> | 'loading'>>(new Map());
+  const gitBeforeRef = useRef<Map<string, Map<string, { added: number; deleted: number; mtimeMs?: number; size?: number }> | 'loading'>>(new Map());
   const gitProjectId = roomId.startsWith('project:') ? roomId.slice(8) : undefined;
   useEffect(() => {
     if (!gitProjectId) return;
@@ -581,11 +581,15 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     const newlyStarted = speakingIds.filter(id => !gitBeforeRef.current.has(id));
     if (newlyStarted.length > 0) {
       for (const id of newlyStarted) gitBeforeRef.current.set(id, 'loading');
-      void rawInvoke<{ isRepo: boolean; files?: { path: string; added?: number; deleted?: number }[] }>('project.git.status', { projectId: gitProjectId }, undefined, { background: true })
+      void rawInvoke<{ isRepo: boolean; files?: { path: string; added?: number; deleted?: number }[]; fsSnapshot?: { path: string; mtimeMs: number; size: number }[] }>('project.git.status', { projectId: gitProjectId }, undefined, { background: true })
         .then(res => {
-          if (!res?.isRepo) return;
-          const snap = new Map<string, { added: number; deleted: number }>();
-          for (const f of res.files ?? []) snap.set(f.path, { added: f.added ?? 0, deleted: f.deleted ?? 0 });
+          if (!res) return;
+          const snap = new Map<string, { added: number; deleted: number; mtimeMs?: number; size?: number }>();
+          if (res.isRepo) {
+            for (const f of res.files ?? []) snap.set(f.path, { added: f.added ?? 0, deleted: f.deleted ?? 0 });
+          } else {
+            for (const f of res.fsSnapshot ?? []) snap.set(f.path, { added: 0, deleted: 0, mtimeMs: f.mtimeMs, size: f.size });
+          }
           for (const id of newlyStarted) {
             if (gitBeforeRef.current.get(id) === 'loading') gitBeforeRef.current.set(id, new Map(snap));
           }
@@ -594,36 +598,48 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     }
     const finishedIds = [...gitBeforeRef.current.keys()].filter(id => !speakingIds.includes(id));
     if (finishedIds.length > 0) {
-      const baselines = new Map<string, Map<string, { added: number; deleted: number }>>();
+      const baselines = new Map<string, Map<string, { added: number; deleted: number; mtimeMs?: number; size?: number }>>();
       for (const id of finishedIds) {
         const snap = gitBeforeRef.current.get(id);
         gitBeforeRef.current.delete(id);
-        // Never diff against an unfinished 'loading' placeholder (prevents reporting entire repo!)
         if (snap && snap !== 'loading') baselines.set(id, snap);
       }
       if (baselines.size === 0) return;
-      void rawInvoke<{ isRepo: boolean; files?: { path: string; added?: number; deleted?: number }[] }>('project.git.status', { projectId: gitProjectId }, undefined, { background: true })
+      void rawInvoke<{ isRepo: boolean; files?: { path: string; added?: number; deleted?: number }[]; fsSnapshot?: { path: string; mtimeMs: number; size: number }[] }>('project.git.status', { projectId: gitProjectId }, undefined, { background: true })
         .then(res => {
-          if (!res?.isRepo) return;
-          const cur = res.files ?? [];
+          if (!res) return;
           setMsgGitChanges(prev => {
             const next = new Map(prev);
             for (const [id, before] of baselines.entries()) {
               const changed: { target: string; detail: string; added: number; deleted: number }[] = [];
-              for (const f of cur) {
-                const a = f.added ?? 0;
-                const d = f.deleted ?? 0;
-                const b = before.get(f.path);
-                if (!b || a !== b.added || d !== b.deleted) {
-                  changed.push({
-                    target: f.path.replace(/\\/g, '/').split('/').filter(Boolean).pop() || f.path,
-                    detail: f.path,
-                    added: b ? Math.max(0, a - b.added) : a,
-                    deleted: b ? Math.max(0, d - b.deleted) : d,
-                  });
+              if (res.isRepo) {
+                for (const f of res.files ?? []) {
+                  const a = f.added ?? 0;
+                  const d = f.deleted ?? 0;
+                  const b = before.get(f.path);
+                  if (!b || a !== b.added || d !== b.deleted) {
+                    changed.push({
+                      target: f.path.replace(/\\/g, '/').split('/').filter(Boolean).pop() || f.path,
+                      detail: f.path,
+                      added: b ? Math.max(0, a - b.added) : a,
+                      deleted: b ? Math.max(0, d - b.deleted) : d,
+                    });
+                  }
+                }
+              } else {
+                for (const f of res.fsSnapshot ?? []) {
+                  const b = before.get(f.path);
+                  if (!b || f.mtimeMs !== b.mtimeMs || f.size !== b.size) {
+                    changed.push({
+                      target: f.path.replace(/\\/g, '/').split('/').filter(Boolean).pop() || f.path,
+                      detail: f.path,
+                      added: 0,
+                      deleted: 0,
+                    });
+                  }
                 }
               }
-              if (changed.length > 0) next.set(id, changed);
+              if (changed.length > 0 && changed.length <= 120) next.set(id, changed);
             }
             try {
               const entries = [...next.entries()].slice(-200);
@@ -1262,14 +1278,14 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               if (files.length === 0) return null;
               const totalAdd = files.reduce((s, f) => s + f.added, 0);
               const totalDel = files.reduce((s, f) => s + f.deleted, 0);
-              if (totalAdd === 0 && totalDel === 0) return null;
+              const hasLineCounts = totalAdd > 0 || totalDel > 0;
               return (
                 <details className="ag-msg-changes">
                   <summary className="ag-msg-changes-bar">
                     <span className="ag-msg-changes-left">
                       <span>{files.length} {files.length === 1 ? 'file' : 'files'} changed</span>
-                      <em className="add">+{totalAdd}</em>
-                      <em className="del">-{totalDel}</em>
+                      {hasLineCounts && <em className="add">+{totalAdd}</em>}
+                      {hasLineCounts && <em className="del">-{totalDel}</em>}
                       <span className="ag-msg-changes-chev" aria-hidden="true">›</span>
                     </span>
                     <button

@@ -58,6 +58,7 @@ export interface ProjectGitStatus {
   totalDeleted: number;
   headShort?: string;
   headMessage?: string;
+  fsSnapshot?: { path: string; mtimeMs: number; size: number }[];
 }
 
 export interface ProjectGitDiffResult {

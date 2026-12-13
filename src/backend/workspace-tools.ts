@@ -116,6 +116,27 @@ export class WorkspaceToolsController {
     const cwd = project.directory;
     const probe = await runGit(cwd, ['rev-parse', '--is-inside-work-tree']);
     if (probe.code !== 0 || probe.stdout.trim() !== 'true') {
+      const fsSnapshot: { path: string; mtimeMs: number; size: number }[] = [];
+      const walk = async (dir: string, relBase: string, depth: number) => {
+        if (depth > 5 || fsSnapshot.length >= 2500) return;
+        let entries: { name: string; isDirectory(): boolean; isFile(): boolean }[];
+        try { entries = await readdir(dir, { withFileTypes: true }); } catch { return; }
+        for (const ent of entries) {
+          if (fsSnapshot.length >= 2500) break;
+          if (TREE_EXCLUDED.has(ent.name) || ent.name.startsWith('.')) continue;
+          const rel = relBase ? `${relBase}/${ent.name}` : ent.name;
+          const full = path.join(dir, ent.name);
+          if (ent.isDirectory()) {
+            await walk(full, rel, depth + 1);
+          } else if (ent.isFile()) {
+            try {
+              const st = await stat(full);
+              fsSnapshot.push({ path: rel, mtimeMs: Math.round(st.mtimeMs), size: st.size });
+            } catch {}
+          }
+        }
+      };
+      await walk(cwd, '', 0);
       return {
         isRepo: false,
         branch: '',
@@ -125,6 +146,7 @@ export class WorkspaceToolsController {
         files: [],
         totalAdded: 0,
         totalDeleted: 0,
+        fsSnapshot,
       };
     }
 
