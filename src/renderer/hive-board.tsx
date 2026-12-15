@@ -548,7 +548,7 @@ export function HiveBoard({
             <div className="collab-name-col">
               <strong>
                 {center.name}
-                <small className="collab-coord-tag"><Crown size={11} /> Coordinator</small>
+                <small className="collab-coord-tag" title="Coordinator" aria-label="Coordinator"><Crown size={12} /></small>
               </strong>
               {totalTasks > 0 && <span>统筹 {totalDone}/{totalTasks}</span>}
             </div>

@@ -308,9 +308,9 @@
 .collab-coord-tag {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
   margin-left: 6px;
-  padding: 1px 6px;
+  padding: 3px;
   border-radius: 999px;
   background: color-mix(in srgb, #f5b942 15%, transparent);
   color: #f5b942;
