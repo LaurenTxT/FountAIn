@@ -33,6 +33,8 @@ interface DiscussionHost {
   copyMaterials?(files:string[], current:()=>boolean):Promise<{copied:string[];existing:string[]}>;
   canAutoKickoff?():boolean;
   startFlow?(leadMemberId:string, input:{topic?:string;reason?:string}, current:()=>boolean):Promise<{started:boolean;note:string}>;
+  spawnBranches?(authorId:string, branches:{memberId?:string;name?:string;goal:string}[], current:()=>boolean):Promise<{note?:string}>;
+  startFanout?(authorId:string, input:{goal:string;memberIds?:string[]}, current:()=>boolean):Promise<{note?:string}>;
   interruptAndWait?():Promise<unknown>;
   warning?(runId:string,text:string):void;
   pausePendingHands?(): void;
@@ -657,7 +659,7 @@ ${JSON.stringify(context)}`;
     const briefReminder = files ? ' 若项目目录包含 ROOM_BRIEF.md / HANDOFF.md 且你是本房间 Leader（或推进了阶段进展），每当取得阶段性进展、关键决策变更或用户完成重要收口时，必须主动同步更新 ROOM_BRIEF.md 门牌并追加 HANDOFF.md，不要只口头汇报而忘了更新门牌。' : '';
     const askFirstRule = '【先问清单与一次问清】仅在涉及删数据、停服、花钱、对外发消息、改方向/范围、动密钥权限，或查完现状仍定不了的关键分歧时才用 ask_user 打断用户；其余不挡路的细节直接做完。真要问用户时，先把不依赖该决定的部分做完，再一次说清：要定什么、你推荐哪个选项（可用「推荐：…」标出）、以及各选项的后果；汇报先说结论与用户能看到的变化，少堆黑话和排查流水账。';
     const peerDebateRule = files
-      ? '【团队互辩与副本先行】当用户让多名成员一起讨论时，直接互相回应、质疑或补充彼此的观点来收敛共识，不要轮流对着用户客套写长篇建议报告；只要方向基本清晰、无需用户拍板，不要一直停留在口头空谈，优先在独立副本或分叉目录（如 01_Drafts_and_Code/branches/<分叉名>/，并沉淀 synthesis.md）里直接动手做最小原型并实测，用测出来的真实问题驱动后续迭代（严禁直接覆盖正式定稿文件）。【工作台入口认知】FountAIn 右侧工作台提供「工坊 → 并行盲写比稿 (⇧F)」「工坊 → SDD 双盲规范」「工作 → 挂新分叉子 Agent」和「方案进度 → 立项/起草方案」入口；当任务适合多人独立副本比稿、规范先行或正式分轮推进时，你可以直接先在分叉副本里动手验证，或在回复末尾顺手提醒用户点对应入口一键启动。'
+      ? '【团队互辩与副本先行】当用户让多名成员一起讨论时，直接互相回应、质疑或补充彼此的观点来收敛共识，不要轮流对着用户客套写长篇建议报告；只要方向基本清晰、无需用户拍板，不要一直停留在口头空谈，优先在独立副本或分叉目录（如 01_Drafts_and_Code/branches/<分叉名>/，并沉淀 synthesis.md）里直接动手做最小原型并实测，用测出来的真实问题驱动后续迭代（严禁直接覆盖正式定稿文件）。【工作台后端直调入口】你可以直接在发言 JSON 中调用后端工作台能力（无需用户手动点按钮）：1）附带 spawnBranches:[{memberId:"成员ID",name:"分叉名",goal:"探索与实测目标"}] 立即在后台拉起并行分叉子 Agent；2）附带 startFanout:{goal:"盲写比稿目标",memberIds:["成员ID1","成员ID2"]} 立即拉起多人独立副本盲写比稿；3）附带 proposeKickoff:{topic,reason} 发起正式立项。'
       : '【团队互辩】当用户让多名成员一起讨论时，直接互相回应、质疑或补充彼此的具体观点来收敛共识，不要每个人都轮流对着用户客套提一长串建议。';
     const toolRule = files
       ? `可以直接读写项目目录 ${files} 中的相关文件并自动执行命令；修改或运行前先核实现状，优先增量/局部验证（例如只跑改动的单元格或单张图并用 ![说明](路径.png) 展示给用户确认），避免在单轮内反复重跑耗时全量流程或静默死磕超过 2–3 次重试。【关键铁律】1）严禁空口预告：输出最终 JSON 即代表本轮结束，系统不会在你发言后再自动执行工具；凡是要修改文件、运行脚本或渲染图表，必须在本轮输出 JSON 之前先用工具真正做完，再把已完成的结果写进 body，绝不说“我这就去改”却不执行；2）先汇报再行动、遇难点先请示：若用户在催问进度（如“干咋样了”“做完了吗”），先直接用文字简明汇报现状，不要一言不发先跑一堆耗时命令；遇到重大难点、歧义或连续失败 2 次，立刻停下向用户请示确认；3）严禁一次性整份读入大文件或吐出超长输出：遇到 PDF、数据表、日志、长源码或大文件，必须分段读取、限制返回行数或用脚本提取关键摘要，防止单次工具输出撑爆上下文导致压缩死循环。${peerDebateRule}${askFirstRule}${briefReminder}`
@@ -977,7 +979,7 @@ ${JSON.stringify(payload)}`;
       let materialReceipt = '';
       try {
         const currentTurn=()=>{const latest=this.get();return Boolean(this.host.alive()&&latest?.id===id&&latest.revision===revision&&latest.phase==='talking'&&latest.members.includes(author)&&!latest.stoppedMembers?.includes(author));};
-        if (currentTurn() && !this.casual(d) && (reply.materialSearch || reply.copyMaterials?.length || reply.proposeKickoff)) {
+        if (currentTurn() && !this.casual(d) && (reply.materialSearch || reply.copyMaterials?.length || reply.proposeKickoff || reply.spawnBranches?.length || reply.startFanout)) {
           const receipt: string[]=[];
           try {
             if(reply.materialSearch) {
@@ -993,6 +995,14 @@ ${JSON.stringify(payload)}`;
             if(reply.proposeKickoff && this.host.startFlow) {
               const kickoff=await this.host.startFlow(author,reply.proposeKickoff,currentTurn);
               if(kickoff.note)receipt.push(kickoff.note);
+            }
+            if(reply.spawnBranches?.length && this.host.spawnBranches) {
+              const res=await this.host.spawnBranches(author,reply.spawnBranches,currentTurn);
+              if(res.note)receipt.push(res.note);
+            }
+            if(reply.startFanout && this.host.startFanout) {
+              const res=await this.host.startFanout(author,reply.startFanout,currentTurn);
+              if(res.note)receipt.push(res.note);
             }
           } catch(error){receipt.push('本轮操作未完成：'+(error as Error).message);}
           if(receipt.length)materialReceipt='\n\n'+receipt.join('\n');

@@ -58,6 +58,8 @@ export interface DiscussionReply {
   questions?: { to: string; text: string }[]; answers?: string[];
   materialSearch?: string; copyMaterials?: string[];
   proposeKickoff?: { topic?: string; reason?: string; method?: 'sdd' };
+  spawnBranches?: { memberId?: string; name?: string; goal: string }[];
+  startFanout?: { goal: string; memberIds?: string[] };
   casualStall?: string;
   /** Internal diagnostics, never copied from model-supplied fields. */
   formatWarnings?: string[]; reviewQuestions?: boolean;
@@ -69,7 +71,7 @@ export const DISCUSSION_LABELS: Record<DiscussionPhase, string> = {
 };
 export function parseDiscussionReply(text: string, turn: string, revision: number): DiscussionReply {
   const value = discussionObject(text);
-  const keys = ['version','turn','revision','action','body','replyTo','next','proposalId','questions','answers','emoji','materialSearch','copyMaterials','proposeKickoff','casualStall'];
+  const keys = ['version','turn','revision','action','body','replyTo','next','proposalId','questions','answers','emoji','materialSearch','copyMaterials','proposeKickoff','spawnBranches','startFanout','casualStall'];
   const vote = value.action === 'accept' || value.action === 'reject';
   let unverifiedVote = false;
   const warnings: string[] = [];
@@ -127,6 +129,28 @@ export function parseDiscussionReply(text: string, turn: string, revision: numbe
       else warn('已忽略空的立项提议。');
     } else {
       warn('已忽略无效的立项提议。');
+    }
+  }
+  if (value.spawnBranches !== undefined) {
+    if (value.action === 'speak' && value.turn === turn && value.revision === revision && Array.isArray(value.spawnBranches)) {
+      const items = value.spawnBranches
+        .filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'))
+        .map(x => ({
+          ...(typeof x.memberId === 'string' && x.memberId.trim() ? { memberId: x.memberId.trim() } : {}),
+          ...(typeof x.name === 'string' && x.name.trim() ? { name: x.name.trim().slice(0, 60) } : {}),
+          goal: typeof x.goal === 'string' ? x.goal.trim().slice(0, 1200) : '',
+        }))
+        .filter(x => x.goal.length > 0)
+        .slice(0, 4);
+      if (items.length > 0) reply.spawnBranches = items;
+    }
+  }
+  if (value.startFanout !== undefined) {
+    if (value.action === 'speak' && value.turn === turn && value.revision === revision && value.startFanout && typeof value.startFanout === 'object' && !Array.isArray(value.startFanout)) {
+      const raw = value.startFanout as Record<string, unknown>;
+      const goal = typeof raw.goal === 'string' ? raw.goal.trim().slice(0, 1200) : '';
+      const memberIds = Array.isArray(raw.memberIds) ? raw.memberIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0) : undefined;
+      if (goal) reply.startFanout = { goal, ...(memberIds?.length ? { memberIds } : {}) };
     }
   }
   if (reply.action === 'react') {

@@ -963,6 +963,29 @@ export class Engine {
         canAutoKickoff: () => this.canAutoKickoffProject(roomId.slice(8)),
         startFlow: (leadMemberId:string, input:{topic?:string;reason?:string}, current:()=>boolean) =>
           this.autoKickoffProject(roomId.slice(8),leadMemberId,input,current),
+        spawnBranches: async (authorId:string, branches:{memberId?:string;name?:string;goal:string}[], current:()=>boolean) => {
+          if (!current()) return {};
+          const pid = roomId.slice(8);
+          const launched: string[] = [];
+          for (const b of branches.slice(0, 4)) {
+            const target = this.store.members().find(m => m.id === (b.memberId || authorId)) ?? this.store.members().find(m => m.id === authorId);
+            if (!target) continue;
+            const cleanName = (b.name || `branch_${Date.now().toString(36).slice(-4)}`).replace(/[^a-zA-Z0-9_-]+/g, '_');
+            const branchDir = `01_Drafts_and_Code/branches/${cleanName}`;
+            const sess = this.createSession(pid, target.executor, `[分叉 ${cleanName}] ${b.goal.slice(0, 32)}`, true, target.id);
+            const prompt = `[分叉 ${cleanName}] ${b.goal}\n请在本分叉独立目录 ${branchDir}/ 内完成探索与实测，将过程归档到 ${branchDir}/dialogue.md，并将核心结论沉淀到 ${branchDir}/synthesis.md。`;
+            void this.send(sess.id, prompt, 'message').catch(() => {});
+            launched.push(`${target.name}（${cleanName}）`);
+          }
+          return launched.length ? { note: `已自动拉起并行分叉子 Agent：${launched.join('、')}（可在右侧「工作」画布实时查看）。` } : {};
+        },
+        startFanout: async (_authorId:string, input:{goal:string;memberIds?:string[]}, current:()=>boolean) => {
+          if (!current()) return {};
+          const pid = roomId.slice(8);
+          const mids = input.memberIds?.length ? input.memberIds : this.store.members().filter(m => this.providers.some(p => p.id === m.executor && p.available)).slice(0, 3).map(m => m.id);
+          await this.workspaceTools.startFanout({ projectId: pid, prompt: input.goal, memberIds: mids });
+          return { note: `已自动启动「并行盲写比稿」（可在右侧「工坊」查看各副本进度与 Diff）。` };
+        },
       } : {}),
       available: (member) =>
         this.providers.some((p) => p.id === member.executor && p.available),
