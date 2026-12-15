@@ -1304,10 +1304,12 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                     {files.map(f => (
                       <div key={f.target} className="ag-msg-changes-row">
                         <span className="ag-msg-changes-file" title={f.detail}>{f.target}</span>
-                        <span className="ag-trace-diff">
-                          <em className="add">+{f.added}</em>
-                          <em className="del">-{f.deleted}</em>
-                        </span>
+                        {(f.added > 0 || f.deleted > 0) && (
+                          <span className="ag-trace-diff">
+                            <em className="add">+{f.added}</em>
+                            <em className="del">-{f.deleted}</em>
+                          </span>
+                        )}
                       </div>
                     ))}
                   </div>
