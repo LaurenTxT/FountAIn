@@ -9,6 +9,7 @@ import type {MemberReportPage} from '../shared/project-workbench';
 import './project-workbench.css';
 import { isConversationSession } from '../shared/session-classification';
 import { idleActivity } from './life-status';
+import { findNewerModelInFamily } from '../shared/model-updates';
 import { unwrapProjectFlowReply } from '../shared/project-flow';
 import { AttentionEntry } from './attention';
 import type { AttentionItem } from '../shared/attention';
@@ -388,6 +389,46 @@ export default function App() {
             <span className="roster-text"><span className="roster-name"><strong>{member.name}</strong><QuotaBadge provider={member.executor} quota={snapshot.quotas?.[member.executor]} shared={sharedUsageFor(hudUsage, member.id, snapshot.settings.claudeAuthMode === 'api')}/></span><small title={status.text}>{status.text}</small></span>
           </button><span className="roster-actions">{running&&<button type="button" className="icon-button roster-member-stop" aria-label={'中止 '+member.name} title={'中止 '+member.name+' 当前所有运行'} disabled={memberStopping||!snapshot.backendReady} onClick={()=>void prepareMemberStop(id)}><StopCircle size={14}/></button>}<button type="button" className={`icon-button roster-desk ${deskNews?'has-news':''}`} aria-label={member.name+' 的工位'} aria-current={deskOpen?'page':undefined} title={member.name+' 的工位：单独聊天'} onClick={()=>openDesk(id)}><Laptop size={15}/>{deskNews&&<span className="unread-dot" aria-label="工位有新结果或待回应"/>}</button></span></div>;
         })}
+        {(() => {
+          const upgrades = team.members
+            .filter(m => !m.card.cardHidden)
+            .map(m => {
+              const info = snapshot.providers.find(p => p.id === m.executor);
+              const cur = (m.card.model || (snapshot.settings.models as Record<string, string | undefined>)?.[m.executor] || '').trim();
+              const newer = findNewerModelInFamily(cur, info?.modelOptions);
+              return newer ? { member: m, current: cur, next: newer } : null;
+            })
+            .filter((x): x is NonNullable<typeof x> => Boolean(x));
+          if (upgrades.length === 0) return null;
+          return (
+            <div className="sidebar-model-upgrades" style={{ display: 'flex', flexDirection: 'column', gap: 6, margin: '6px 0 4px' }}>
+              {upgrades.map(u => (
+                <div key={u.member.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, padding: '6px 9px', borderRadius: 8, background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', border: '1px solid color-mix(in srgb, var(--accent) 38%, var(--line))', fontSize: 11.5 }}>
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--ink)' }} title={`${u.member.name}：${u.current} → ${u.next.id}`}>
+                    新模型：{u.member.name} → <strong>{u.next.id}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="button small primary"
+                    style={{ flexShrink: 0, padding: '2px 8px', fontSize: 11 }}
+                    onClick={() => {
+                      const nextModels = { ...snapshot.settings.models, [u.member.executor]: u.next.id };
+                      void invoke('settings.save', { models: nextModels }, `${u.member.name} 已升级至 ${u.next.id}`)
+                        .then(() => {
+                          if (u.member.card.model) {
+                            return invoke('member.update', { memberId: u.member.id, patch: { model: u.next.id } });
+                          }
+                        })
+                        .catch(() => {});
+                    }}
+                  >
+                    升级
+                  </button>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
         {(() => {
           const qq = snapshot.qqBridge;
           const qqCfg = snapshot.settings.qqBridge;
