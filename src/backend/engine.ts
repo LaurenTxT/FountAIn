@@ -4136,6 +4136,10 @@ export class Engine {
         if (!info?.isDirectory())
           throw new Error("找不到这个文件夹，请检查路径");
         const project = this.projectTree.create(directory, params);
+        // Auto-initialize Git for non-Git project folders so per-turn +A -B diffs and Review work immediately
+        void this.workspaceTools.gitStatus(project.id).then((st) => {
+          if (!st.isRepo) return this.workspaceTools.gitInit(project.id);
+        }).catch(() => {});
         this.broadcast();
         return project;
       }
