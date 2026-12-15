@@ -243,10 +243,10 @@ test('natural language model switching overrides tier routing cleanly', () => {
   assert.equal(fable.model, 'fable');
 
   const astra = applyCostModeToConfig({ ...base, model: 'gpt-6.2-sol' }, { executor: 'codex', costMode: 'economy' }, classifyCostTier({ isCasualRoom: true, promptText: 'GPT 换 astra 看看' }));
-  assert.equal(astra.model, 'gpt-6.2-astra');
+  assert.equal(astra.model, 'gpt-6.3-astra');
 
   const directAstra = applyCostModeToConfig({ ...base, model: 'gpt-6.2-sol' }, { executor: 'codex', costMode: 'economy' }, classifyCostTier({ isCasualRoom: true, isMeeting: true, promptText: '@ChatGPT astra做个全量检查' }));
-  assert.equal(directAstra.model, 'gpt-6.2-astra');
+  assert.equal(directAstra.model, 'gpt-6.3-astra');
 
   // Comparison / multi-model discussion should NOT hijack model routing
   const compareGpt = applyCostModeToConfig({ ...base, model: 'gpt-6.2-astra' }, { executor: 'codex', costMode: 'economy' }, classifyCostTier({ isCasualRoom: true, promptText: 'astra 和 sol 哪个写代码强？' }));

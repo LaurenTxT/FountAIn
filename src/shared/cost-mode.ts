@@ -148,7 +148,8 @@ export function parseExplicitModelOverride(
     );
   } else if (exec === 'codex') {
     specs.push(
-      { model: 'gpt-6.2-astra', effort: effortHint, regex: /(?<![A-Za-z0-9_-])(?:gpt[\s-]*6\.2[\s-]*)?astra(?![A-Za-z0-9_-])/gi },
+      { model: 'gpt-6.2-astra', effort: effortHint, regex: /(?<![A-Za-z0-9_-])(?:gpt[\s-]*)?6\.2[\s-]*astra(?![A-Za-z0-9_-])/gi },
+      { model: 'gpt-6.3-astra', effort: effortHint, regex: /(?<![A-Za-z0-9_-])(?:(?:gpt[\s-]*)?6\.3[\s-]*)?astra(?![A-Za-z0-9_-])/gi },
       { model: 'gpt-6.2-sol', effort: effortHint, regex: /(?<![A-Za-z0-9_-])(?:gpt[\s-]*6\.2[\s-]*)?sol(?![A-Za-z0-9_-])/gi },
       { model: 'gpt-6.1-terra', effort: effortHint, regex: /(?<![A-Za-z0-9_-])(?:gpt[\s-]*6\.1[\s-]*)?terra(?![A-Za-z0-9_-])/gi },
       { model: 'gpt-6-luna', effort: effortHint, regex: /(?<![A-Za-z0-9_-])(?:gpt[\s-]*6[\s-]*)?luna(?![A-Za-z0-9_-])/gi },
@@ -260,7 +261,7 @@ export function resolveTierModel(
     return overrides?.largeEngineering && !overrides.escalated ? 'fable' : 'opus';
   }
   if (executor === 'codex') {
-    if (overrides?.escalated) return raw && lower.includes('astra') ? raw : 'gpt-6.2-astra';
+    if (overrides?.escalated) return raw && lower.includes('astra') ? raw : 'gpt-6.3-astra';
     return 'gpt-6.2-sol';
   }
   if (executor === 'dsh' || executor === 'deepseek') return 'deepseek-v4-pro';

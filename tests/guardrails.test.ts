@@ -45,7 +45,7 @@ test('Guardrail: review round-1 uses gpt-6.2-sol for Codex and escalates to gpt-
     { executor: 'codex', costMode: 'economy' },
     classifyCostTier({ isCasualRoom: false, purpose: 'flow-review', isRetry: true }),
   );
-  assert.equal(round2.model, 'gpt-6.2-astra');
+  assert.equal(round2.model, 'gpt-6.3-astra');
   assert.equal(round2.effort, 'medium');
 });
 
