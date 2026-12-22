@@ -686,17 +686,61 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
     if (!live && !picking) setPicking(true);
     revealStep('[data-flow-next="kickoff"]');
   }
-  const boardEmpty = fresh ? <>
-    <span>{picking ? '请选择本段工作的负责人。' : canStartPlanning ? '立项并确认方案后，任务会出现在这里。' : '请先连接至少两位成员，再起草方案。'}</span>
-    <button type="button" className="button small secondary" disabled={busy || !canStartPlanning} onClick={openPlanning}>{picking ? '选择负责人' : '立项 / 起草方案'}</button>
-  </> : live && plan?.status === 'awaiting_confirmation' ? <>
-    <span>方案已起草，确认后显示任务清单。</span>
-    <button type="button" className="button small secondary" onClick={() => revealStep('[data-flow-next="plan"]')}>查看并确认方案</button>
-  </> : live && flow?.status === 'planning' ? <>
-    <span>{flow.dispatchMode === 'running' ? '正在起草方案。' : '方案起草已暂停。'}</span>
-    <button type="button" className="button small secondary" onClick={() => revealStep(blocked.length ? '[data-flow-next="blocked"]' : '[data-flow-next="planning"]')}>查看起草进度</button>
-  </> : live ? <span>当前方案暂无可显示的任务轮次。</span>
-    : <span>这一段工作已结束，暂无任务清单。</span>;
+  const boardEmpty = fresh ? (
+    <div className="board-empty-card tone-accent">
+      <div className="board-empty-icon"><Sparkles size={18} /></div>
+      <div className="board-empty-copy">
+        <strong>{picking ? '选择本段负责人' : canStartPlanning ? '尚未立项' : '等待成员就绪'}</strong>
+        <p>{picking ? '请为本段工作指定一位负责人。' : canStartPlanning ? '立项并确认方案后，任务会出现在这里。' : '先连接至少两位成员，再起草方案。'}</p>
+      </div>
+      <button type="button" className="board-empty-btn" disabled={busy || !canStartPlanning} onClick={openPlanning}>
+        <span>{picking ? '选择负责人' : '立项 / 起草方案'}</span>
+        <ChevronRight size={14} />
+      </button>
+    </div>
+  ) : live && plan?.status === 'awaiting_confirmation' ? (
+    <div className="board-empty-card tone-ok">
+      <div className="board-empty-icon"><CheckCircle2 size={18} /></div>
+      <div className="board-empty-copy">
+        <strong>方案已就绪</strong>
+        <p>确认后将自动展开任务清单。</p>
+      </div>
+      <button type="button" className="board-empty-btn" onClick={() => revealStep('[data-flow-next="plan"]')}>
+        <span>查看并确认方案</span>
+        <ChevronRight size={14} />
+      </button>
+    </div>
+  ) : live && flow?.status === 'planning' ? (
+    <div className={`board-empty-card ${flow.dispatchMode === 'running' ? 'tone-accent is-live' : 'tone-warn'}`}>
+      <div className="board-empty-icon">
+        {flow.dispatchMode === 'running' ? <LoaderCircle size={18} className="spin" /> : <Pause size={18} />}
+      </div>
+      <div className="board-empty-copy">
+        <strong>{flow.dispatchMode === 'running' ? '正在起草方案' : '方案起草已暂停'}</strong>
+        <p>{flow.dispatchMode === 'running' ? '完成后会在这里显示任务清单。' : '随时可以继续推进或查看进度。'}</p>
+      </div>
+      <button type="button" className="board-empty-btn" onClick={() => revealStep(blocked.length ? '[data-flow-next="blocked"]' : '[data-flow-next="planning"]')}>
+        <span>查看起草进度</span>
+        <ChevronRight size={14} />
+      </button>
+    </div>
+  ) : live ? (
+    <div className="board-empty-card tone-muted">
+      <div className="board-empty-icon"><LayoutList size={18} /></div>
+      <div className="board-empty-copy">
+        <strong>暂无任务轮次</strong>
+        <p>当前方案还没有可显示的任务。</p>
+      </div>
+    </div>
+  ) : (
+    <div className="board-empty-card tone-muted">
+      <div className="board-empty-icon"><CheckCircle2 size={18} /></div>
+      <div className="board-empty-copy">
+        <strong>本段工作已结束</strong>
+        <p>暂无任务清单。</p>
+      </div>
+    </div>
+  );
 
   const dock = null;
   const anyBranchOrRunActive =
@@ -1376,7 +1420,7 @@ function Board(props: BoardProps & { focusedTask?: { task: Task; nonce: number }
     setTaskId(props.focusedTask.task.id);
   }, [props.focusedTask]);
   if (!rounds.length) return <aside className="board board-compact-empty" aria-label="任务清单">
-    <div className="board-empty"><div>{props.emptyContent}</div></div>
+    <div className="board-empty">{props.emptyContent}</div>
   </aside>;
   const inRound = tasks.filter(item => item.roundId === shown?.id);
   const doneInRound = inRound.filter(item => ['review_passed', 'review_skipped', 'integrated', 'accepted'].includes(item.status)).length;
