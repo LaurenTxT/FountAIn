@@ -50,8 +50,9 @@
 .progress-kpi span { font-size: var(--fs-xs); color: var(--ink-3); }
 
 /* ───────────── Right Side Workspace (T3 / Orca / Linear style) ───────────── */
-.side-workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
-.side-workspace > .board { flex: 1; min-height: 0; }
+.side-workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding-right: 2px; }
+.plan-progress-items { flex: 0 0 auto; }
+.side-workspace > .board { flex: 1 0 auto; min-height: 0; }
 .side-summary-stack { display: flex; flex-direction: column; gap: 7px; flex: none; }
 .side-alerts { display: flex; flex-direction: column; gap: 5px; }
 .side-alert-pill { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--warn) 42%, var(--line)); background: var(--warn-soft); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; text-align: left; transition: transform .12s var(--ease), background .15s; }
