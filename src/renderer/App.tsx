@@ -703,7 +703,7 @@ function WindowTitleBar({ invoke }: { invoke: Invoke }) {
     return () => document.body.classList.remove('is-fullscreen');
   }, [winState.fullScreen]);
   if (winState.fullScreen) return null;
-  const run = (action: 'minimize' | 'toggleMaximize' | 'toggleFullscreen' | 'close') => {
+  const run = (action: 'minimize' | 'toggleMaximize' | 'toggleFullscreen' | 'restart' | 'close') => {
     void invoke<{ maximized: boolean; fullScreen: boolean }>('window.control', { action })
       .then(res => { if (res) setWinState(res); })
       .catch(() => {});
@@ -711,6 +711,9 @@ function WindowTitleBar({ invoke }: { invoke: Invoke }) {
   return <header className="app-titlebar" onDoubleClick={() => run('toggleMaximize')}>
     <div className="app-titlebar-drag" />
     <div className="app-titlebar-controls">
+      <button type="button" className="app-win-btn" title="一键重启 FountAIn" aria-label="一键重启应用" onClick={() => run('restart')}>
+        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round"><path d="M10.2 6a4.2 4.2 0 1 1-1.2-2.95" /><path d="M10.2 1.8v2.4H7.8" /></svg>
+      </button>
       <button type="button" className="app-win-btn" title="全屏 (F11)" aria-label="切换全屏" onClick={() => run('toggleFullscreen')}>
         <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.25"><path d="M1.5 4.5V1.5h3M7.5 1.5h3v3M10.5 7.5v3h-3M4.5 10.5h-3v-3" /></svg>
       </button>

@@ -678,6 +678,7 @@ function registerIpc() {
         if (action === 'minimize') window.minimize();
         else if (action === 'toggleMaximize') { if (window.isFullScreen()) window.setFullScreen(false); else if (window.isMaximized()) window.unmaximize(); else window.maximize(); }
         else if (action === 'toggleFullscreen') window.setFullScreen(!window.isFullScreen());
+        else if (action === 'restart') { relaunchApp(); return { maximized: false, fullScreen: false }; }
         else if (action === 'close') window.close();
       }
       return {
@@ -836,10 +837,31 @@ function showHudWindow() {
   void hud.loadFile(path.join(dist, 'renderer', 'index.html'), { query: { surface: 'hud' } }).catch(() => hud.close());
 }
 
+function relaunchApp() {
+  if (restoring || quitting) return;
+  quitting = true;
+  void (async () => {
+    await emergencyStop();
+    if (ready) {
+      try { await request('internal.close', {}, 5000); } catch { stopBackend(); }
+    }
+    tray?.destroy();
+    app.releaseSingleInstanceLock();
+    app.relaunch();
+    app.exit(0);
+  })();
+}
 function createTray() {
   try {
     tray = new Tray(nativeImage.createFromPath(path.join(dist,'fountain.png')).resize({width:16,height:16})); tray.setToolTip('FountAIn');
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: '打开工作台', click: () => showMainWindow('tray-menu') }, { label: '桌面浮层', click: showHudWindow }, { label: '停止所有成员', click: () => { void emergencyStop(); } }, { type: 'separator' }, { label: '退出 FountAIn', click: () => app.quit() }]));
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: '打开工作台', click: () => showMainWindow('tray-menu') },
+      { label: '桌面浮层', click: showHudWindow },
+      { label: '停止所有成员', click: () => { void emergencyStop(); } },
+      { type: 'separator' },
+      { label: '重启 FountAIn', click: relaunchApp },
+      { label: '退出 FountAIn', click: () => app.quit() },
+    ]));
     tray.on('double-click', () => showMainWindow('tray-double-click'));
   } catch (error) {
     if (process.platform === 'win32') throw error;
