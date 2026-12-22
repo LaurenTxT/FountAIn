@@ -725,7 +725,11 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   const activeSpeaker = state.active && !compressing && !state.generatingImage
     ? (speaking ?? (personal ? team.get(personal.memberId) : undefined))
     : undefined;
-  const midTurnMode = Boolean(activeSpeaker && !archived && !historyOnly && !ownerQuestions.length && !discussion?.interruption);
+  const replyTargetAuthor = replyTo ? messages.find(m => m.id === replyTo)?.author : undefined;
+  const targetsOtherMember =
+    (named.ids.length > 0 && !(named.ids.length === 1 && named.ids[0] === activeSpeaker?.id)) ||
+    (!named.ids.length && Boolean(replyTargetAuthor && team.get(replyTargetAuthor) && replyTargetAuthor !== activeSpeaker?.id));
+  const midTurnMode = Boolean(activeSpeaker && !targetsOtherMember && !archived && !historyOnly && !ownerQuestions.length && !discussion?.interruption);
   const pendingFollowUps = state.pendingFollowUps ?? [];
   const current = threads.find(item => item.id === currentId) ?? { id: currentId, title: '当前话题', createdAt: '' };
 
