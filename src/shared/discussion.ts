@@ -18,11 +18,49 @@ export interface HandRound {
   id: string; revision: number; status: 'collecting' | 'waiting' | 'done' | 'stale' | 'stopped' | 'failed';
   ballots: Record<string, HandBallot>; selected?: string; fallback?: boolean;
 }
+export type DelegatedDeliverable = 'plan' | 'minutes' | 'summary' | 'decision';
+export interface DelegatedClose {
+  leadId: string;
+  deliverable: DelegatedDeliverable;
+  label: string;
+  stage: 'lead_open' | 'discuss' | 'closing' | 'done';
+}
+
+const DISCUSS_FIRST_RE = /(?:先|一起|大家|拉.*?(?:一起|来|过来)|各自|互相|群聊|轮流).{0,8}(?:讨论|聊聊|商量|头脑风暴|碰撞|议一议|辩一辩)|讨论(?:着|一下|一轮|完|后|完之后|完毕)|商量(?:一下|完)/i;
+const CLOSE_LEAD_RE = /(?:收口|收尾|起草|总结|汇总|整理|拍板|定夺|出[个一]?版?|定[个一]?方案|给[个一]?结论|负责(?:收口|收尾|汇总|总结|起草|定稿)|由你.{0,10}(?:收口|收尾|起草|总结|汇总|整理|拍板|定|出))/i;
+
+/** Detect a natural-language delegation like "@Claude 你们先讨论着，最后由你收口方案".
+ *  Generalized across any single mentioned member and deliverable type. */
+export function detectDelegatedClose(
+  text: string,
+  mentionedIds: string[],
+  participantIds: string[],
+): DelegatedClose | undefined {
+  if (mentionedIds.length !== 1) return undefined;
+  const leadId = mentionedIds[0];
+  if (!participantIds.includes(leadId) || participantIds.length < 2) return undefined;
+  if (!DISCUSS_FIRST_RE.test(text) || !CLOSE_LEAD_RE.test(text)) return undefined;
+
+  let deliverable: DelegatedDeliverable = 'summary';
+  let label = '收口结论';
+  if (/(?:方案|计划|排期|蓝图|规划|提案|起草)/i.test(text)) {
+    deliverable = 'plan';
+    label = '收口方案';
+  } else if (/(?:纪要|会议记录)/i.test(text)) {
+    deliverable = 'minutes';
+    label = '整理纪要';
+  } else if (/(?:拍板|定夺|决策|选型|对比结论|定下来)/i.test(text)) {
+    deliverable = 'decision';
+    label = '收口决策';
+  }
+  return { leadId, deliverable, label, stage: 'lead_open' };
+}
+
 export interface RoomDiscussion {
   id: string; members: string[]; phase: DiscussionPhase; revision: number; style?: DiscussionStyle;
   seen: Record<string, number>; lastSpoke: Record<string, number>; priority: string[]; handoff?: string; handoffFromMessageId?: string;
   passed?: string[]; relevant?: string[];
-  meetingRound?:{messageId:string;pending:string[];mentionedOnly:boolean;handSelection?:boolean;waitAfterRound?:boolean;supplemented?:string[];handoffTargets?:string[]};meetingCursor?:string;stoppedMembers?:string[];
+  meetingRound?:{messageId:string;pending:string[];mentionedOnly:boolean;handSelection?:boolean;waitAfterRound?:boolean;supplemented?:string[];handoffTargets?:string[];delegatedClose?:DelegatedClose};meetingCursor?:string;stoppedMembers?:string[];
   /** Isolate unsuccessful members across rounds. Only an explicit resume retries them. */
   skippedMembers?:Record<string,{reason:string;runId?:string;unknown?:boolean;limited?:boolean}>;
   callUsage?:import('./call-usage').CallUsage;
