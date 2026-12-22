@@ -1,4 +1,5 @@
 import { formatCorrectionSummary } from "./format-corrections";
+import { transcribeVoiceAudio } from "./voice-transcribe";
 import { executeRun, type RunExecutionActive } from './run-execution';
 import {logoutProvider} from './provider-logout';
 import { discussionCallLimits } from "../shared/discussion-budget";
@@ -4840,6 +4841,9 @@ export class Engine {
           typeof params?.launcher === "string" ? params.launcher : undefined,
           typeof params?.qq === "string" ? params.qq : undefined,
         );
+      }
+      case "voice.transcribe": {
+        return transcribeVoiceAudio(params);
       }
       case "qq.testSend": {
         const status = this.qqBridge.status();

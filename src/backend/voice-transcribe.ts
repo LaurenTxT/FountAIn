@@ -1,0 +1,288 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+
+export interface VoiceTranscribeParams {
+  audioBase64: string;
+  mimeType?: string;
+  language?: string;
+  model?: string;
+}
+
+export interface VoiceTranscribeResult {
+  text: string;
+  language?: string;
+  durationMs: number;
+  device?: string;
+}
+
+const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+const REQUEST_TIMEOUT_MS = 120 * 1000;
+
+const WORKER_SCRIPT = `
+import json, sys, traceback
+
+model = None
+loaded_spec = None
+active_device = "cpu"
+
+def load_model(name):
+    global model, loaded_spec, active_device
+    if model is not None and loaded_spec == name:
+        return model
+    from faster_whisper import WhisperModel
+    try:
+        m = WhisperModel(name, device="cuda", compute_type="float16")
+        model = m
+        loaded_spec = name
+        active_device = "cuda"
+        return m
+    except Exception:
+        m = WhisperModel(name, device="cpu", compute_type="int8")
+        model = m
+        loaded_spec = name
+        active_device = "cpu"
+        return m
+
+sys.stdout.write(json.dumps({"ready": True}) + "\\n")
+sys.stdout.flush()
+
+for raw in sys.stdin:
+    raw = raw.strip()
+    if not raw:
+        continue
+    req_id = None
+    try:
+        req = json.loads(raw)
+        req_id = req.get("id")
+        audio_path = req["path"]
+        model_name = req.get("model") or "small"
+        lang = req.get("language") or None
+        m = load_model(model_name)
+        segments, info = m.transcribe(
+            audio_path,
+            language=lang,
+            beam_size=5,
+            vad_filter=True,
+            vad_parameters={"min_silence_duration_ms": 400},
+        )
+        text = "".join(seg.text for seg in segments).strip()
+        resp = {
+            "id": req_id,
+            "ok": True,
+            "text": text,
+            "language": getattr(info, "language", None),
+            "device": active_device,
+        }
+    except Exception as exc:
+        resp = {
+            "id": req_id,
+            "ok": False,
+            "error": str(exc),
+            "trace": traceback.format_exc(),
+        }
+    sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\\n")
+    sys.stdout.flush()
+`;
+
+interface PendingRequest {
+  resolve: (value: { text: string; language?: string; device?: string }) => void;
+  reject: (err: Error) => void;
+  timer: NodeJS.Timeout;
+}
+
+class WhisperWorker {
+  private proc: ChildProcessWithoutNullStreams | null = null;
+  private pending = new Map<number, PendingRequest>();
+  private nextId = 1;
+  private idleTimer: NodeJS.Timeout | null = null;
+  private readyPromise: Promise<void> | null = null;
+
+  private touchIdle() {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => this.dispose(), IDLE_TIMEOUT_MS);
+    this.idleTimer.unref?.();
+  }
+
+  private ensure(): Promise<void> {
+    if (this.proc && !this.proc.killed && this.readyPromise) {
+      this.touchIdle();
+      return this.readyPromise;
+    }
+    const python = process.env.FOUNTAIN_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+    const proc = spawn(python, ['-u', '-c', WORKER_SCRIPT], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    this.proc = proc;
+
+    let stderrBuf = '';
+    proc.stderr.on('data', chunk => {
+      stderrBuf = (stderrBuf + String(chunk)).slice(-1500);
+    });
+
+    const rl = readline.createInterface({ input: proc.stdout });
+    const readyPromise = new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const fail = (err: Error) => {
+        if (!settled) {
+          settled = true;
+          reject(err);
+        }
+      };
+
+      const startupTimer = setTimeout(() => {
+        fail(new Error('语音识别服务启动超时，请确认本机已安装 Python 与 faster-whisper。'));
+      }, 20000);
+
+      rl.on('line', line => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        let msg: Record<string, unknown>;
+        try {
+          msg = JSON.parse(trimmed) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+        if (msg.ready) {
+          if (!settled) {
+            settled = true;
+            clearTimeout(startupTimer);
+            resolve();
+          }
+          return;
+        }
+        const id = typeof msg.id === 'number' ? msg.id : -1;
+        const entry = this.pending.get(id);
+        if (!entry) return;
+        this.pending.delete(id);
+        clearTimeout(entry.timer);
+        if (msg.ok) {
+          entry.resolve({
+            text: String(msg.text ?? ''),
+            language: typeof msg.language === 'string' ? msg.language : undefined,
+            device: typeof msg.device === 'string' ? msg.device : undefined,
+          });
+        } else {
+          const rawErr = String(msg.error ?? '语音转写失败');
+          if (/No module named ['"]faster_whisper['"]/i.test(rawErr)) {
+            entry.reject(new Error('本机尚未安装 faster-whisper，请运行: python -m pip install faster-whisper'));
+          } else {
+            entry.reject(new Error(rawErr));
+          }
+        }
+      });
+
+      proc.on('error', err => {
+        clearTimeout(startupTimer);
+        fail(new Error(`无法启动 Python 语音识别进程：${err.message}`));
+        this.rejectAll(new Error(`语音识别进程异常退出：${err.message}`));
+        this.proc = null;
+        this.readyPromise = null;
+      });
+
+      proc.on('exit', code => {
+        clearTimeout(startupTimer);
+        const detail = stderrBuf.trim() ? `（${stderrBuf.trim().slice(0, 200)}）` : '';
+        const err = new Error(`语音识别进程已退出（code=${code ?? 'unknown'}）${detail}`);
+        fail(err);
+        this.rejectAll(err);
+        this.proc = null;
+        this.readyPromise = null;
+      });
+    });
+
+    this.readyPromise = readyPromise;
+    this.touchIdle();
+    return readyPromise;
+  }
+
+  private rejectAll(err: Error) {
+    for (const entry of this.pending.values()) {
+      clearTimeout(entry.timer);
+      entry.reject(err);
+    }
+    this.pending.clear();
+  }
+
+  async transcribeFile(filePath: string, model: string, language?: string) {
+    await this.ensure();
+    if (!this.proc || this.proc.killed) {
+      throw new Error('语音识别进程不可用，请重试。');
+    }
+    const id = this.nextId++;
+    this.touchIdle();
+    return new Promise<{ text: string; language?: string; device?: string }>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error('语音转写超时（首次使用会自动下载模型，请稍后重试）。'));
+      }, REQUEST_TIMEOUT_MS);
+      this.pending.set(id, { resolve, reject, timer });
+      const payload = JSON.stringify({ id, path: filePath, model, language }) + '\n';
+      this.proc!.stdin.write(payload, err => {
+        if (err) {
+          clearTimeout(timer);
+          this.pending.delete(id);
+          reject(new Error(`发送音频任务失败：${err.message}`));
+        }
+      });
+    });
+  }
+
+  dispose() {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+    if (this.proc && !this.proc.killed) {
+      this.proc.kill();
+    }
+    this.proc = null;
+    this.readyPromise = null;
+    this.rejectAll(new Error('语音识别进程已释放。'));
+  }
+}
+
+const worker = new WhisperWorker();
+
+function extForMime(mimeType?: string): string {
+  const m = (mimeType ?? '').toLowerCase();
+  if (m.includes('wav')) return '.wav';
+  if (m.includes('ogg')) return '.ogg';
+  if (m.includes('mp4') || m.includes('m4a')) return '.m4a';
+  if (m.includes('mpeg') || m.includes('mp3')) return '.mp3';
+  return '.webm';
+}
+
+export async function transcribeVoiceAudio(params: VoiceTranscribeParams): Promise<VoiceTranscribeResult> {
+  const b64 = typeof params?.audioBase64 === 'string' ? params.audioBase64.trim() : '';
+  if (!b64) {
+    throw new Error('没有收到录音数据。');
+  }
+  const buffer = Buffer.from(b64, 'base64');
+  if (!buffer.length) {
+    throw new Error('录音数据为空。');
+  }
+  if (buffer.length > MAX_AUDIO_BYTES) {
+    throw new Error('录音文件过大（超过 25 MB），请分段录制。');
+  }
+  const model = (params.model || process.env.FOUNTAIN_WHISPER_MODEL || 'small').trim();
+  const ext = extForMime(params.mimeType);
+  const tmpFile = path.join(os.tmpdir(), `fountain-voice-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`);
+  const started = Date.now();
+  await fs.writeFile(tmpFile, buffer);
+  try {
+    const out = await worker.transcribeFile(tmpFile, model, params.language);
+    return {
+      text: out.text,
+      language: out.language,
+      device: out.device,
+      durationMs: Date.now() - started,
+    };
+  } finally {
+    await fs.unlink(tmpFile).catch(() => {});
+  }
+}

@@ -802,7 +802,20 @@ function createWindow() {
   window.on('show',notifyRoomVisibility);window.on('hide',notifyRoomVisibility);window.on('minimize',notifyRoomVisibility);window.on('restore',notifyRoomVisibility);window.on('focus',notifyRoomVisibility);
   window.webContents.on('render-process-gone', (_event, details) => { if (!quitting) startupFailed(new Error(`界面进程退出：${details.reason} (${details.exitCode})`)); });
   window.on('close', event => { if (!quitting && (process.platform === 'win32' || tray)) { event.preventDefault(); window!.hide(); logStartup('window-hidden-to-tray'); } });
-  window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  window.webContents.session.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    if (permission === 'media') {
+      const types = 'mediaTypes' in details && Array.isArray(details.mediaTypes) ? details.mediaTypes : [];
+      callback(types.length > 0 && types.every(t => t === 'audio'));
+      return;
+    }
+    callback(false);
+  });
+  window.webContents.session.setPermissionCheckHandler((_contents, permission, _origin, details) => {
+    if (permission === 'media') {
+      return !details.mediaType || details.mediaType === 'audio';
+    }
+    return false;
+  });
 }
 function showHudWindow() {
   if (hudWindow && !hudWindow.isDestroyed()) { hudWindow.show(); hudWindow.focus(); return; }

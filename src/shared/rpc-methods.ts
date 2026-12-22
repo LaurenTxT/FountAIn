@@ -129,6 +129,7 @@ export const RENDERER_METHODS: readonly string[] = [
   'provider.quota',
   'room.generateImage',
   'attachment.save',
+  'voice.transcribe',
   'composer.draft.get',
   'composer.draft.save',
   'app.version',
