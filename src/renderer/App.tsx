@@ -175,7 +175,14 @@ export default function App() {
     if (item.action.view === 'project-room') { setView('project'); if (item.projectId) setProjectId(item.projectId); setSessionId(''); }
     else { setView('work'); if (item.projectId) setProjectId(item.projectId); setSessionId(''); }
   }
-  function openSession(memberId?: string) { const id=memberId??deskMemberId;openDesk(id);perform('desk.topic',{memberId:id},'已开始新的工位话题。'); }
+  function openSession(memberId?: string) {
+    const firstValid = snapshot.members[0]?.id;
+    const candidate = memberId ?? deskMemberId;
+    const id = snapshot.members.some(m => m.id === candidate) ? candidate : firstValid;
+    if (!id) { notify('当前团队还没有可用成员，请先添加成员。', true); return; }
+    openDesk(id);
+    perform('desk.topic', { memberId: id }, '已开始新的工位话题。');
+  }
 
   useEffect(() => {
     if (!window.fountain) {
@@ -230,6 +237,11 @@ export default function App() {
     if (target) openRecordedSession(target);
     setHudSessionId(undefined);
   }, [hudSessionId, snapshot.sessions]);
+  useEffect(() => {
+    if (!snapshot.members.length) return;
+    if (!snapshot.members.some(m => m.id === deskMemberId)) setDeskMemberId(snapshot.members[0].id);
+    if (!snapshot.members.some(m => m.id === reportMemberId)) setReportMemberId(snapshot.members[0].id);
+  }, [snapshot.members, deskMemberId, reportMemberId]);
   function openDesk(memberId:string){setDeskMemberId(memberId);setView('desk');setSessionId('');perform('desk.open',{memberId});}
   function openRecordedSession(target:Session){
     const personal=snapshot.rooms?.find(r=>r.roomId===target.roomId);
