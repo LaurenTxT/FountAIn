@@ -72,6 +72,34 @@ function runGit(
   });
 }
 
+const TEXT_LINE_EXTS = new Set([
+  '.md', '.txt', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.py', '.json', '.css', '.scss',
+  '.html', '.htm', '.xml', '.yml', '.yaml', '.toml', '.ini', '.sh', '.bash', '.ps1', '.bat',
+  '.tex', '.bib', '.csv', '.sql', '.c', '.cpp', '.h', '.hpp', '.rs', '.go', '.java', '.ipynb',
+]);
+
+async function countTextFileLines(fullPath: string, size: number): Promise<number | undefined> {
+  if (size <= 0) return 0;
+  if (size > 512 * 1024) return undefined;
+  const ext = path.extname(fullPath).toLowerCase();
+  if (ext && !TEXT_LINE_EXTS.has(ext)) return undefined;
+  try {
+    const buf = await readFile(fullPath);
+    const probeLen = Math.min(buf.length, 4096);
+    for (let i = 0; i < probeLen; i++) {
+      if (buf[i] === 0) return undefined; // binary
+    }
+    let lines = 1;
+    for (let i = 0; i < buf.length; i++) {
+      if (buf[i] === 10) lines++;
+    }
+    if (buf[buf.length - 1] === 10) lines = Math.max(1, lines - 1);
+    return lines;
+  } catch {
+    return undefined;
+  }
+}
+
 function countDiffLines(diff: string): { added: number; deleted: number } {
   let added = 0;
   let deleted = 0;
@@ -116,7 +144,7 @@ export class WorkspaceToolsController {
     const cwd = project.directory;
     const probe = await runGit(cwd, ['rev-parse', '--is-inside-work-tree']);
     if (probe.code !== 0 || probe.stdout.trim() !== 'true') {
-      const fsSnapshot: { path: string; mtimeMs: number; size: number }[] = [];
+      const fsSnapshot: { path: string; mtimeMs: number; size: number; lines?: number }[] = [];
       const walk = async (dir: string, relBase: string, depth: number) => {
         if (depth > 5 || fsSnapshot.length >= 2500) return;
         let entries: { name: string; isDirectory(): boolean; isFile(): boolean }[];
@@ -131,7 +159,8 @@ export class WorkspaceToolsController {
           } else if (ent.isFile()) {
             try {
               const st = await stat(full);
-              fsSnapshot.push({ path: rel, mtimeMs: Math.round(st.mtimeMs), size: st.size });
+              const lines = await countTextFileLines(full, st.size);
+              fsSnapshot.push({ path: rel, mtimeMs: Math.round(st.mtimeMs), size: st.size, ...(lines !== undefined ? { lines } : {}) });
             } catch {}
           }
         }
@@ -208,7 +237,17 @@ export class WorkspaceToolsController {
         }
       }
       const { code, staged } = parsePorcelainCode(x, y);
-      const st = stats.get(rel) ?? { added: 0, deleted: 0 };
+      let st = stats.get(rel) ?? { added: 0, deleted: 0 };
+      if (code === '?' && st.added === 0 && st.deleted === 0) {
+        try {
+          const abs = resolveSafePath(cwd, rel);
+          const fstat = await stat(abs);
+          if (fstat.isFile()) {
+            const lines = await countTextFileLines(abs, fstat.size);
+            if (lines !== undefined) st = { added: lines, deleted: 0 };
+          }
+        } catch {}
+      }
       files.push({ path: rel, code, staged, added: st.added, deleted: st.deleted });
     }
 
