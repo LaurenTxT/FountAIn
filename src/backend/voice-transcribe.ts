@@ -96,7 +96,7 @@ def decode_audio_16k(audio_path):
 
 import re
 HALLUCINATION_RE = re.compile(
-    r"(?:字幕\s*(?:by|提供|制作|组)|索兰娅|索蘭婭|请不吝点赞|請不吝點讚|订阅\s*转发|感謝觀看|感谢观看|谢谢观看|謝謝觀看|amara\.org|优优独播剧场|中文字幕|字幕志愿者|明镜与点点)",
+    r"(?:字幕\\s*(?:by|提供|制作|组)|索兰娅|索蘭婭|请不吝点赞|請不吝點讚|订阅\\s*转发|感謝觀看|感谢观看|谢谢观看|謝謝觀看|amara\\.org|优优独播剧场|中文字幕|字幕志愿者|明镜与点点)",
     re.IGNORECASE,
 )
 
@@ -400,6 +400,12 @@ function extForMime(mimeType?: string): string {
   return '.webm';
 }
 
+const NODE_HALLUCINATION_RE = /(?:字幕\s*(?:by|提供|制作|组)\s*[^\s，。,.!?！？]*|索兰娅|索蘭婭|请不吝点赞[\s\S]{0,20}|請不吝點讚[\s\S]{0,20}|感谢观看|感謝觀看|谢谢观看|謝謝觀看|amara\.org|优优独播剧场|字幕志愿者|明镜与点点)/gi;
+
+function sanitizeVoiceText(text: string): string {
+  return text.replace(NODE_HALLUCINATION_RE, '').replace(/\s{2,}/g, ' ').trim();
+}
+
 export async function transcribeVoiceAudio(params: VoiceTranscribeParams): Promise<VoiceTranscribeResult> {
   const model = (params?.model || process.env.FOUNTAIN_WHISPER_MODEL || 'small').trim();
   const started = Date.now();
@@ -420,7 +426,7 @@ export async function transcribeVoiceAudio(params: VoiceTranscribeParams): Promi
       final: Boolean(params.final),
     });
     return {
-      text: out.text,
+      text: sanitizeVoiceText(out.text),
       language: out.language,
       device: out.device,
       durationMs: Date.now() - started,
@@ -449,7 +455,7 @@ export async function transcribeVoiceAudio(params: VoiceTranscribeParams): Promi
       partial: Boolean(params.partial),
     });
     return {
-      text: out.text,
+      text: sanitizeVoiceText(out.text),
       language: out.language,
       device: out.device,
       durationMs: Date.now() - started,
