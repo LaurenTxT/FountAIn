@@ -35,5 +35,5 @@ export function MemberConfigFields({snapshot,member,value,onChange,invoke}:{snap
 export function MemberRunConfig({snapshot,project,memberId}:{snapshot:Snapshot;project:Project;memberId:string}){
   const sessions=new Set(snapshot.sessions.filter(s=>s.memberId===memberId&&(s.projectId===project.id||s.roomId==='project:'+project.id)).map(s=>s.id));
   const run=snapshot.runs.filter(r=>sessions.has(r.sessionId)).at(-1);
-  return <p className="task-meta">{run?effectiveConfigText(run.requestedConfig,run.effectiveConfig):'还没有这位成员的运行记录。'} 修改只影响之后开始的运行。</p>;
+  return null;
 }
