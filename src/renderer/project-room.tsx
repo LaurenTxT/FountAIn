@@ -898,7 +898,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
       <RoomView snapshot={snapshot} invoke={invoke} roomId={roomId} focus={roomFocus} onOpenSdd={setSddOpen} onDocument={target => setDocument({projectId: project.id, target})} onOpenSession={(_, sessionId) => setLogTarget({kind:'session',id:sessionId})}
         project={{ roster, onRoster: changeRoster, renderFlow, dock, onTaskRequest:sendWorkRequest, supplementPreview, onConfigureMember:memberId=>{setConfig({memberId,value:project.memberConfigs?.[memberId]??{},revision:project.memberConfigRevision??0});setConfigError('');},
           flowNextStep: Boolean(dock && ((fresh && !picking) || nextStep)),
-          empty: <div className="room-empty project-room-empty"><div className="room-empty-team">{people.map(member => <Avatar key={member.id} member={member} size={48} />)}</div><h2>这次想一起做什么？</h2><p>先在这里说说目标、范围和要求，大家会一起讨论。讨论清楚后，在输入框上方选负责人起草方案。</p></div> }} />
+          empty: <div className="room-empty project-room-empty"><div className="room-empty-team">{people.map(member => <Avatar key={member.id} member={member} size={48} />)}</div><h2>这次想一起做什么？</h2></div> }} />
       {(boardOpen||activeDocument)&&panelWidth.separator}
       {activeDocument?<ProjectDocument selection={activeDocument} invoke={invoke} onClose={()=>setDocument(undefined)}/>:!boardOpen?(() => {
         const liveSubagents = snapshot.runs.filter(r => r.projectId === project.id && ['running', 'queued'].includes(r.status)).length;
