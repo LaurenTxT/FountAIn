@@ -5,16 +5,76 @@ import { projectFileLink } from '../shared/round-results';
 
 // Member output is rendered as React nodes only. No HTML from a member is ever parsed or executed.
 
+type ListItem = { text: string; children?: ListBlock[] };
+type ListBlock = { type: 'list'; ordered: boolean; start?: number; items: ListItem[] };
+
 type Block =
   | { type: 'code'; lang: string; text: string }
   | { type: 'heading'; level: number; text: string }
-  | { type: 'list'; ordered: boolean; items: string[] }
+  | ListBlock
   | { type: 'quote'; text: string }
   | { type: 'table'; header: string[]; rows: string[][] }
   | { type: 'rule' }
   | { type: 'paragraph'; text: string };
 
 const LIST_ITEM = /^\s{0,3}(?:[-*+]|\d{1,3}[.)])\s+/;
+const ANY_LIST_ITEM = /^(\s*)(?:([-*+])|(\d{1,3})[.)])\s+(.*)$/;
+function lineIndent(line: string): number {
+  const m = line.match(/^(\s*)/);
+  return m ? m[1].replace(/\t/g, '  ').length : 0;
+}
+function parseListBlock(lines: string[], startIndex: number): { block: ListBlock; nextIndex: number } {
+  const firstMatch = lines[startIndex].match(ANY_LIST_ITEM)!;
+  const baseIndent = firstMatch[1].replace(/\t/g, '  ').length;
+  const ordered = Boolean(firstMatch[3]);
+  const start = ordered ? Number(firstMatch[3]) : undefined;
+  const items: ListItem[] = [];
+  let index = startIndex;
+
+  while (index < lines.length) {
+    const raw = lines[index];
+    if (!raw.trim()) {
+      // Look ahead past blank lines to see if this list or a nested child continues
+      let look = index;
+      while (look < lines.length && !lines[look].trim()) look++;
+      if (look >= lines.length) break;
+      const nextMatch = lines[look].match(ANY_LIST_ITEM);
+      const nextInd = lineIndent(lines[look]);
+      if (nextMatch && nextInd === baseIndent && Boolean(nextMatch[3]) === ordered) {
+        index = look;
+        continue;
+      }
+      if (items.length && nextInd > baseIndent && nextMatch) {
+        index = look;
+        continue;
+      }
+      break;
+    }
+
+    const match = raw.match(ANY_LIST_ITEM);
+    const ind = lineIndent(raw);
+    if (match && ind === baseIndent && Boolean(match[3]) === ordered) {
+      items.push({ text: match[4] });
+      index++;
+      continue;
+    }
+    if (items.length && match && ind > baseIndent) {
+      const sub = parseListBlock(lines, index);
+      const last = items[items.length - 1];
+      (last.children ??= []).push(sub.block);
+      index = sub.nextIndex;
+      continue;
+    }
+    if (items.length && ind > baseIndent) {
+      items[items.length - 1].text += '\n' + raw.trim();
+      index++;
+      continue;
+    }
+    break;
+  }
+
+  return { block: { type: 'list', ordered, ...(start && start !== 1 ? { start } : {}), items }, nextIndex: index };
+}
 const TABLE_DIVIDER = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 function cells(line: string): string[] {
   const source = line.trim().replace(/^\||\|$/g, '');
@@ -61,13 +121,10 @@ export function parseBlocks(source: string): Block[] {
       blocks.push({ type: 'quote', text: body.join('\n') }); continue;
     }
     if (LIST_ITEM.test(line)) {
-      const ordered = /^\s{0,3}\d/.test(line); const items: string[] = [];
-      while (index < lines.length && (LIST_ITEM.test(lines[index]) || (/^\s{2,}\S/.test(lines[index]) && items.length))) {
-        const current = lines[index++];
-        if (LIST_ITEM.test(current)) items.push(current.replace(LIST_ITEM, ''));
-        else items[items.length - 1] += '\n' + current.trim();
-      }
-      blocks.push({ type: 'list', ordered, items }); continue;
+      const parsed = parseListBlock(lines, index);
+      blocks.push(parsed.block);
+      index = parsed.nextIndex;
+      continue;
     }
     const body: string[] = [];
     while (index < lines.length && lines[index].trim() && !/^\s*(`{3,}|~{3,})/.test(lines[index]) && !/^\s{0,3}#{1,6}\s/.test(lines[index]) && !LIST_ITEM.test(lines[index]) && !/^\s{0,3}>/.test(lines[index])) body.push(lines[index++]);
@@ -341,7 +398,20 @@ export function Markdown({ text, className = '', onDocument }: { text: string; c
     switch (block.type) {
       case 'code': return <CodeBlock key={key} lang={block.lang} text={block.text} />;
       case 'heading': return createElement(`h${Math.min(6, block.level + 2)}`, { key }, ...renderInline(block.text, key));
-      case 'list': return createElement(block.ordered ? 'ol' : 'ul', { key }, block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item.replace(/^\[( |x|X)\]\s+/, (_all, mark) => mark.trim() ? '✅ ' : '⬜ '), `${key}-${itemIndex}`)}</li>));
+      case 'list': {
+        const renderList = (listBlock: ListBlock, listKey: string): ReactNode =>
+          createElement(
+            listBlock.ordered ? 'ol' : 'ul',
+            { key: listKey, ...(listBlock.ordered && listBlock.start ? { start: listBlock.start } : {}) },
+            listBlock.items.map((item, itemIndex) => (
+              <li key={itemIndex}>
+                {renderInline(item.text.replace(/^\[( |x|X)\]\s+/, (_all, mark) => mark.trim() ? '✅ ' : '⬜ '), `${listKey}-${itemIndex}`)}
+                {item.children?.map((child, childIdx) => renderList(child, `${listKey}-${itemIndex}-c${childIdx}`))}
+              </li>
+            )),
+          );
+        return renderList(block, key);
+      }
       case 'quote': return <blockquote key={key}>{renderInline(block.text, key)}</blockquote>;
       case 'table': return <div className="md-table" key={key}><table><thead><tr>{block.header.map((cell, cellIndex) => <th key={cellIndex}>{renderInline(cell, `${key}-h${cellIndex}`)}</th>)}</tr></thead><tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex}>{block.header.map((_cell, cellIndex) => <td key={cellIndex}>{renderInline(row[cellIndex] ?? '', `${key}-${rowIndex}-${cellIndex}`)}</td>)}</tr>)}</tbody></table></div>;
       case 'rule': return <hr key={key} />;
