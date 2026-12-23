@@ -104,7 +104,6 @@ def transcribe_array(m, model_name, audio, lang, is_partial):
         segs, inf = mdl.transcribe(
             audio,
             language=lang or "zh",
-            initial_prompt="以下是简体中文与英文混合的日常对话，请使用简体中文标点。",
             beam_size=1 if is_partial else 5,
             best_of=1 if is_partial else 5,
             condition_on_previous_text=not is_partial,
