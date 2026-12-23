@@ -95,6 +95,7 @@ export function roomNaturalMentions(text: string, members: (Pick<MemberProfile, 
   uniqueAliases.sort((a, b) => b.alias.length - a.alias.length);
 
   const hits: { index: number; id: string }[] = [];
+  const excluded = new Set<string>();
   const usedRanges: [number, number][] = [];
   const overlaps = (start: number, end: number) => usedRanges.some(([s, e]) => start < e && end > s);
 
@@ -111,6 +112,12 @@ export function roomNaturalMentions(text: string, members: (Pick<MemberProfile, 
       if (overlaps(start, end)) continue;
       const before = stripped.slice(0, start);
       const after = stripped.slice(end);
+      // Exclusion phrases: "除了 Gemini", "别让 Claude", "不要 DS", "except Gemini"
+      if (/(?:除了|除开|除去|别叫|别让|别问|不要|不用|跳过|先不叫|先别让|except|without)[^，,。！？!?\n]{0,24}$/iu.test(before)) {
+        usedRanges.push([start, end]);
+        excluded.add(id);
+        continue;
+      }
       // Direct address signals:
       // 1. At start of sentence (optionally after 喂/嘿/请/让/叫/问问/帮我让/交给/和/跟/、)
       const leadCall = /(?:^|[\n，,。！？!?\s])(?:喂|嘿|哈喽|你好|那个|麻烦|辛苦|请|让|叫|找|问问|问下|交给|帮我让|帮我叫|帮我问|和|跟|以及|、)?\s*$/u.test(before);
@@ -124,7 +131,11 @@ export function roomNaturalMentions(text: string, members: (Pick<MemberProfile, 
   }
 
   hits.sort((a, b) => a.index - b.index);
-  return [...new Set(hits.map(h => h.id))];
+  const selected = [...new Set(hits.map(h => h.id))].filter(id => !excluded.has(id));
+  if (!selected.length && excluded.size > 0) {
+    return members.map(m => m.id).filter(id => !excluded.has(id));
+  }
+  return selected;
 }
 
 export const isRoomPass = (text: string) => text.trim() === '[PASS]';
