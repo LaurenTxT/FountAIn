@@ -799,7 +799,7 @@ function createWindow() {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
   void window.loadFile(path.join(dist, 'renderer', 'index.html')).catch(startupFailed);
-  window.once('ready-to-show', () => { showMainWindow('ready'); if (lastSnapshot) push({ type: 'snapshot', snapshot: lastSnapshot }); });
+  window.once('ready-to-show', () => { window?.maximize(); showMainWindow('ready'); if (lastSnapshot) push({ type: 'snapshot', snapshot: lastSnapshot }); });
   window.on('show',notifyRoomVisibility);window.on('hide',notifyRoomVisibility);window.on('minimize',notifyRoomVisibility);window.on('restore',notifyRoomVisibility);window.on('focus',notifyRoomVisibility);
   window.webContents.on('render-process-gone', (_event, details) => { if (!quitting) startupFailed(new Error(`界面进程退出：${details.reason} (${details.exitCode})`)); });
   window.on('close', event => { if (!quitting && (process.platform === 'win32' || tray)) { event.preventDefault(); window!.hide(); logStartup('window-hidden-to-tray'); } });
