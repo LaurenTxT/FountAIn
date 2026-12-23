@@ -327,6 +327,38 @@ function isFilePathCode(code: string): boolean {
   return FILE_PATH_CODE.test(trimmed);
 }
 
+const UNICODE_SUB: Record<string, string> = {
+  '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',
+  '₊': '+', '₋': '-', '₌': '=', '₍': '(', '₎': ')', 'ₐ': 'a', 'ₑ': 'e', 'ₒ': 'o', 'ₓ': 'x', 'ᵢ': 'i', 'ⱼ': 'j', 'ₖ': 'k', 'ₘ': 'm', 'ₙ': 'n',
+};
+const UNICODE_SUP: Record<string, string> = {
+  '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9',
+  '⁺': '+', '⁻': '-', '⁼': '=', '⁽': '(', '⁾': ')', 'ⁿ': 'n', 'ⁱ': 'i',
+};
+const UNICODE_SUBSUP_RE = /([₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓᵢⱼₖₘₙ]+)|([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ]+)/g;
+
+function renderUnicodeSubSup(text: string, keyPrefix: string): ReactNode {
+  if (!UNICODE_SUBSUP_RE.test(text)) return text;
+  const re = new RegExp(UNICODE_SUBSUP_RE.source, 'g');
+  const out: ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let k = 0;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m[1]) {
+      const normal = [...m[1]].map(ch => UNICODE_SUB[ch] ?? ch).join('');
+      out.push(<sub key={`${keyPrefix}-sub-${k++}`}>{normal}</sub>);
+    } else if (m[2]) {
+      const normal = [...m[2]].map(ch => UNICODE_SUP[ch] ?? ch).join('');
+      out.push(<sup key={`${keyPrefix}-sup-${k++}`}>{normal}</sup>);
+    }
+    last = re.lastIndex;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 function renderInlineCode(code: string, keyPrefix: string, onDocument?: DocumentLink): ReactNode {
   // Recover a complete piecewise formula accidentally wrapped in backticks.
   // Fenced code blocks continue to display the original source verbatim.
@@ -340,7 +372,7 @@ function renderInlineCode(code: string, keyPrefix: string, onDocument?: Document
   }
   // If an AI accidentally wrapped a LaTeX math phrase inside backticks (e.g. `$\le_m$ vs $\le_T$`),
   // render the embedded LaTeX segments cleanly without touching normal shell vars like $HOME or $1.
-  if (!/\$[^$\n]*\\[a-zA-Z]+[^$\n]*\$/.test(code)) return <code key={keyPrefix}>{code}</code>;
+  if (!/\$[^$\n]*\\[a-zA-Z]+[^$\n]*\$/.test(code)) return <code key={keyPrefix}>{renderUnicodeSubSup(code, keyPrefix)}</code>;
   const parts: ReactNode[] = [];
   const re = /\$([^$\n]*\\[a-zA-Z]+[^$\n]*)\$/g;
   let last = 0;
@@ -397,7 +429,7 @@ const BARE_ASCII_EQ = /(?<![A-Za-z0-9_/:.?&\-])(?:\([A-Za-z0-9_*+'·]+\)\*?|[A-Z
 const BARE_MATH = new RegExp(`(${BARE_UNICODE_MATH.source})|(${BARE_ASCII_EQ.source})`, 'g');
 
 function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
-  if (!BARE_MATH.test(segment)) return [segment];
+  if (!BARE_MATH.test(segment)) return [renderUnicodeSubSup(segment, `${keyPrefix}-u`)];
   const re = new RegExp(BARE_MATH.source, 'g');
   const out: ReactNode[] = [];
   let last = 0;
@@ -421,12 +453,12 @@ function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
       end--;
     }
     if (!raw.trim()) continue;
-    if (start > last) out.push(segment.slice(last, start));
-    out.push(<span key={`${keyPrefix}-bm-${k++}`} className="md-math">{raw}</span>);
+    if (start > last) out.push(renderUnicodeSubSup(segment.slice(last, start), `${keyPrefix}-p-${k}`));
+    out.push(<span key={`${keyPrefix}-bm-${k++}`} className="md-math">{renderUnicodeSubSup(raw, `${keyPrefix}-m-${k}`)}</span>);
     last = end;
   }
-  if (last < segment.length) out.push(segment.slice(last));
-  return out.length ? out : [segment];
+  if (last < segment.length) out.push(renderUnicodeSubSup(segment.slice(last), `${keyPrefix}-tail`));
+  return out.length ? out : [renderUnicodeSubSup(segment, `${keyPrefix}-raw`)];
 }
 
 const INLINE = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|(?<![A-Za-z0-9ΣΩΓΔε∅Ø)\]}])\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
