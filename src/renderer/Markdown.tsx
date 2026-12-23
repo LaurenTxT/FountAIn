@@ -317,10 +317,27 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
   return out;
 }
 
-function renderInlineCode(code: string, keyPrefix: string): ReactNode {
+const FILE_PATH_CODE = /^(?:(?:[\w.\-\u4e00-\u9fff]+[/\\])+[\w.\- \u4e00-\u9fff]*|[\w.\-\u4e00-\u9fff][\w.\- \u4e00-\u9fff]*\.(?:md|txt|pdf|docx?|pptx?|xlsx?|csv|json|ya?ml|toml|ini|env|py|ts|tsx|js|jsx|mjs|cjs|css|scss|html|xml|svg|png|jpe?g|webp|gif|sh|ps1|bat|c|cpp|h|hpp|java|rs|go|sql|ipynb|tex|bib|log))$/i;
+
+function isFilePathCode(code: string): boolean {
+  const trimmed = code.trim();
+  if (!trimmed || trimmed.length > 200 || /[\r\n$`=<>|*?"]/.test(trimmed)) return false;
+  if (/^https?:\/\//i.test(trimmed) || /^[/\\]+$/.test(trimmed)) return false;
+  if (/[/\\]$/.test(trimmed)) return /^[\w.\-/\\\u4e00-\u9fff]+[/\\]$/.test(trimmed);
+  return FILE_PATH_CODE.test(trimmed);
+}
+
+function renderInlineCode(code: string, keyPrefix: string, onDocument?: DocumentLink): ReactNode {
   // Recover a complete piecewise formula accidentally wrapped in backticks.
   // Fenced code blocks continue to display the original source verbatim.
   if (!code.includes('$') && casesEnvironment(code)) return <span key={keyPrefix} className="md-math">{renderLatexNodes(code, keyPrefix)}</span>;
+  if (isFilePathCode(code)) {
+    const trimmed = code.trim();
+    const local = projectFileLink(trimmed);
+    return onDocument && local
+      ? <button type="button" className="md-link md-document-link" key={keyPrefix} title={local} onClick={() => onDocument(trimmed)}>{trimmed}</button>
+      : <span className="md-link md-document-link" key={keyPrefix} title={trimmed}>{trimmed}</span>;
+  }
   // If an AI accidentally wrapped a LaTeX math phrase inside backticks (e.g. `$\le_m$ vs $\le_T$`),
   // render the embedded LaTeX segments cleanly without touching normal shell vars like $HOME or $1.
   if (!/\$[^$\n]*\\[a-zA-Z]+[^$\n]*\$/.test(code)) return <code key={keyPrefix}>{code}</code>;
@@ -389,7 +406,7 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink): Reac
   while ((match = pattern.exec(text))) {
     if (match.index > last) nodes.push(text.slice(last, match.index));
     const id = `${key}-${count++}`;
-    if (match[2] !== undefined) nodes.push(renderInlineCode(match[2], id));
+    if (match[2] !== undefined) nodes.push(renderInlineCode(match[2], id, onDocument));
     else if (match[3] !== undefined) nodes.push(<span key={id} className="md-math md-math-display">{renderLatexNodes(match[3].trim(), id)}</span>);
     else if (match[4] !== undefined) {
       nodes.push(<span key={id} className="md-math">{renderLatexNodes(match[4].trim(), id)}</span>);
