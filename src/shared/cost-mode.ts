@@ -331,6 +331,8 @@ export function applyCostModeToConfig(
   }
 
   if (member.costMode !== 'economy') return config;
+  // A model the user picked on purpose (session / project / member level) is never downgraded.
+  if (config.modelSource === 'session' || config.modelSource === 'project' || config.modelSource === 'member') return config;
 
   const nextModel = resolveTierModel(member.executor, ctx.tier, config.model, {
     economyModel: member.economyModel,

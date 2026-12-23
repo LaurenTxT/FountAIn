@@ -1062,7 +1062,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         const baseCfg = {
           model: profile?.model || snapshot.settings.models?.[member.executor] || info?.model,
           effort: profile?.effort || snapshot.settings.efforts?.[member.executor],
-          modelSource: 'default' as const,
+          modelSource: (profile?.model ? 'member' : 'default') as 'member' | 'default',
           effortSource: 'default' as const,
           capturedAt: '',
         };
