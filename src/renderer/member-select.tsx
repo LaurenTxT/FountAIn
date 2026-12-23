@@ -38,6 +38,18 @@ function brand(member: TeamMember) {
   return undefined;
 }
 
+export function MemberBrandIcon({ member, size = 15 }: { member: TeamMember; size?: number }) {
+  const mark = brand(member);
+  const style = { width: size, height: size };
+  if (!mark) {
+    return <span className="member-select-mark initial" style={style} aria-hidden="true">{Array.from(member.name.trim())[0]?.toUpperCase() ?? '·'}</span>;
+  }
+  if (monochrome.has(mark)) {
+    return <span className="member-select-mark mono" aria-hidden="true" style={{ ...style, maskImage: `url(${JSON.stringify(mark)})` }} />;
+  }
+  return <img className="member-select-mark" src={mark} alt="" style={style} />;
+}
+
 export function MemberSelect({ children, className = '', ...props }: ComponentProps<'select'>) {
   const team = useTeam();
   if (!globalThis.CSS?.supports('appearance', 'base-select')) {

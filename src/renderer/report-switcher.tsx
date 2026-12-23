@@ -1,4 +1,5 @@
-import { Avatar, useTeam } from './members';
+import { useTeam } from './members';
+import { MemberBrandIcon } from './member-select';
 
 export interface ReportEntry { id: string; name: string; count: number; historical?: boolean; unread?: boolean }
 
@@ -13,7 +14,7 @@ export function ReportSwitcher({ entries, current, onOpen }: { entries: ReportEn
       return <button key={entry.id} type="button" className={`report-chip member-${entry.id} ${selected ? 'selected' : ''} ${entry.historical ? 'historical' : ''}`}
         aria-label={entry.name + ' 的项目汇报'} aria-current={selected ? 'page' : undefined}
         title={`${entry.name} · ${entry.count ? entry.count + ' 份汇报' : '还没有汇报'}${entry.historical ? ' · 已不在名单' : ''}`} onClick={() => onOpen(entry.id)}>
-        {member && <Avatar member={member} size={22} ring={false} />}<span>{entry.name}</span>
+        {member && <MemberBrandIcon member={member} size={15} />}<span>{entry.name}</span>
         {entry.count > 0 && <small>{entry.count}</small>}
         {entry.unread && <span className="unread-dot" aria-label="有未读汇报" />}
       </button>;
