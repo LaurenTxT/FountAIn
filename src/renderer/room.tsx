@@ -48,6 +48,15 @@ const SUGGESTIONS = ['大家今天过得怎么样？', '互相做个自我介绍
 export type RoomFocus = { threadId?: string; messageId?: string; nonce: number };
 const mergeMessages = (...groups: RoomMessage[][]) => [...new Map(groups.flat().map(message => [message.id, message])).values()];
 
+function cleanReplySnippet(raw: string, maxLen = 80): string {
+  return raw
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/(?:^|\s)(?:#{1,6}|---+|\*\*\*+)\s*/g, ' ')
+    .replace(/[*_`~>]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
 const QUESTION_STOP = /[？?。！!]+$/u;
 const REC_TAG = /[（(]\s*(?:推荐|建议|优先)\s*[）)]|^(?:推荐|建议)[：:]\s*/u;
 function splitSearchReceipts(raw: string): { body: string; receipts: { files: string[]; hasMore: boolean }[] } {
@@ -1411,7 +1420,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     {unseen > 0 && <button type="button" className="room-jump" onClick={jumpToLatest}><ArrowDown size={14} />有 {unseen} 条新消息</button>}
     {!archived && (() => { const roomHint = personal ? '' : compressing && !state.active ? (state.compressingAuto ? `管理员（${compressing.name}）正在自动压缩上下文…` : `管理员（${compressing.name}）正在压缩上下文…`) : discussion?.phase==='awaiting-host' ? '等你点名' : state.active ? typingInChat ? '你正在输入，AI 已等你发完再接话…' : speaking ? `${speaking.name} 正在说话…` : paceMs > 0 && mode === 'chat' ? `阅读缓冲中（${paceMs / 1000}s），随时可插话…` : '正在安排发言…' : candidates.length ? '选择要点名的成员' : named.unknown.length ? `未识别点名：${named.unknown.join('、')}` : named.ids.length ? mode==='meeting'?'只请被 @ 的成员回答，之后等你继续':`优先请 ${participants.map(member => member.name).join('、')} 接话，其他在场成员仍可参与` : usable.length ? mode === 'chat' ? '大家自由接话；输入时 AI 会自动让行，不怕插不上嘴' : handRaise ? '每轮轮流发言后先举手，想补充的再发言' : '每人回答一次后等你，点击整理会议纪要结束' : '先邀请至少一位已准备好的成员'; return <div className="room-composer">
       {(project?.dock ?? surface?.dock) && <div className="room-dock-anchor">{project?.dock ?? surface?.dock}</div>}
-      {replyTo && (() => { const target = messages.find(m => m.id === replyTo); return <div className="room-reply-note">回复 {target ? `${name(target)}：${target.text.replace(/\s+/g, ' ').slice(0, 80)}` : '较早消息'} <button type="button" className="link-button" onClick={() => setReplyTo(undefined)}>取消回复</button></div>; })()}
+      {replyTo && (() => { const target = messages.find(m => m.id === replyTo); return <div className="room-reply-note"><span className="room-reply-preview">回复 {target ? `${name(target)}：${cleanReplySnippet(target.text, 80)}` : '较早消息'}</span><button type="button" className="link-button room-reply-cancel" onClick={() => setReplyTo(undefined)}>取消回复</button></div>; })()}
       {pendingFollowUps.length > 0 && <div className="room-midturn-queue" role="region" aria-label="待发送队列">
         {pendingFollowUps.map(item => {
           const target = team.get(item.memberId);
