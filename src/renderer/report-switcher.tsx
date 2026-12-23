@@ -8,7 +8,6 @@ export function ReportSwitcher({ entries, current, onOpen }: { entries: ReportEn
   const team = useTeam();
   if (!entries.length) return null;
   return <nav className="report-switcher" aria-label="项目成员汇报">
-    <span className="report-switcher-label">成员汇报</span>
     {entries.map(entry => {
       const member = team.get(entry.id), selected = current === entry.id;
       return <button key={entry.id} type="button" className={`report-chip member-${entry.id} ${selected ? 'selected' : ''} ${entry.historical ? 'historical' : ''}`}
