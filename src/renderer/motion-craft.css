@@ -129,10 +129,10 @@
   border-color: rgba(139, 92, 246, 0.28) !important;
 }
 
-/* ─── REGION 2: Borderless Quiet Top Chrome (No Stacked Boxes!) ─── */
+/* ─── REGION 2: Borderless Quiet 2-Row Top Chrome (Single Bottom Divider!) ─── */
 .project-head,
 .project-room-head {
-  padding: 10px 20px 4px !important;
+  padding: 8px 20px 4px !important;
   border-bottom: none !important;
   background: transparent !important;
 }
@@ -146,9 +146,9 @@
 }
 
 .project-room-subbar {
-  padding: 3px 20px 6px !important;
+  padding: 2px 20px 6px !important;
   gap: 8px !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.045) !important;
+  border-bottom: none !important;
   background: transparent !important;
 }
 
@@ -166,9 +166,15 @@
   padding: 2px 20px !important;
 }
 
+.room-tool-row {
+  padding: 2px 20px !important;
+  border-bottom: none !important;
+  background: transparent !important;
+}
+
 .room-presence {
-  padding: 4px 20px 8px !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04) !important;
+  padding: 4px 20px 10px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055) !important;
   background: transparent !important;
 }
 

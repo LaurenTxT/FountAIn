@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Check, Hand, Moon, Users, X } from 'lucide-react';
 import type { RoomDiscussion } from '../shared/discussion';
 import { DISCUSSION_LABELS, pendingOwnerQuestions } from '../shared/discussion';
@@ -16,7 +17,7 @@ function phaseLabel(d: RoomDiscussion) {
 }
 
 /** Who is in the room and how the conversation stands, in one bar: the invite chips double as the speakers' status. */
-export function RoomPresence({ discussion: d, state, invited, ready, locked, busy, modelLabels, onToggle, onPause, onResume, onEnd, onConfigure,onHost,onMention,onRest,onAnswer,showNextStep=true,flowNextStep=false }: {
+export function RoomPresence({ discussion: d, state, invited, ready, locked, busy, modelLabels, onToggle, onPause, onResume, onEnd, onConfigure,onHost,onMention,onRest,onAnswer,showNextStep=true,flowNextStep=false,extraActions }: {
   discussion?: RoomDiscussion; state: RoomState; invited: string[]; ready: (member: TeamMember) => boolean; locked: boolean; busy: boolean;
   modelLabels?: Record<string, { short: string; full: string }>;
   onToggle: (id: string) => void; onPause: () => void; onResume: () => void; onEnd: () => void;
@@ -28,6 +29,7 @@ export function RoomPresence({ discussion: d, state, invited, ready, locked, bus
   showNextStep?:boolean;
   /** A project flow step is already offered; skip the minutes suggestion so only one 下一步 shows. */
   flowNextStep?:boolean;
+  extraActions?: ReactNode;
 }) {
   const team = useTeam(), tick = useTicker(state.active, 15000), now = Math.max(tick, Date.now());
   const running = Boolean(d && d.phase !== 'idle');
@@ -76,20 +78,23 @@ export function RoomPresence({ discussion: d, state, invited, ready, locked, bus
             title={'让 '+member.name+' 暂时休息'} disabled={busy} onClick={()=>onRest(member.id,true)}><Moon size={13}/></button>}{onConfigure&&on&&<button type="button" className="guest-chip-leave" aria-label={'请 '+member.name+' 离开'} title={'请 '+member.name+' 离开会议室'} disabled={locked||busy} onClick={()=>onToggle(member.id)}><X size={11}/></button>}</span>;
         })}</div>
       </div>
-      {d && <div className="room-presence-status">
-        <span
-          className={`room-phase ${tone}`}
-          title={[
-            d.phase === 'idle' ? d.reason : undefined,
-            d.callUsage ? `${callUsageLabel(d.callUsage)}${speechBudget ? ` · 正式发言 ${d.speechCalls ?? 0} 次` : ''}` : undefined,
-            budget && available !== undefined ? `剩余 ${available} 次${speechBudget ? '正式发言' : '调用'}` : undefined,
-          ].filter(Boolean).join('\n') || undefined}
-        >
-          {phaseLabel(d)}
-        </span>
-        {d.callUsage?.unknown ? <small className="room-presence-usage"><span className="room-presence-unknown">结果未知 {d.callUsage.unknown}</span></small> : null}
-        {!state.active && ['paused', 'blocked', 'budget'].includes(d.phase) && <button type="button" className="button small primary" disabled={busy||Boolean(questions.length&&!d.interruption)} onClick={onResume}>{d.unknownRunId || d.unknownRunIds?.length ? '核对后继续' : '继续讨论'}</button>}
-        {!state.active && ['waiting_user','idle'].includes(d.phase) && Object.keys(d.skippedMembers??{}).length>0 && <button type="button" className="button small secondary" disabled={busy||Boolean(questions.length&&!d.interruption)} onClick={onResume}>{d.unknownRunId||d.unknownRunIds?.length?'核对后重新加入异常成员':'重新加入异常成员'}</button>}
+      {(d || extraActions) && <div className="room-presence-status">
+        {d && <>
+          <span
+            className={`room-phase ${tone}`}
+            title={[
+              d.phase === 'idle' ? d.reason : undefined,
+              d.callUsage ? `${callUsageLabel(d.callUsage)}${speechBudget ? ` · 正式发言 ${d.speechCalls ?? 0} 次` : ''}` : undefined,
+              budget && available !== undefined ? `剩余 ${available} 次${speechBudget ? '正式发言' : '调用'}` : undefined,
+            ].filter(Boolean).join('\n') || undefined}
+          >
+            {phaseLabel(d)}
+          </span>
+          {d.callUsage?.unknown ? <small className="room-presence-usage"><span className="room-presence-unknown">结果未知 {d.callUsage.unknown}</span></small> : null}
+          {!state.active && ['paused', 'blocked', 'budget'].includes(d.phase) && <button type="button" className="button small primary" disabled={busy||Boolean(questions.length&&!d.interruption)} onClick={onResume}>{d.unknownRunId || d.unknownRunIds?.length ? '核对后继续' : '继续讨论'}</button>}
+          {!state.active && ['waiting_user','idle'].includes(d.phase) && Object.keys(d.skippedMembers??{}).length>0 && <button type="button" className="button small secondary" disabled={busy||Boolean(questions.length&&!d.interruption)} onClick={onResume}>{d.unknownRunId||d.unknownRunIds?.length?'核对后重新加入异常成员':'重新加入异常成员'}</button>}
+        </>}
+        {extraActions}
       </div>}
     </div>
     {d && questions.length > 0 && <div className="room-presence-detail">

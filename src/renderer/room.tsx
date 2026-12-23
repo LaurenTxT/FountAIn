@@ -1068,13 +1068,11 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   return <Root className={`room ${project ? 'room-embedded' : ''} ${personal ? 'personal-room' : ''} ${showStage ? 'has-stage' : ''}`} aria-label={personal?personal.kind==='desk'?'工位聊天':'汇报对话':project ? '会议聊天' : undefined} onDragEnter={attach.dropTarget.onDragEnter} onDragLeave={attach.dropTarget.onDragLeave} onDragOver={handleRoomDragOver} onDrop={handleRoomDrop}>
     {(!project && (!personal || personal.kind === 'desk')) && <RoomBackdrop />}
     <div className="room-top">
-    {project ? surface?.recordActions ? null : <div className="room-tool-row">
+    {project ? (surface?.recordActions || !(surface?.title || surface?.hint || thread?.summary)) ? null : <div className="room-tool-row">
       <div className="room-tool-left" style={{ flex: '1 1 auto', minWidth: 0, marginRight: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
         {(surface?.title || surface?.hint) && <span className="room-tool-title">{surface?.title??''}{surface?.hint&&<small>{surface.hint}</small>}</span>}
         {thread?.summary && <div className="topic-bar-summary" style={{ flex: '1 1 auto', minWidth: 0 }}><SummaryNote thread={thread} /></div>}
       </div>
-      <button type="button" className={`button small secondary ${stageOn ? 'pressed' : ''}`} aria-pressed={stageOn} title={stageOn ? '收起角色立绘' : '显示角色立绘'} onClick={toggleStage}><Sparkles size={13} />立绘</button>
-      <button type="button" className="icon-button topic-more" aria-label="会议记录操作" aria-haspopup="menu" title="压缩、导出和清空会议记录" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMenu({ x: rect.left, y: rect.bottom + 6, items: recordItems }); }}><MoreHorizontal size={16} /></button>
     </div> : <>
     <header className="room-head">
       <span className="room-icon"><MessagesSquare size={20} /></span>
@@ -1108,7 +1106,11 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       onRest={relayEnabled ? (memberId,resting)=>void invoke('room.member.rest',{memberId,resting}).catch(()=>{}) : undefined}
       onAnswer={openAnswer}
       onHost={id=>void chooseHand('member',id)} onMention={member => quickMention(member.name)}
-      onPause={() => void invoke('room.pause').catch(() => {})} onResume={() => void resumeDiscussion()} onEnd={() => void endDiscussion()} />}
+      onPause={() => void invoke('room.pause').catch(() => {})} onResume={() => void resumeDiscussion()} onEnd={() => void endDiscussion()}
+      extraActions={project && !surface?.recordActions ? <>
+        <button type="button" className={`button small quiet ${stageOn ? 'pressed' : ''}`} aria-pressed={stageOn} title={stageOn ? '收起角色立绘' : '显示角色立绘'} onClick={toggleStage}><Sparkles size={13} />立绘</button>
+        <button type="button" className="icon-button topic-more" aria-label="会议记录操作" aria-haspopup="menu" title="压缩、导出和清空会议记录" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMenu({ x: rect.left, y: rect.bottom + 6, items: recordItems }); }}><MoreHorizontal size={15} /></button>
+      </> : undefined} />}
     {!archived && !personal && !surface?.readOnly && meetingSuggestion && <section className="room-meeting-suggestion" aria-label="待审核的开会建议" aria-busy={reviewingMeeting}>
       <div className="room-meeting-suggestion-head"><strong>{meetingSuggestion.method === 'sdd' ? '建议走 SDD' : '建议开会'}</strong><span>{team.get(meetingSuggestion.memberId)?.name} · 等你审核</span></div>
       <div className="room-meeting-suggestion-body">
