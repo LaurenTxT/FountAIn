@@ -1085,7 +1085,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     </div> : <>
     <header className="room-head">
       <span className="room-icon"><MessagesSquare size={20} /></span>
-      <div className="room-title"><h1>{personal?.title??'茶歇室'}</h1><p title={personal?.hint}>{personal?.hint??'闲聊时自由接话，开会时轮流发言，随时都可以插话。'}</p></div>
+      <div className="room-title"><h1 title={personal?.hint??'闲聊时自由接话，开会时轮流发言，随时都可以插话。'}>{personal?.title??'茶歇室'}</h1></div>
       <div className="room-actions">
         {personal?.headerActions}
         <button type="button" className={`button small secondary ${stageOn ? 'pressed' : ''}`} aria-pressed={stageOn} title={stageOn ? '收起角色立绘' : '显示角色立绘'} onClick={toggleStage}><Sparkles size={14} />{stageOn ? '隐藏立绘' : '显示立绘'}</button>
@@ -1094,7 +1094,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       </div>
     </header>
     {personal?.kind==='report'&&personal.subbar&&<div className="room-topic-bar">{personal.subbar}</div>}
-    {personal?.kind!=='report'&&<div className="room-topic-bar"><label className="topic-picker"><span>话题</span><select aria-label="话题记录" value={selectedId} disabled={busy||noTopic||Boolean(personal&&state.active)} onChange={event => void selectTopic(event.target.value)}>{noTopic&&<option value="">当前文件夹暂无话题</option>}{threads.map(item => <option key={item.id} value={item.id}>{item.archivedAt ? '归档 · ' : '当前 · '}{item.title}</option>)}</select></label>
+    {personal?.kind!=='report'&&<div className="room-topic-bar"><label className="topic-picker"><select aria-label="话题记录" value={selectedId} disabled={busy||noTopic||Boolean(personal&&state.active)} onChange={event => void selectTopic(event.target.value)}>{noTopic&&<option value="">当前文件夹暂无话题</option>}{threads.map(item => <option key={item.id} value={item.id}>{item.archivedAt ? '归档 · ' : '当前 · '}{item.title}</option>)}</select></label>
       {archived ? <span className="topic-archived">归档记录 · 只读 <button type="button" className="link-button" onClick={() => setArchiveId(undefined)}>回到当前话题</button><button type="button" className="link-button" disabled={busy || state.active || Boolean(compressing)} onClick={() => thread && setNewTopic({ from: thread })}><FileStack size={12} />接着聊</button></span>
         : <button type="button" className="button small secondary" disabled={busy || state.active || Boolean(compressing) || (!personal&&!messages.length) || !snapshot.backendReady} onClick={() => setNewTopic({})}><MessageSquarePlus size={14} />开新话题</button>}
       <button type="button" className={`icon-button topic-more ${panel ? 'pressed' : ''}`} aria-label="话题操作" aria-haspopup="menu" title="话题管理、压缩、导出和清空" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMenu({ x: rect.left, y: rect.bottom + 6, items: [
