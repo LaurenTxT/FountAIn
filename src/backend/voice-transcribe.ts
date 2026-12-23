@@ -29,15 +29,19 @@ import json, sys, traceback
 model = None
 loaded_spec = None
 active_device = "cpu"
+force_cpu = False
 
-def load_model(name):
-    global model, loaded_spec, active_device
-    if model is not None and loaded_spec == name:
+def load_model(name, cpu_only=False):
+    global model, loaded_spec, active_device, force_cpu
+    if cpu_only:
+        force_cpu = True
+    if model is not None and loaded_spec == name and (not force_cpu or active_device == "cpu"):
         return model
     from faster_whisper import WhisperModel
+    devices = (("cpu", "int8"),) if force_cpu else (("cuda", "float16"), ("cpu", "int8"))
     last_err = None
     for offline in (True, False):
-        for dev, ctype in (("cuda", "float16"), ("cpu", "int8")):
+        for dev, ctype in devices:
             try:
                 m = WhisperModel(name, device=dev, compute_type=ctype, local_files_only=offline)
                 model = m
@@ -47,6 +51,25 @@ def load_model(name):
             except Exception as exc:
                 last_err = exc
     raise last_err if last_err is not None else RuntimeError("failed to load whisper model")
+
+def decode_audio_16k(path):
+    import av, numpy as np
+    container = av.open(path)
+    try:
+        resampler = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=16000)
+        chunks = []
+        for frame in container.decode(audio=0):
+            for out in resampler.resample(frame):
+                arr = out.to_ndarray()
+                chunks.append(arr.reshape(-1))
+        for out in resampler.resample(None):
+            arr = out.to_ndarray()
+            chunks.append(arr.reshape(-1))
+    finally:
+        container.close()
+    if not chunks:
+        return np.zeros(0, dtype=np.float32)
+    return np.concatenate(chunks).astype(np.float32) / 32768.0
 
 sys.stdout.write(json.dumps({"ready": True}) + "\\n")
 sys.stdout.flush()
@@ -64,15 +87,29 @@ for raw in sys.stdin:
         lang = req.get("language") or None
         is_partial = bool(req.get("partial"))
         m = load_model(model_name)
-        segments, info = m.transcribe(
-            audio_path,
-            language=lang,
-            beam_size=1 if is_partial else 5,
-            condition_on_previous_text=not is_partial,
-            vad_filter=not is_partial,
-            vad_parameters={"min_silence_duration_ms": 400},
-        )
-        text = "".join(seg.text for seg in segments).strip()
+        audio = decode_audio_16k(audio_path)
+        if audio.size == 0:
+            text = ""
+            info = None
+        else:
+            def run_decode(mdl):
+                segs, inf = mdl.transcribe(
+                    audio,
+                    language=lang,
+                    beam_size=1 if is_partial else 5,
+                    condition_on_previous_text=not is_partial,
+                    vad_filter=not is_partial,
+                    vad_parameters={"min_silence_duration_ms": 400},
+                )
+                return "".join(seg.text for seg in segs).strip(), inf
+            try:
+                text, info = run_decode(m)
+            except Exception as infer_err:
+                if active_device == "cuda" and any(k in str(infer_err).lower() for k in ("cublas", "cudnn", "cuda", "dll", "shared object")):
+                    m = load_model(model_name, cpu_only=True)
+                    text, info = run_decode(m)
+                else:
+                    raise
         resp = {
             "id": req_id,
             "ok": True,
