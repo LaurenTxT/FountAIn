@@ -338,6 +338,48 @@ function renderInlineCode(code: string, keyPrefix: string): ReactNode {
   return <code key={keyPrefix}>{parts}</code>;
 }
 
+const MATH_GLYPH = '[∈∉⊆⊂⊇⊃∪∩∅Ø∀∃¬∧∨≤≥≠≈≡⇒⇐⇔→←↔×÷±∞∂∇∑∏√∘∣α-ωΑ-Ω]';
+const MATH_ATOM = `[A-Za-z0-9_{}()\\[\\]|*+^'<>·=\\-]|${MATH_GLYPH}`;
+const BARE_UNICODE_MATH = new RegExp(
+  `(?:(?:${MATH_ATOM})+(?:\\s+(?:${MATH_ATOM})+)*)?${MATH_GLYPH}(?:(?:${MATH_ATOM})*(?:\\s+(?:${MATH_ATOM})+)*)?`,
+  'g',
+);
+const BARE_ASCII_EQ = /(?<![A-Za-z0-9_/:.?&\-])(?:\([A-Za-z0-9_*+'·]+\)\*?|[A-Za-z](?:[0-9_*']|\([A-Za-z0-9_,]+\))*)\s*=\s*(?:\{[A-Za-z0-9_,*+']+\}|[A-Za-z0-9](?:[0-9_*']|\([A-Za-z0-9_,]+\))*)(?![A-Za-z0-9_])/g;
+const BARE_MATH = new RegExp(`(${BARE_UNICODE_MATH.source})|(${BARE_ASCII_EQ.source})`, 'g');
+
+function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
+  if (!BARE_MATH.test(segment)) return [segment];
+  const re = new RegExp(BARE_MATH.source, 'g');
+  const out: ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let k = 0;
+  while ((m = re.exec(segment))) {
+    let raw = m[0];
+    let start = m.index;
+    let end = re.lastIndex;
+    // Trim leading/trailing stray punctuation or whitespace (e.g. outer parentheses/hyphens/dots)
+    while (raw.length > 1 && /^[\s.,;:()\-]/.test(raw) && !/^\([A-Za-z0-9_*+'·]+\)/.test(raw)) {
+      raw = raw.slice(1);
+      start++;
+    }
+    while (raw.length > 1 && /[\s.,;:(\-]$/.test(raw)) {
+      raw = raw.slice(0, -1);
+      end--;
+    }
+    while (raw.endsWith(')') && (raw.match(/\(/g)?.length ?? 0) < (raw.match(/\)/g)?.length ?? 0)) {
+      raw = raw.slice(0, -1);
+      end--;
+    }
+    if (!raw.trim()) continue;
+    if (start > last) out.push(segment.slice(last, start));
+    out.push(<span key={`${keyPrefix}-bm-${k++}`} className="md-math">{raw}</span>);
+    last = end;
+  }
+  if (last < segment.length) out.push(segment.slice(last));
+  return out.length ? out : [segment];
+}
+
 const INLINE = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
 type DocumentLink = (target: string) => void;
 export function inline(text: string, key = 'i', onDocument?: DocumentLink): ReactNode[] {
@@ -374,7 +416,10 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink): Reac
     last = pattern.lastIndex;
   }
   if (last < text.length) nodes.push(text.slice(last));
-  return nodes.flatMap<ReactNode>((node, index) => typeof node === 'string' ? node.replace(PROSE_LONG_ARROW, (_, command: string) => LATEX_SYMBOLS[command]).split('\n').flatMap((part, line) => line ? [<br key={`${key}-br-${index}-${line}`} />, part] : [part]) : [node]);
+  return nodes.flatMap<ReactNode>((node, index) => typeof node === 'string' ? node.replace(PROSE_LONG_ARROW, (_, command: string) => LATEX_SYMBOLS[command]).split('\n').flatMap((part, line) => {
+    const highlighted = highlightBareMath(part, `${key}-t-${index}-${line}`);
+    return line ? [<br key={`${key}-br-${index}-${line}`} />, ...highlighted] : highlighted;
+  }) : [node]);
 }
 
 /** Plain one-line text for previews: markdown punctuation removed. */
