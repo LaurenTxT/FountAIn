@@ -1161,7 +1161,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         }
         const member = team.get(message.author);
         const reactable = !archived && snapshot.backendReady && ['done', 'failed', 'stopped'].includes(message.status ?? 'done');
-        const long = message.status !== 'speaking' && isLong(text), folded = long && !expanded.has(message.id);
+        const long = message.status !== 'speaking' && isLong(text), folded = long && expanded.has(message.id);
         const canReply = !archived && message.status === 'done';
         const run = message.runId ? snapshot.runs.find(item => item.id === message.runId) : undefined;
         const unknown = run?.status === 'unknown' && message.status !== 'speaking';
@@ -1263,7 +1263,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               </div>;
             })() : <span className="room-silent">{silent}</span>}</div>
             )}
-            {long && <button type="button" className="link-button room-fold-button" aria-expanded={!folded} onClick={() => setExpanded(previous => { const next = new Set(previous); if (next.has(message.id)) next.delete(message.id); else next.add(message.id); return next; })}>{folded ? '展开全文' : '收起'}</button>}
+            {folded && <button type="button" className="link-button room-fold-button" aria-expanded={!folded} onClick={() => setExpanded(previous => { const next = new Set(previous); if (next.has(message.id)) next.delete(message.id); else next.add(message.id); return next; })}>展开全文</button>}
             {message.imageGeneration&&message.status==='speaking'&&!message.generatedImages?.length&&<small className="room-reply-note">正在生成图片，可以随时停止。</small>}
             <GeneratedImages images={message.generatedImages} invoke={invoke} onEdit={!archived&&!state.active&&canGenerateImage?image=>setImageDialog({text:draft,draftVersion:composer.version,attachments:[image]}):undefined}/>
             {message.status === 'failed' && message.error && text && <small className="room-error">{message.error}</small>}
