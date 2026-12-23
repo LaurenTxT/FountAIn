@@ -623,18 +623,16 @@ select option {
 }
 
 .md-mention {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 5px;
-  margin: 0 1px;
-  border-radius: 5px;
-  font-weight: 600;
-  color: color-mix(in srgb, var(--mention-color, #818cf8) 76%, #ffffff);
-  background: color-mix(in srgb, var(--mention-color, #818cf8) 14%, transparent);
+  display: inline;
+  padding: 0;
+  margin: 0;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--mention-color, #818cf8) 62%, #e4e4e7);
+  background: transparent;
 }
 :root[data-theme="light"] .md-mention {
-  color: color-mix(in srgb, var(--mention-color, #4f46e5) 85%, #000000);
-  background: color-mix(in srgb, var(--mention-color, #4f46e5) 11%, transparent);
+  color: color-mix(in srgb, var(--mention-color, #4f46e5) 75%, #1e293b);
+  background: transparent;
 }
 
 /* Antigravity-style /swarm Slash Palette, Composer Badge & Live Parallel Bar */
