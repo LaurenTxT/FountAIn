@@ -3,7 +3,7 @@ import { SideThreadDrawer, type SideThreadTarget } from './side-thread-drawer';
 import {readableContent} from '../shared/content-presentation';
 import { applyCostModeToConfig, classifyCostTier } from '../shared/cost-mode';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
-import { ArrowDown, BookmarkPlus, Columns2, Copy, Download, MoreHorizontal, Pencil, Reply, RotateCcw, Unlink, Eraser, FileStack, Layers, LoaderCircle, MessageSquarePlus, MessagesSquare, Send, SmilePlus, Sparkles, StopCircle, Trash2 } from 'lucide-react';
+import { ArrowDown, BookmarkPlus, ChevronDown, Columns2, Copy, Download, MoreHorizontal, Pencil, Reply, RotateCcw, Unlink, Eraser, FileStack, Layers, LoaderCircle, MessageSquarePlus, MessagesSquare, Send, SmilePlus, Sparkles, StopCircle, Trash2 } from 'lucide-react';
 import type { Attachment, RoomHistory, RoomId, RoomMessage, RoomThread, Snapshot } from '../shared/types';
 import type { PersonalRoomData } from '../shared/member-workspaces';
 import { DEFAULT_ROOM_THREAD, ROOM_REACTIONS, isRoomPass, roomMarkerPending, roomMentions, roomReaction } from '../shared/room';
@@ -1207,7 +1207,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                         : `执行过程 · ${trace.length} 步操作`}
                     </span>
                     {speakingNowFlag && <em className="ag-trace-time">{formatSeconds(elapsedSec(run?.createdAt ?? message.at))}</em>}
-                    <span className="ag-trace-chev" aria-hidden="true">⌄</span>
+                    <span className="ag-trace-chev" aria-hidden="true"><ChevronDown size={13} /></span>
                   </summary>
                   <div className="ag-trace-list">
                     {trace.map((s, i) => {
@@ -1260,7 +1260,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                   <details key={ri} className="ag-search-receipt">
                     <summary>
                       <span>资料检索 · {rec.files.length} 个文件{rec.hasMore ? '+' : ''}</span>
-                      <span className="ag-search-chev" aria-hidden="true">⌄</span>
+                      <span className="ag-search-chev" aria-hidden="true"><ChevronDown size={13} /></span>
                     </summary>
                     <ul>
                       {rec.files.map((f, fi) => <li key={fi}><code>{f}</code></li>)}

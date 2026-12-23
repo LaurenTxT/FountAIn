@@ -347,7 +347,11 @@ select option {
 .ag-search-receipt[open] .ag-search-chev {
   transform: rotate(180deg);
 }
+.ag-trace-chev,
 .ag-search-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: transform 0.16s ease;
   opacity: 0.7;
 }
