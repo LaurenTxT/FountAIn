@@ -301,9 +301,32 @@ export interface PendingFollowUp {
   replyTo?: string;
   createdAt: string;
 }
+export interface SwarmWorkerState {
+  memberId: string;
+  memberName: string;
+  role: string;
+  task: string;
+  status: 'queued' | 'running' | 'done' | 'failed' | 'stopped';
+  runId?: string;
+  messageId?: string;
+  startedAt?: string;
+  endedAt?: string;
+}
+export interface SwarmState {
+  id: string;
+  goal: string;
+  coordinatorId: string;
+  coordinatorName: string;
+  phase: 'planning' | 'running' | 'synthesizing' | 'done' | 'stopped' | 'failed';
+  workers: SwarmWorkerState[];
+  startedAt: string;
+  endedAt?: string;
+}
 export interface RoomState { restingMemberIds?: string[]; active: boolean; mode: 'chat' | 'meeting' | 'discuss'; discussion?: import('./discussion').RoomDiscussion; topic?: string; speaking?: string; round?: number; rounds?: number;
   roomId?: RoomId; revision?: number;
   generatingImage?: boolean;
+  /** Active or most recent parallel agent swarm state in this room. */
+  swarm?: SwarmState;
   /** The member condensing a topic right now. */
   compressing?: string;
   /** True when the current compression was triggered automatically by the context keeper. */

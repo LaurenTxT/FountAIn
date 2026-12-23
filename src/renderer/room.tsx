@@ -268,6 +268,8 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   async function confirmMinutes(){if(!minutesDialog)return;setMinutesBusy(true);setMinutesError('');try{await invoke('room.minutes',{discussionId:minutesDialog.discussionId,revision:minutesDialog.revision,memberId:minutesDialog.memberId});setMinutesDialog(undefined);}catch(e){setMinutesError((e as Error).message);}finally{setMinutesBusy(false);}}
   useEffect(() => { if (discussion) { const chat = discussion.style === 'chat'; setMode(chat ? 'chat' : 'meeting'); setInvited([...new Set([...discussion.members,...(state.restingMemberIds ?? [])])]); setHandRaise(Boolean(discussion.handRaise));setHostPick(discussion.hostPick!==false); } }, [discussion?.id, discussion?.style]);
   const [sending, setSending] = useState(false), [busy, setBusy] = useState(false),[stopping,setStopping]=useState(false);
+  const [swarmMode, setSwarmMode] = useState(false);
+  const [dismissedSwarmId, setDismissedSwarmId] = useState('');
   const [archiveId, setArchiveId] = useState<string>();
   const [panel, setPanel] = useState(false), [newTopic, setNewTopic] = useState<{ from?: RoomThread } | null>(null);
   // Anyone ready may write a summary, even if they are not invited to the current conversation.
@@ -805,6 +807,30 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     const body = text.trim();
     if(ownerQuestions.length||discussion?.interruption)return;
     const sentVersion=composer.version,submitted={...composer.value,text};
+    const slashSwarm = !personal ? /^\/swarm(?:\s+([\s\S]*))?$/i.exec(body) : null;
+    if (!personal && (swarmMode || slashSwarm)) {
+      const goal = (slashSwarm ? (slashSwarm[1] ?? '') : body).trim();
+      if (!goal) {
+        setSwarmMode(true);
+        setDraft('');
+        requestAnimationFrame(() => textarea.current?.focus());
+        return;
+      }
+      if (sending || busy || compressing || state.active || archived || historyOnly || personalLoading || noTopic) return;
+      setSending(true); pinned.current = true; setDividerAt(undefined);
+      try {
+        await invoke('room.swarm.start', {
+          goal,
+          memberIds: usable.map(member => member.id),
+          ...(attach.items.length ? { attachments: attach.items } : {}),
+        });
+        composer.sent(submitted, sentVersion);
+        setMention(null);
+        setSwarmMode(false);
+        setDismissedSwarmId('');
+      } catch {} finally { setSending(false); }
+      return;
+    }
     if (workRequestMode) {
       if (workRequestBlock || !mentionedWorker || !project?.onTaskRequest || workIntent === 'ask' || sending || busy || archived || historyOnly || !snapshot.backendReady) return;
       const marker = '@' + mentionedWorker.name.toLowerCase();
@@ -1121,6 +1147,42 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         <button type="button" className={`button small quiet ${stageOn ? 'pressed' : ''}`} aria-pressed={stageOn} title={stageOn ? '收起角色立绘' : '显示角色立绘'} onClick={toggleStage}><Sparkles size={13} />立绘</button>
         <button type="button" className="icon-button topic-more" aria-label="会议记录操作" aria-haspopup="menu" title="压缩、导出和清空会议记录" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMenu({ x: rect.left, y: rect.bottom + 6, items: recordItems }); }}><MoreHorizontal size={15} /></button>
       </> : undefined} />}
+    {!archived && !personal && state.swarm && state.swarm.id !== dismissedSwarmId && (() => {
+      const sw = state.swarm!;
+      const liveSwarm = ['planning', 'running', 'synthesizing'].includes(sw.phase);
+      const doneCount = sw.workers.filter(w => w.status === 'done').length;
+      const phaseLabel = sw.phase === 'planning'
+        ? `${sw.coordinatorName} 拆解中…`
+        : sw.phase === 'running'
+          ? `并行执行 ${doneCount}/${sw.workers.length}`
+          : sw.phase === 'synthesizing'
+            ? `${sw.coordinatorName} 汇总中…`
+            : sw.phase === 'done'
+              ? '已完成'
+              : sw.phase === 'stopped'
+                ? '已中止'
+                : '执行失败';
+      return <div className={`room-swarm-bar phase-${sw.phase}`} role="status" aria-label="Swarm 并行状态">
+        <div className="room-swarm-head">
+          <span className="room-swarm-title">🐝 Swarm</span>
+          <span className={`room-swarm-phase ${liveSwarm ? 'live' : ''}`}>{liveSwarm && <LoaderCircle size={11} className="spin" />}{phaseLabel}</span>
+          <span className="room-swarm-goal" title={sw.goal}>{sw.goal}</span>
+          {liveSwarm
+            ? <button type="button" className="button small quiet room-swarm-stop" onClick={() => void invoke('room.swarm.stop').catch(() => {})}><StopCircle size={12} />中止</button>
+            : <button type="button" className="icon-button room-swarm-close" aria-label="关闭蜂群状态条" onClick={() => setDismissedSwarmId(sw.id)}>×</button>}
+        </div>
+        {sw.workers.length > 0 && <div className="room-swarm-workers">
+          {sw.workers.map(w => {
+            const m = team.get(w.memberId);
+            return <span key={w.memberId} className={`room-swarm-worker status-${w.status}`} style={m?.color ? ({ '--worker-color': m.color } as Record<string, string>) : undefined} title={`${w.memberName}（${w.role}）：${w.task}`}>
+              <i className="room-swarm-dot" aria-hidden="true" />
+              <strong>{w.memberName}</strong>
+              <em>{w.role}</em>
+            </span>;
+          })}
+        </div>}
+      </div>;
+    })()}
     {!archived && !personal && !surface?.readOnly && meetingSuggestion && <section className="room-meeting-suggestion" aria-label="待审核的开会建议" aria-busy={reviewingMeeting}>
       <div className="room-meeting-suggestion-head"><strong>{meetingSuggestion.method === 'sdd' ? '建议走 SDD' : '建议开会'}</strong><span>{team.get(meetingSuggestion.memberId)?.name} · 等你审核</span></div>
       <div className="room-meeting-suggestion-body">
@@ -1454,14 +1516,26 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           <div className="room-host-actions">{discussion.members.filter(id=>discussion.handRound!.ballots[id]?.status==='done'&&(discussion.handRound!.ballots[id].want??0)>0).map(id=><button type="button" className="button small secondary" key={id} disabled={busy||!snapshot.backendReady||!ready(team.get(id)?.executor??'')} onClick={()=>void chooseHand('member',id)}>请 {team.get(id)?.name??'成员'} 发言 · {discussion.handRound!.ballots[id].want}/3</button>)}<button type="button" className="button small quiet" disabled={busy||!snapshot.backendReady||!Object.values(discussion.handRound.ballots).some(b=>b.status==='done'&&(b.want??0)>0)} onClick={()=>void chooseHand('auto')}>按举手自动选</button><button type="button" className="button small quiet" disabled={busy||!snapshot.backendReady} onClick={()=>void chooseHand('skip')}>都不用补充，下一轮</button></div>
         </section>}
         {workRequestBlock && <p role="status" className="panel-muted">{workRequestBlock}</p>}
+        {!personal && !swarmMode && /^\/[a-z]*$/i.test(draft) && 'swarm'.startsWith(draft.slice(1).toLowerCase()) && <div className="room-slash-menu" role="listbox" aria-label="插件命令">
+          <div className="room-slash-group">Plugins</div>
+          <button type="button" role="option" aria-selected className="room-slash-item selected" onMouseDown={e => e.preventDefault()} onClick={() => { setSwarmMode(true); setDraft(''); requestAnimationFrame(() => textarea.current?.focus()); }}>
+            <span className="room-slash-icon" aria-hidden="true">🐝</span>
+            <strong>Swarm</strong>
+            <span>Unlock the power of agent swarms.</span>
+          </button>
+        </div>}
         {candidates.length > 0 && <div className="room-mentions" role="listbox" id="room-mentions" aria-label="点名成员">{candidates.map((member, index) => <button type="button" role="option" id={`room-mention-${index}`} key={member.id} aria-selected={index === mentionIndex % candidates.length} className={index === mentionIndex % candidates.length ? 'selected' : ''} onMouseDown={event => event.preventDefault()} onClick={() => chooseMention(member)}><Avatar member={member} size={24} ring={false} /><span>@{member.name}</span></button>)}</div>}
-        <textarea ref={textarea} value={draft} onPaste={attach.onPaste} aria-label={personal?personal.kind==='desk'?'在工位里说话':'在汇报里说话':project ? '在会议室里说话' : '在聊天室里说话'} aria-autocomplete="list" aria-controls={candidates.length ? 'room-mentions' : undefined} aria-activedescendant={candidates.length ? `room-mention-${mentionIndex % candidates.length}` : undefined} onChange={event => { const next = event.target.value; if (replyTo && draft.length > 0 && next.length === 0) setReplyTo(undefined); setDraft(next); if(!personal)updateMention(next, event.target.selectionStart); }} onClick={event => {if(!personal)updateMention(event.currentTarget.value, event.currentTarget.selectionStart);}} onKeyDown={event => {
+        {swarmMode && !personal && <div className="composer-swarm-row"><span className="composer-swarm-badge">🐝 Swarm<button type="button" aria-label="退出 Swarm 模式" onClick={() => setSwarmMode(false)}>×</button></span></div>}
+        <textarea ref={textarea} value={draft} onPaste={attach.onPaste} placeholder={swarmMode ? '输入目标，由 Coordinator 自动拆解并并行派给多 Agent…' : undefined} aria-label={personal?personal.kind==='desk'?'在工位里说话':'在汇报里说话':project ? '在会议室里说话' : '在聊天室里说话'} aria-autocomplete="list" aria-controls={candidates.length ? 'room-mentions' : undefined} aria-activedescendant={candidates.length ? `room-mention-${mentionIndex % candidates.length}` : undefined} onChange={event => { const next = event.target.value; if (replyTo && draft.length > 0 && next.length === 0) setReplyTo(undefined); setDraft(next); if(!personal)updateMention(next, event.target.selectionStart); }} onClick={event => {if(!personal)updateMention(event.currentTarget.value, event.currentTarget.selectionStart);}} onKeyDown={event => {
+          const slashOpen = !personal && !swarmMode && /^\/[a-z]*$/i.test(draft) && 'swarm'.startsWith(draft.slice(1).toLowerCase());
+          if (slashOpen && (event.key === 'Enter' || event.key === 'Tab') && !event.nativeEvent.isComposing) { event.preventDefault(); setSwarmMode(true); setDraft(''); return; }
           if (candidates.length && ['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); setMentionIndex(index => (index + (event.key === 'ArrowDown' ? 1 : -1) + candidates.length) % candidates.length); }
           else if (candidates.length && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); chooseMention(candidates[mentionIndex % candidates.length]); }
           else if (!workRequestMode && midTurnMode && event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) { event.preventDefault(); void sendMidTurn('immediate'); }
           else if (isSendKey(event)) { event.preventDefault(); void send(); }
+          else if (event.key === 'Backspace' && !draft && swarmMode) { setSwarmMode(false); }
           else if (event.key === 'Backspace' && replyTo && !draft) { setReplyTo(undefined); }
-          else if (event.key === 'Escape') { if (candidates.length) setMention(null); else if (replyTo) setReplyTo(undefined); }
+          else if (event.key === 'Escape') { if (candidates.length) setMention(null); else if (swarmMode) setSwarmMode(false); else if (replyTo) setReplyTo(undefined); }
         }} disabled={!snapshot.backendReady || busy || historyOnly || personalLoading || noTopic || !composer.ready} />
         {historyOnly&&<p className="panel-muted" role="status">{surface?.readOnly?surface.hint:personal?.kind==='report'?'原成员已删除，汇报事实保留。':'这份话题只供阅读；继续工作请新开话题。'}</p>}
         <div className="composer-bottom">
@@ -1473,6 +1547,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             onPartial={text => { setDraft(voiceBaseDraft.current + text); }}
             onText={text => { setDraft(voiceBaseDraft.current + text); textarea.current?.focus(); }}
           />
+          {!personal && <button type="button" className={`composer-tool composer-swarm-btn ${swarmMode ? 'active' : ''}`} aria-label="Swarm 多 Agent 蜂群并行" aria-pressed={swarmMode} disabled={state.active||busy||sending||Boolean(compressing)||!snapshot.backendReady||historyOnly} title="Swarm：多 Agent 蜂群并行协作（也可输入 /swarm）" onClick={() => { setSwarmMode(v => !v); requestAnimationFrame(() => textarea.current?.focus()); }}>🐝</button>}
           {!project && !personal && <button type="button" className="composer-tool" aria-label="生成图片" disabled={!canGenerateImage||state.active||busy||sending||Boolean(compressing)||!snapshot.backendReady} title={state.active?'生成图片：先暂停讨论并等待当前发言结束':canGenerateImage?'生成图片：让 ChatGPT 生成或修改一张图片':'生成图片：需要连接支持绘图的 ChatGPT，并允许联网'} onClick={()=>setImageDialog({text:draft,draftVersion:composer.version,attachments:attach.items})}><ImagePlus size={16}/></button>}
           {personal?.composerControls?.(room)}
           {!personal&&<div className="composer-mode">

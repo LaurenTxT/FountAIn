@@ -1,4 +1,10 @@
 import { formatCorrectionSummary } from "./format-corrections";
+import {
+  buildCoordinatorPlanPrompt,
+  buildSynthesisPrompt,
+  buildWorkerPrompt,
+  parseSwarmPlan,
+} from "./swarm";
 import { transcribeVoiceAudio } from "./voice-transcribe";
 import { executeRun, type RunExecutionActive } from './run-execution';
 import {logoutProvider} from './provider-logout';
@@ -3371,6 +3377,10 @@ export class Engine {
         return this.store.roomView(this.roomId);
       case "room.send":
         return this.roomSend(params);
+      case "room.swarm.start":
+        return this.roomSwarmStart(params);
+      case "room.swarm.stop":
+        return this.roomSwarmStop();
       case "room.midTurn":
         return this.roomMidTurn(params);
       case "room.midTurn.promote":
@@ -5561,6 +5571,342 @@ export class Engine {
     this.broadcast();
     if (change.active === false) this.scheduleAutoCompress(this.roomId);
   }
+  private swarmAborts = new Map<RoomId, { id: string; stopped: boolean; runIds: Set<string> }>();
+  private async roomSwarmStop() {
+    const roomId = this.roomId;
+    const ctrl = this.swarmAborts.get(roomId);
+    if (ctrl) {
+      ctrl.stopped = true;
+      const runIds = [...ctrl.runIds];
+      await Promise.allSettled(runIds.map((id) => this.stopRun(id)));
+    }
+    const cur = this.roomStore.roomState().swarm;
+    if (cur && ["planning", "running", "synthesizing"].includes(cur.phase)) {
+      const endedAt = now();
+      this.setRoomState({
+        active: false,
+        speaking: undefined,
+        swarm: {
+          ...cur,
+          phase: "stopped",
+          endedAt,
+          workers: cur.workers.map((w) =>
+            w.status === "queued" || w.status === "running"
+              ? { ...w, status: "stopped", endedAt }
+              : w,
+          ),
+        },
+      });
+    }
+    return { stopped: true };
+  }
+  private async roomSwarmStart(params: any) {
+    if (this.roomChanging) throw new Error("聊天室正在整理话题，请稍后启动 Swarm。");
+    const curState = this.roomStore.roomState();
+    if (curState.generatingImage) throw new Error("图片正在生成，请先等待完成。");
+    if (curState.swarm && ["planning", "running", "synthesizing"].includes(curState.swarm.phase)) {
+      throw new Error("当前房间已有一个运行中的 Swarm，请先等待完成或中止。");
+    }
+    const goal = String(params?.goal ?? params?.text ?? "").trim();
+    if (!goal) throw new Error("请输入 Swarm 任务目标。");
+
+    const allMembers = this.store.members();
+    const available = allMembers.filter((m) =>
+      this.providers.some((p) => p.id === m.executor && p.available),
+    );
+    const requestedIds: string[] = Array.isArray(params?.memberIds)
+      ? params.memberIds.map((id: unknown) => String(id))
+      : [];
+    const eligible = (
+      requestedIds.length
+        ? available.filter((m) => requestedIds.includes(m.id))
+        : available
+    ).slice(0, 4);
+    if (!eligible.length) throw new Error("没有可用的 AI 成员参与 Swarm。");
+
+    const roomId = this.roomId;
+    const store = this.roomStore;
+    const thread = store.currentRoomThread();
+
+    let coordinator =
+      (typeof params?.coordinatorId === "string" &&
+        eligible.find((m) => m.id === params.coordinatorId)) ||
+      undefined;
+    if (!coordinator && roomId.startsWith("project:")) {
+      const flowSnap = this.projectFlow.snapshot(roomId.slice(8));
+      const leadId = flowSnap.overview.stage?.leadMemberId ?? flowSnap.flow?.leadMemberId;
+      if (leadId) coordinator = eligible.find((m) => m.id === leadId);
+    }
+    if (!coordinator) coordinator = eligible[0];
+
+    const attachments = resolveAttachments(
+      this.store.dataDirectory,
+      params?.attachments,
+    ).map(withoutPath);
+
+    const userMsgId = randomUUID();
+    const startedAt = now();
+    store.put("room_messages", userMsgId, {
+      id: userMsgId,
+      roomId,
+      threadId: thread.id,
+      author: "user",
+      authorName: this.store.profile().name || "你",
+      text: `/swarm ${goal}`,
+      at: startedAt,
+      status: "done",
+      ...(attachments.length ? { attachments } : {}),
+    });
+
+    const swarmId = randomUUID();
+    const ctrl = { id: swarmId, stopped: false, runIds: new Set<string>() };
+    this.swarmAborts.set(roomId, ctrl);
+
+    const updateSwarm = (patch: Partial<NonNullable<RoomState["swarm"]>>, extra?: Partial<RoomState>) => {
+      this.rooms.run(roomId, () => {
+        const latest = this.roomStore.roomState().swarm;
+        if (!latest || latest.id !== swarmId) return;
+        this.setRoomState({
+          ...extra,
+          swarm: { ...latest, ...patch },
+        });
+      });
+    };
+
+    const initialSwarm: NonNullable<RoomState["swarm"]> = {
+      id: swarmId,
+      goal,
+      coordinatorId: coordinator.id,
+      coordinatorName: coordinator.name,
+      phase: "planning",
+      workers: [],
+      startedAt,
+    };
+    this.setRoomState({ active: true, mode: "discuss", speaking: coordinator.id, swarm: initialSwarm });
+
+    const notebook = (() => {
+      if (!roomId.startsWith("project:")) return undefined;
+      const proj = this.store.get<Project>("projects", roomId.slice(8));
+      if (!proj || proj.kind || !proj.directory) return undefined;
+      return this.readProjectNotebook(proj).content;
+    })();
+
+    void (async () => {
+      try {
+        // Stage 1: Coordinator decomposes the goal into parallel worker assignments
+        const planPrompt = buildCoordinatorPlanPrompt(
+          goal,
+          { id: coordinator.id, name: coordinator.name, motto: coordinator.motto },
+          eligible.map((m) => ({ id: m.id, name: m.name, motto: m.motto })),
+          notebook,
+        );
+        let planText = "";
+        try {
+          const planSession = await this.rooms.run(roomId, () =>
+            this.loungeSession(coordinator, "room-mention"),
+          );
+          if (ctrl.stopped || !this.alive) return;
+          const sent = (await this.send(planSession.id, planPrompt, "message", undefined, attachments)) as { runId: string };
+          ctrl.runIds.add(sent.runId);
+          const planReply = await this.waitForReply(sent.runId, planSession.id);
+          planText = planReply.text || "";
+        } catch {
+          planText = "";
+        }
+        if (ctrl.stopped || !this.alive) return;
+
+        const assignments = parseSwarmPlan(
+          planText,
+          eligible.map((m) => ({ id: m.id, name: m.name, motto: m.motto })),
+          goal,
+        );
+        const namedAssignments = assignments.map((a) => {
+          const m = eligible.find((item) => item.id === a.memberId) ?? eligible[0];
+          return { ...a, memberId: m.id, memberName: m.name, member: m };
+        });
+
+        const workersState: NonNullable<RoomState["swarm"]>["workers"] = namedAssignments.map((a) => ({
+          memberId: a.memberId,
+          memberName: a.memberName,
+          role: a.role,
+          task: a.task,
+          status: "queued",
+        }));
+        updateSwarm({ phase: "running", workers: workersState }, { speaking: undefined });
+
+        // Stage 2: Execute all assigned workers in true parallel
+        const workerOutputs: Array<{ memberName: string; role: string; status: string; text: string }> =
+          new Array(namedAssignments.length);
+
+        await Promise.allSettled(
+          namedAssignments.map(async (item, idx) => {
+            if (ctrl.stopped || !this.alive) return;
+            const msgId = randomUUID();
+            const wStart = now();
+            const patchWorker = (wPatch: Partial<NonNullable<RoomState["swarm"]>["workers"][number]>) => {
+              this.rooms.run(roomId, () => {
+                const latest = this.roomStore.roomState().swarm;
+                if (!latest || latest.id !== swarmId) return;
+                const nextWorkers = latest.workers.map((w, i) => (i === idx ? { ...w, ...wPatch } : w));
+                this.setRoomState({ swarm: { ...latest, workers: nextWorkers } });
+              });
+            };
+            this.rooms.run(roomId, () => {
+              this.roomStore.put("room_messages", msgId, {
+                id: msgId,
+                roomId,
+                threadId: thread.id,
+                author: item.memberId,
+                authorName: item.memberName,
+                text: "",
+                at: wStart,
+                status: "speaking",
+                inReplyTo: userMsgId,
+              });
+              this.broadcast();
+            });
+            patchWorker({ status: "running", messageId: msgId, startedAt: wStart });
+
+            try {
+              const session = await this.rooms.run(roomId, () =>
+                this.loungeSession(item.member, "room-mention"),
+              );
+              if (ctrl.stopped || !this.alive) {
+                patchWorker({ status: "stopped", endedAt: now() });
+                return;
+              }
+              const workerPrompt = buildWorkerPrompt(
+                goal,
+                item,
+                coordinator.name,
+                namedAssignments,
+                notebook,
+              );
+              const sent = (await this.send(session.id, workerPrompt, "message", undefined, attachments)) as { runId: string };
+              ctrl.runIds.add(sent.runId);
+              this.rooms.run(roomId, () => {
+                const existing = this.roomStore.get<RoomMessage>("room_messages", msgId);
+                if (existing) {
+                  this.roomStore.put("room_messages", msgId, { ...existing, runId: sent.runId });
+                }
+                this.broadcast();
+              });
+              patchWorker({ runId: sent.runId });
+
+              const reply = await this.waitForReply(sent.runId, session.id);
+              const finalStatus = ctrl.stopped ? "stopped" : reply.status ?? "done";
+              workerOutputs[idx] = {
+                memberName: item.memberName,
+                role: item.role,
+                status: finalStatus,
+                text: reply.text || "",
+              };
+              this.rooms.run(roomId, () => {
+                const existing = this.roomStore.get<RoomMessage>("room_messages", msgId);
+                if (existing) {
+                  this.roomStore.put("room_messages", msgId, {
+                    ...existing,
+                    text: reply.text || (finalStatus === "stopped" ? "（已中止）" : "（无输出）"),
+                    status: finalStatus,
+                    error: reply.error,
+                  });
+                }
+                this.broadcast();
+              });
+              patchWorker({ status: finalStatus as "done" | "failed" | "stopped", endedAt: now() });
+            } catch (err) {
+              const errMsg = (err as Error).message || "执行失败";
+              workerOutputs[idx] = {
+                memberName: item.memberName,
+                role: item.role,
+                status: "failed",
+                text: "",
+              };
+              this.rooms.run(roomId, () => {
+                const existing = this.roomStore.get<RoomMessage>("room_messages", msgId);
+                if (existing) {
+                  this.roomStore.put("room_messages", msgId, {
+                    ...existing,
+                    text: "",
+                    status: "failed",
+                    error: errMsg,
+                  });
+                }
+                this.broadcast();
+              });
+              patchWorker({ status: "failed", endedAt: now() });
+            }
+          }),
+        );
+
+        if (ctrl.stopped || !this.alive) return;
+
+        // Stage 3: Coordinator synthesizes all parallel worker outputs into one unified deliverable
+        updateSwarm({ phase: "synthesizing" }, { speaking: coordinator.id });
+        const synthMsgId = randomUUID();
+        this.rooms.run(roomId, () => {
+          this.roomStore.put("room_messages", synthMsgId, {
+            id: synthMsgId,
+            roomId,
+            threadId: thread.id,
+            author: coordinator.id,
+            authorName: coordinator.name,
+            text: "",
+            at: now(),
+            status: "speaking",
+            kind: "summary",
+            inReplyTo: userMsgId,
+          });
+          this.broadcast();
+        });
+
+        const synthSession = await this.rooms.run(roomId, () =>
+          this.loungeSession(coordinator, "room-minutes"),
+        );
+        if (ctrl.stopped || !this.alive) return;
+        const synthPrompt = buildSynthesisPrompt(
+          goal,
+          coordinator.name,
+          workerOutputs.filter(Boolean),
+        );
+        const synthSent = (await this.send(synthSession.id, synthPrompt, "message")) as { runId: string };
+        ctrl.runIds.add(synthSent.runId);
+        this.rooms.run(roomId, () => {
+          const existing = this.roomStore.get<RoomMessage>("room_messages", synthMsgId);
+          if (existing) {
+            this.roomStore.put("room_messages", synthMsgId, { ...existing, runId: synthSent.runId });
+          }
+          this.broadcast();
+        });
+        const synthReply = await this.waitForReply(synthSent.runId, synthSession.id);
+        const synthStatus = ctrl.stopped ? "stopped" : synthReply.status ?? "done";
+        this.rooms.run(roomId, () => {
+          const existing = this.roomStore.get<RoomMessage>("room_messages", synthMsgId);
+          if (existing) {
+            this.roomStore.put("room_messages", synthMsgId, {
+              ...existing,
+              text: synthReply.text || "",
+              status: synthStatus,
+              error: synthReply.error,
+            });
+          }
+          this.broadcast();
+        });
+        updateSwarm(
+          { phase: synthStatus === "done" ? "done" : synthStatus === "stopped" ? "stopped" : "failed", endedAt: now() },
+          { active: false, speaking: undefined },
+        );
+      } catch {
+        updateSwarm({ phase: "failed", endedAt: now() }, { active: false, speaking: undefined });
+      } finally {
+        if (this.swarmAborts.get(roomId)?.id === swarmId) {
+          this.swarmAborts.delete(roomId);
+        }
+      }
+    })();
+
+    return { swarmId };
+  }
   private async roomSend(params: any, allowRelay = true) {
     if (this.roomChanging) throw new Error("聊天室正在整理话题，请稍后发送");
     if (this.roomStore.roomState().generatingImage)
@@ -6452,6 +6798,9 @@ export class Engine {
     return result;
   }
   private async roomStop(preserveMinutesRequest = false) {
+    if (this.swarmAborts.has(this.roomId)) {
+      await this.roomSwarmStop();
+    }
     if (
       this.roomId === "global" &&
       (this.lifeRunning ||
