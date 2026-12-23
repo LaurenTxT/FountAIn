@@ -92,7 +92,7 @@ export function ProjectNotebook({
         </div>
         <div className="project-notebook-actions">
           <span className={`project-notebook-status ${saving ? 'saving' : ''}`}>
-            {saving ? '保存中…' : savedAt ? <><Check size={11} />已同步</> : '全员可见'}
+            {saving ? '保存中…' : savedAt ? <><Check size={11} />已保存</> : null}
           </span>
           <button
             type="button"
@@ -131,7 +131,7 @@ export function ProjectNotebook({
                 void flushSave(content);
               }
             }}
-            placeholder="把讨论中有价值的结论、公式、要点或灵感直接复制粘贴到这里…&#10;&#10;自动保存到本项目目录，房间里所有 AI 成员都能实时看见。"
+            placeholder=""
             spellCheck={false}
           />
         )}
