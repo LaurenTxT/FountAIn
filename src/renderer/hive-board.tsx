@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Activity, CheckCircle2, Cpu, Crown, GitFork, GripVertical, Plus, Radio, Sparkles, WifiOff, Zap } from 'lucide-react';
+import { Activity, CheckCircle2, Cpu, Crown, GitFork, GripVertical, Layers, Plus, Radio, Sparkles, WifiOff, Zap } from 'lucide-react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -239,104 +239,6 @@ function ParticleProgressCanvas({ color, progress, active }: { color: string; pr
 
   if (progress <= 0 && !active) return null;
   return <canvas ref={canvasRef} className="collab-particle-canvas" aria-hidden="true" />;
-}
-
-function GlowingConnectorCanvas({ mode, leftColor, rightColor, leftActive, rightActive }: { mode: 'top' | 'mid'; leftColor: string; rightColor: string; leftActive: boolean; rightActive: boolean }) {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    let raf = 0;
-    let w = 0;
-    let h = 0;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      w = Math.max(1, rect.width);
-      h = Math.max(1, rect.height);
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(canvas);
-
-    const cubicAt = (t: number, p0: [number, number], p1: [number, number], p2: [number, number], p3: [number, number]): [number, number] => {
-      const u = 1 - t;
-      return [
-        u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
-        u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
-      ];
-    };
-
-    const tick = (now: number) => {
-      ctx.clearRect(0, 0, w, h);
-
-      const branches: { pts: [number, number][]; color: string; active: boolean }[] =
-        mode === 'top'
-          ? [
-              { pts: [[w * 0.5, 0], [w * 0.5, h * 0.55], [w * 0.25, h * 0.45], [w * 0.25, h]], color: leftColor, active: leftActive },
-              { pts: [[w * 0.5, 0], [w * 0.5, h * 0.55], [w * 0.75, h * 0.45], [w * 0.75, h]], color: rightColor, active: rightActive },
-            ]
-          : [
-              { pts: [[w * 0.25, 0], [w * 0.25, h * 0.35], [w * 0.25, h * 0.65], [w * 0.25, h]], color: leftColor, active: leftActive },
-              { pts: [[w * 0.75, 0], [w * 0.75, h * 0.35], [w * 0.75, h * 0.65], [w * 0.75, h]], color: rightColor, active: rightActive },
-            ];
-
-      // 1. Full-length brightly lit per-member-colored glowing wires
-      for (const b of branches) {
-        const [p0, p1, p2, p3] = b.pts;
-        ctx.save();
-        ctx.strokeStyle = b.color;
-        ctx.lineWidth = b.active ? 2 : 1.5;
-        ctx.shadowColor = b.color;
-        ctx.shadowBlur = b.active ? 9 : 5;
-        ctx.globalAlpha = b.active ? 0.92 : 0.55;
-        ctx.beginPath();
-        ctx.moveTo(p0[0], p0[1]);
-        ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 2. Calm, slow-gliding round white-hot particles tinted with each branch's color
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const particleCount = mode === 'top' ? 2 : 1;
-      for (let pi = 0; pi < branches.length; pi++) {
-        const b = branches[pi];
-        const [p0, p1, p2, p3] = b.pts;
-        const speed = b.active ? 0.00028 : 0.00014;
-        const baseT = (now * speed) % 1;
-        for (let k = 0; k < particleCount; k++) {
-          const t = (baseT + k / particleCount + pi * 0.35) % 1;
-          const [x, y] = cubicAt(t, p0, p1, p2, p3);
-          const pr = b.active ? 3.4 : 2.8;
-          const g = ctx.createRadialGradient(x, y, 0, x, y, pr);
-          g.addColorStop(0, `${b.color}cc`);
-          g.addColorStop(0.5, `${b.color}55`);
-          g.addColorStop(1, `${b.color}00`);
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(x, y, pr, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.restore();
-
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-    };
-  }, [mode, leftColor, rightColor, leftActive, rightActive]);
-
-  return <canvas ref={ref} style={{ width: '100%', height: '100%', display: 'block' }} aria-hidden="true" />;
 }
 
 function summarizeLiveEvent(ev?: TimelineEvent): string {
@@ -646,21 +548,14 @@ export function HiveBoard({
           </div>
         </SpotlightCard>
 
-        {/* Single Clean Neural Fan Connector */}
-        <div className="collab-tree-connector" aria-hidden="true">
-          <GlowingConnectorCanvas
-            mode="top"
-            leftColor={allCards[0]?.member.color || '#818cf8'}
-            rightColor={allCards[1]?.member.color || '#f97316'}
-            leftActive={allCards[0]?.data.state === 'active'}
-            rightActive={allCards[1]?.data.state === 'active'}
-          />
-        </div>
-
-        {/* Section Label */}
-        <div className="collab-section-label">
-          <span>成员工位</span>
-          <small>拖拽卡片可调整顺序</small>
+        {/* Clean Linear-Style Section Rail */}
+        <div className={`collab-bus-divider ${totalRunning > 0 ? 'is-live' : ''}`}>
+          <span className="collab-bus-line" aria-hidden="true" />
+          <span className="collab-bus-pill">
+            <Layers size={11} />
+            <span>成员工位 · {allCards.length}</span>
+          </span>
+          <span className="collab-bus-line" aria-hidden="true" />
         </div>
 
         {/* 2-Column Compact Sortable Member Deck (@dnd-kit + SpotlightCard) */}

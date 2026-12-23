@@ -320,20 +320,52 @@
   overflow: hidden;
 }
 
-.collab-section-label {
+.collab-bus-divider {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin: 0 2px 8px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ink-3);
-  letter-spacing: 0.03em;
+  gap: 10px;
+  margin: 14px 2px 12px;
+  flex-shrink: 0;
 }
-.collab-section-label small {
-  font-size: 10px;
-  font-weight: 400;
-  color: color-mix(in srgb, var(--ink-3) 72%, transparent);
+.collab-bus-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--line-strong) 85%, rgba(255, 255, 255, 0.12)) 50%,
+    transparent 100%
+  );
+}
+.collab-bus-divider.is-live .collab-bus-line {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, #60a5fa 70%, transparent) 50%,
+    transparent 100%
+  );
+  box-shadow: 0 0 8px color-mix(in srgb, #60a5fa 30%, transparent);
+}
+.collab-bus-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 75%, rgba(255, 255, 255, 0.08));
+  background: color-mix(in srgb, var(--surface-2) 85%, rgba(255, 255, 255, 0.03));
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.collab-bus-pill svg {
+  color: var(--accent-ink, #818cf8);
+}
+.collab-bus-divider.is-live .collab-bus-pill {
+  border-color: color-mix(in srgb, #60a5fa 45%, var(--line));
+  color: #93c5fd;
 }
 
 .collab-avatar-ring {
