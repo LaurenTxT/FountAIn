@@ -50,6 +50,19 @@ const mergeMessages = (...groups: RoomMessage[][]) => [...new Map(groups.flat().
 
 const QUESTION_STOP = /[？?。！!]+$/u;
 const REC_TAG = /[（(]\s*(?:推荐|建议|优先)\s*[）)]|^(?:推荐|建议)[：:]\s*/u;
+function splitSearchReceipts(raw: string): { body: string; receipts: { files: string[]; hasMore: boolean }[] } {
+  if (!raw.includes('资料搜索结果：')) return { body: raw, receipts: [] };
+  const receipts: { files: string[]; hasMore: boolean }[] = [];
+  const body = raw
+    .replace(/(?:^|\n+)资料搜索结果：([^\n]+)/g, (_m, content: string) => {
+      const files = [...content.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+      if (!files.length) return _m;
+      receipts.push({ files, hasMore: content.includes('还有其他匹配') });
+      return '';
+    })
+    .trim();
+  return { body, receipts };
+}
 /** Extract 1-click quick-choice suggestions (with optional recommended flag) from common A/B or yes/no member questions. */
 function extractQuestionChoices(raw: string): { text: string; recommended?: boolean }[] {
   const clean = raw.replace(/\s+/g, ' ').trim();
@@ -1239,8 +1252,22 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                 </details>
               );
             })()}
-            {(text || message.status !== 'speaking' || !(runTraces.get(message.id)?.length)) && (
-            <div className={`room-bubble ${message.status === 'speaking' && !text ? 'thinking' : ''} ${folded ? 'folded' : ''}`} onContextMenu={message.status === 'speaking' ? undefined : event => openMessageMenu(event, messageMenu(message, canReply))}>{text ? <Markdown text={text} onDocument={onDocument} /> : message.status === 'speaking' ? (() => {
+            {(text || message.status !== 'speaking' || !(runTraces.get(message.id)?.length)) && (() => {
+              const split = text ? splitSearchReceipts(text) : { body: '', receipts: [] };
+              return <div className={`room-bubble ${message.status === 'speaking' && !text ? 'thinking' : ''} ${folded ? 'folded' : ''}`} onContextMenu={message.status === 'speaking' ? undefined : event => openMessageMenu(event, messageMenu(message, canReply))}>{text ? <>
+                {split.body && <Markdown text={split.body} onDocument={onDocument} />}
+                {split.receipts.map((rec, ri) => (
+                  <details key={ri} className="ag-search-receipt">
+                    <summary>
+                      <span>资料检索 · {rec.files.length} 个文件{rec.hasMore ? '+' : ''}</span>
+                      <span className="ag-search-chev" aria-hidden="true">⌄</span>
+                    </summary>
+                    <ul>
+                      {rec.files.map((f, fi) => <li key={fi}><code>{f}</code></li>)}
+                    </ul>
+                  </details>
+                ))}
+              </> : message.status === 'speaking' ? (() => {
               const totalSec = elapsedSec(run?.createdAt ?? message.at);
               const idleSec = activity?.lastEventAt ? elapsedSec(activity.lastEventAt) : totalSec;
               const tone = activity?.waitingApproval ? 'warn' : idleSec >= 90 ? 'stale' : activity?.lastEventAt && idleSec < 15 ? 'active' : 'wait';
@@ -1261,8 +1288,8 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                 })}</ul> : null}
                 {activity?.reasoning ? <div className="room-thinking-body">{activity.reasoning}</div> : null}
               </div>;
-            })() : <span className="room-silent">{silent}</span>}</div>
-            )}
+            })() : <span className="room-silent">{silent}</span>}</div>;
+            })()}
             {folded && <button type="button" className="link-button room-fold-button" aria-expanded={!folded} onClick={() => setExpanded(previous => { const next = new Set(previous); if (next.has(message.id)) next.delete(message.id); else next.add(message.id); return next; })}>展开全文</button>}
             {message.imageGeneration&&message.status==='speaking'&&!message.generatedImages?.length&&<small className="room-reply-note">正在生成图片，可以随时停止。</small>}
             <GeneratedImages images={message.generatedImages} invoke={invoke} onEdit={!archived&&!state.active&&canGenerateImage?image=>setImageDialog({text:draft,draftVersion:composer.version,attachments:[image]}):undefined}/>
