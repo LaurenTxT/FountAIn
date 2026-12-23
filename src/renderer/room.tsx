@@ -1,9 +1,9 @@
 import { MemberSelect } from './member-select';
-import { SideThreadDrawer, type SideThreadTarget } from './side-thread-drawer';
+import { SideThreadDrawer, SIDE_THREADS_EVENT, listMessageSideThreads, type SideThreadTarget } from './side-thread-drawer';
 import {readableContent} from '../shared/content-presentation';
 import { applyCostModeToConfig, classifyCostTier } from '../shared/cost-mode';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
-import { ArrowDown, BookmarkPlus, ChevronDown, Columns2, Copy, Download, MoreHorizontal, Pencil, Reply, RotateCcw, Unlink, Eraser, FileStack, Layers, LoaderCircle, MessageSquarePlus, MessagesSquare, Send, SmilePlus, Sparkles, StopCircle, Trash2 } from 'lucide-react';
+import { ArrowDown, BookmarkPlus, ChevronDown, Columns2, Copy, Download, GitBranch, MoreHorizontal, Pencil, Reply, RotateCcw, Unlink, Eraser, FileStack, Layers, LoaderCircle, MessageSquarePlus, MessagesSquare, Send, SmilePlus, Sparkles, StopCircle, Trash2 } from 'lucide-react';
 import type { Attachment, RoomHistory, RoomId, RoomMessage, RoomThread, Snapshot } from '../shared/types';
 import type { PersonalRoomData } from '../shared/member-workspaces';
 import { DEFAULT_ROOM_THREAD, ROOM_REACTIONS, isRoomPass, roomMarkerPending, roomMentions, roomReaction } from '../shared/room';
@@ -270,6 +270,12 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   const [sending, setSending] = useState(false), [busy, setBusy] = useState(false),[stopping,setStopping]=useState(false);
   const [swarmMode, setSwarmMode] = useState(false);
   const [dismissedSwarmId, setDismissedSwarmId] = useState('');
+  const [sideThreadTick, setSideThreadTick] = useState(0);
+  useEffect(() => {
+    const sync = () => setSideThreadTick(n => n + 1);
+    window.addEventListener(SIDE_THREADS_EVENT, sync);
+    return () => window.removeEventListener(SIDE_THREADS_EVENT, sync);
+  }, []);
   const [archiveId, setArchiveId] = useState<string>();
   const [panel, setPanel] = useState(false), [newTopic, setNewTopic] = useState<{ from?: RoomThread } | null>(null);
   // Anyone ready may write a summary, even if they are not invited to the current conversation.
@@ -1248,6 +1254,23 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               })() : '较早消息'}</div>}
               <div className="room-bubble" onContextMenu={event => openMessageMenu(event, messageMenu(message, false))}>{highlightMentions(message.text, `u-${message.id}`)}</div>
               <AttachmentList items={message.attachments} invoke={invoke} align="end" />
+              {!archived && (() => {
+                void sideThreadTick;
+                const branches = listMessageSideThreads(roomId.startsWith('project:') ? roomId.slice(8) : undefined, message.id);
+                if (!branches.length) return null;
+                return <div className="room-branch-list">
+                  {branches.map(b => {
+                    const label = b.excerpt
+                      ? `${b.excerpt.replace(/\s+/g, ' ').slice(0, 18)}${b.excerpt.length > 18 ? '…' : ''}`
+                      : '分支追问';
+                    return <button key={b.key} type="button" className="room-branch-pill" title={b.excerpt ? `继续追问：${b.excerpt}` : '打开已保存的分支追问'} onClick={() => setSideThread({ message, excerpt: b.excerpt })}>
+                      <GitBranch size={11} />
+                      <span>{label}</span>
+                      <em>{Math.ceil(b.turnCount / 2)}</em>
+                    </button>;
+                  })}
+                </div>;
+              })()}
               <div className="room-message-actions">
                 <Reactions message={message} name={authorName} userAvatar={profile.avatar} />
                 <span className="room-tools">{!historyOnly && !archived && !personal && snapshot.backendReady && <button type="button" className="icon-button room-action-ico" aria-label="撤回并重新编辑" title="撤回并重新编辑" onClick={() => void recallMessage(message, true)}><RotateCcw size={13} /></button>}{moreButton(message, false)}</span>

@@ -22,10 +22,41 @@ interface SavedSideThread {
   sessionId: string | null;
   memberId: string;
   turns: Turn[];
+  excerpt?: string;
   updatedAt: number;
 }
 
 const SIDE_THREADS_KEY = 'fountain.sideThreads.v1';
+export const SIDE_THREADS_EVENT = 'fountain:side-threads';
+
+export interface MessageSideThreadSummary {
+  key: string;
+  excerpt?: string;
+  turnCount: number;
+  memberId: string;
+  updatedAt: number;
+}
+
+export function listMessageSideThreads(projectId: string | undefined, messageId: string): MessageSideThreadSummary[] {
+  try {
+    const raw = localStorage.getItem(SIDE_THREADS_KEY);
+    if (!raw) return [];
+    const map = JSON.parse(raw) as Record<string, SavedSideThread>;
+    const prefix = `${projectId || 'global'}::${messageId}::`;
+    return Object.entries(map)
+      .filter(([k, v]) => k.startsWith(prefix) && Array.isArray(v?.turns) && v.turns.length > 0)
+      .map(([key, v]) => ({
+        key,
+        excerpt: v.excerpt || (key.slice(prefix.length) || undefined),
+        turnCount: v.turns.length,
+        memberId: v.memberId,
+        updatedAt: v.updatedAt ?? 0,
+      }))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  } catch {
+    return [];
+  }
+}
 
 function sideThreadKey(projectId: string | undefined, target: SideThreadTarget): string {
   const excerptKey = (target.excerpt ?? '').trim().slice(0, 80);
@@ -57,6 +88,7 @@ function persistSavedThread(key: string, data: SavedSideThread | null) {
       }
     }
     localStorage.setItem(SIDE_THREADS_KEY, JSON.stringify(map));
+    window.dispatchEvent(new Event(SIDE_THREADS_EVENT));
   } catch {}
 }
 
@@ -146,8 +178,8 @@ export function SideThreadDrawer({
   // Persist branch turns & sessionId so closing the drawer never loses history
   useEffect(() => {
     if (!turns.length && !sessionId) return;
-    persistSavedThread(storageKey, { sessionId, memberId, turns, updatedAt: Date.now() });
-  }, [storageKey, sessionId, memberId, turns]);
+    persistSavedThread(storageKey, { sessionId, memberId, turns, excerpt: target.excerpt, updatedAt: Date.now() });
+  }, [storageKey, sessionId, memberId, turns, target.excerpt]);
 
   const activeRun = useMemo(() => {
     if (!sessionId) return undefined;
