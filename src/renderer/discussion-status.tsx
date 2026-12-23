@@ -48,7 +48,7 @@ export function RoomPresence({ discussion: d, state, invited, ready, locked, bus
   return <section role="region" className={`room-presence ${d ? `phase-${d.phase}` : ''}`} aria-label="在场与讨论状态" aria-live="polite">
     <div className="room-presence-row">
       <div className="room-presence-roster">
-        <span className="room-presence-label"><Users size={13} />在场</span>
+        <span className="room-presence-label" title="在场成员" aria-label="在场成员"><Users size={13} /></span>
         <div className="room-presence-members" role="group" aria-label="邀请谁加入">{team.members.map(member => {
           const on = invited.includes(member.id), ok = ready(member);
           if (onRest && state.restingMemberIds?.includes(member.id)) return <button key={member.id} type="button"

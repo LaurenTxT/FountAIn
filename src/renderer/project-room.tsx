@@ -1,6 +1,6 @@
 import { MemberSelect } from './member-select';
 import {joinClauses,plainFlowError,readableContent} from '../shared/content-presentation';
-import { Crown, GitBranch, GitCompareArrows, History, LayoutList, Terminal, Wrench } from 'lucide-react';
+import { Crown, GitBranch, GitCompareArrows, History, LayoutList, ShieldCheck, Terminal, Wrench } from 'lucide-react';
 import { WorkspaceCodePanel } from './workspace-code-panel';
 import { HiveBoard } from './hive-board';
 import { AnimatedTabs } from './ui-studio/AnimatedTabs';
@@ -797,8 +797,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
       {flow && live && <div className="project-room-numbers" aria-label="本段工作进度">
         <span><strong>{data!.overview.working}</strong>在做</span><span><strong>{data!.overview.remaining}</strong>待完成</span>
         <span className={data!.overview.needsUser ? 'needs-user' : ''}><strong>{data!.overview.needsUser}</strong>待你决定</span></div>}
-      {data&&(fresh||live)&&<label className="project-review-level">复核程度<select aria-label="项目复核程度" disabled={busy} value={fresh?newReviewLevel:reviewLevel(flow!)} title={`${REVIEW_LEVEL_HINTS[fresh?newReviewLevel:reviewLevel(flow!)]}
-调整只影响尚未开始的复核，已完成和在途的复核记录保留。`} onChange={event=>{const level=event.target.value as ReviewLevel;if(fresh)setNewReviewLevel(level);else void mutate('projectFlow.review.configure',{flowId:flow!.id,expectedRevision:flow!.revision,reviewLevel:level},'复核程度已调整，已完成的记录保留。');}}>{(['high','medium','low'] as const).map(level=><option key={level} value={level}>{REVIEW_LEVEL_LABELS[level]}</option>)}</select></label>}
+      {data&&(fresh||live)&&<label className="project-control-pill" title={`复核程度：${REVIEW_LEVEL_HINTS[fresh?newReviewLevel:reviewLevel(flow!)]}\n调整只影响尚未开始的复核，已完成和在途的复核记录保留。`}><ShieldCheck size={13} className="pill-ico-accent" /><select aria-label="项目复核程度" disabled={busy} value={fresh?newReviewLevel:reviewLevel(flow!)} onChange={event=>{const level=event.target.value as ReviewLevel;if(fresh)setNewReviewLevel(level);else void mutate('projectFlow.review.configure',{flowId:flow!.id,expectedRevision:flow!.revision,reviewLevel:level},'复核程度已调整，已完成的记录保留。');}}>{(['high','medium','low'] as const).map(level=><option key={level} value={level}>{REVIEW_LEVEL_LABELS[level]}</option>)}</select></label>}
       {flow && live && <div className="project-room-controls">
         {flow.dispatchMode === 'running' && !canRetry
           ? <button type="button" className="button small secondary" disabled={busy || !allowed(data!.allowedActions, 'projectFlow.pause')} title="已在做的任务会做完并保存；之后不派新任务" onClick={() => void mutate('projectFlow.pause', { flowId: flow.id, expectedRevision: flow.revision, mode: 'dispatch' }, '已暂停派发新任务；在做的任务会做完。')}><Pause size={13} />暂停</button>
@@ -823,7 +822,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
       </form>
     </Modal>}
     <div className="project-room-subbar">
-    {people.length>0&&<label className="project-review-level" title="项目 Leader（常驻总负责人，负责讨论控场与全局对接）"><Crown size={13} style={{ color: '#f5b942', flexShrink: 0 }} /><MemberSelect aria-label="项目 Leader" value={project.meetingLeaderId??''} onChange={event=>void invoke('project.update',{projectId:project.id,memberIds:roster,meetingLeaderId:event.target.value||null}).catch(reason=>setError((reason as Error).message))}><option value="">Leader</option>{people.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</MemberSelect></label>}
+    {people.length>0&&<label className="project-control-pill" title="项目 Leader（常驻总负责人，负责讨论控场与全局对接）"><Crown size={13} style={{ color: '#f5b942', flexShrink: 0 }} /><MemberSelect aria-label="项目 Leader" value={project.meetingLeaderId??''} onChange={event=>void invoke('project.update',{projectId:project.id,memberIds:roster,meetingLeaderId:event.target.value||null}).catch(reason=>setError((reason as Error).message))}><option value="">Leader</option>{people.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</MemberSelect></label>}
     {live && <ol className="flow-steps" aria-label="流程进度">{STEPS.map((label, index) => <li key={label} className={index < step ? 'done' : index === step ? 'current' : ''} aria-current={index === step ? 'step' : undefined}>{index < step ? <Check size={11} /> : <span>{index + 1}</span>}{label}</li>)}
       {flow!.dispatchMode !== 'running' && <li className="paused">已暂停派发</li>}</ol>}
     {onOpenReport && <ReportSwitcher entries={reports} onOpen={onOpenReport} />}

@@ -1438,7 +1438,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                 { id: 'meeting', label: '开会', disabled: state.active, title: '工作执行最高优先级：优先改代码、跑实验、出结果' },
               ]}
             />
-            {mode === 'chat' && <button type="button" className="composer-pace-pill" onClick={() => choosePace(paceMs === 0 ? 6000 : paceMs === 6000 ? 12000 : 0)} title="点击切换闲聊阅读缓冲节奏（快 → 6s → 12s）；打字时 AI 自动让行">{paceMs === 0 ? '节奏 · 快' : `节奏 · ${paceMs / 1000}s`}</button>}
+            {mode === 'chat' && <button type="button" className="composer-pace-pill" onClick={() => choosePace(paceMs === 0 ? 6000 : paceMs === 6000 ? 12000 : 0)} title="点击切换闲聊阅读缓冲节奏（快 → 6s → 12s）；打字时 AI 自动让行">{paceMs === 0 ? '⚡ 快' : `⏱ ${paceMs / 1000}s`}</button>}
             {mode === 'meeting' && <>
               <label className="room-hand-option" title="一轮回答后举手，每人最多补充一次"><input type="checkbox" checked={handRaise&&participants.length>1} disabled={participants.length<2||state.active||discussion?.phase==='awaiting-host'} onChange={e => {setHandRaise(e.target.checked);if(e.target.checked)setHostPick(!project);}} />{project?'AI 补充':'举手'}</label>
               {handRaise&&<label className="room-hand-option"><input type="checkbox" checked={hostPick} disabled={state.active||discussion?.phase==='awaiting-host'} onChange={e=>setHostPick(e.target.checked)}/>我点名</label>}

@@ -699,12 +699,12 @@ function SortableHiveCard({
             {data.state === 'off' ? (
               <>
                 <WifiOff size={12} />
-                <span>离线 · 点击查看连接</span>
+                <span>离线</span>
               </>
             ) : (
               <>
                 <Sparkles size={12} />
-                <span>{member.motto ? member.motto.slice(0, 18) : '就绪 · 点击打开工位'}</span>
+                <span>{member.motto ? member.motto.slice(0, 16) : '已就绪'}</span>
               </>
             )}
           </div>
