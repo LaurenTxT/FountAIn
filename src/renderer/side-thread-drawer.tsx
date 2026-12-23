@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { GitBranch, Send, CornerUpLeft, StopCircle, X } from 'lucide-react';
+import { GitBranch, Send, CornerUpLeft, StopCircle, Trash2, X } from 'lucide-react';
 import type { RoomMessage, Snapshot, TimelineEvent } from '../shared/types';
 import type { Invoke } from './ui';
 import { Avatar, type TeamMember } from './members';
@@ -16,6 +16,48 @@ interface Turn {
   role: 'user' | 'assistant';
   text: string;
   runId?: string;
+}
+
+interface SavedSideThread {
+  sessionId: string | null;
+  memberId: string;
+  turns: Turn[];
+  updatedAt: number;
+}
+
+const SIDE_THREADS_KEY = 'fountain.sideThreads.v1';
+
+function sideThreadKey(projectId: string | undefined, target: SideThreadTarget): string {
+  const excerptKey = (target.excerpt ?? '').trim().slice(0, 80);
+  return `${projectId || 'global'}::${target.message.id}::${excerptKey}`;
+}
+
+function loadSavedThread(key: string): SavedSideThread | undefined {
+  try {
+    const raw = localStorage.getItem(SIDE_THREADS_KEY);
+    if (!raw) return undefined;
+    const map = JSON.parse(raw) as Record<string, SavedSideThread>;
+    return map[key];
+  } catch {
+    return undefined;
+  }
+}
+
+function persistSavedThread(key: string, data: SavedSideThread | null) {
+  try {
+    const raw = localStorage.getItem(SIDE_THREADS_KEY);
+    const map: Record<string, SavedSideThread> = raw ? JSON.parse(raw) : {};
+    if (!data) {
+      delete map[key];
+    } else {
+      map[key] = data;
+      const entries = Object.entries(map).sort((a, b) => (b[1].updatedAt ?? 0) - (a[1].updatedAt ?? 0));
+      if (entries.length > 40) {
+        for (const [oldKey] of entries.slice(40)) delete map[oldKey];
+      }
+    }
+    localStorage.setItem(SIDE_THREADS_KEY, JSON.stringify(map));
+  } catch {}
 }
 
 export function SideThreadDrawer({
@@ -37,10 +79,15 @@ export function SideThreadDrawer({
   onClose: () => void;
   onBringBack: (summary: string) => void;
 }) {
+  const storageKey = useMemo(() => sideThreadKey(projectId, target), [projectId, target.message.id, target.excerpt]);
+  const initialSaved = useMemo(() => loadSavedThread(storageKey), [storageKey]);
   const defaultMember = members.find(m => m.id === target.message.author) ?? members[0];
-  const [memberId, setMemberId] = useState(defaultMember?.id ?? '');
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [memberId, setMemberId] = useState(initialSaved?.memberId || defaultMember?.id || '');
+  const initialSessionId = initialSaved?.sessionId && snapshot.sessions.some(s => s.id === initialSaved.sessionId)
+    ? initialSaved.sessionId
+    : null;
+  const [sessionId, setSessionId] = useState<string | null>(initialSessionId);
+  const [turns, setTurns] = useState<Turn[]>(initialSaved?.turns ?? []);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -52,7 +99,7 @@ export function SideThreadDrawer({
     x: Math.max(18, window.innerWidth - Math.min(440, window.innerWidth - 36) - 18),
     y: 64,
   }));
-  const sessionIdRef = useRef<string | null>(null);
+  const sessionIdRef = useRef<string | null>(initialSessionId);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   const startDrag = (ev: React.PointerEvent, mode: 'move' | 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se') => {
@@ -96,15 +143,11 @@ export function SideThreadDrawer({
 
   const member = members.find(m => m.id === memberId) ?? defaultMember;
 
-  // Auto-destroy ephemeral session on unmount
+  // Persist branch turns & sessionId so closing the drawer never loses history
   useEffect(() => {
-    return () => {
-      const sid = sessionIdRef.current;
-      if (sid) {
-        void invoke('session.delete', { sessionId: sid, discardWorkspace: true }, undefined, { background: true }).catch(() => {});
-      }
-    };
-  }, [invoke]);
+    if (!turns.length && !sessionId) return;
+    persistSavedThread(storageKey, { sessionId, memberId, turns, updatedAt: Date.now() });
+  }, [storageKey, sessionId, memberId, turns]);
 
   const activeRun = useMemo(() => {
     if (!sessionId) return undefined;
@@ -256,12 +299,20 @@ export function SideThreadDrawer({
   }
 
   function handleClose() {
+    onClose();
+  }
+
+  function handleClear() {
     const sid = sessionIdRef.current;
     if (sid) {
       sessionIdRef.current = null;
       void invoke('session.delete', { sessionId: sid, discardWorkspace: true }, undefined, { background: true }).catch(() => {});
     }
-    onClose();
+    setSessionId(null);
+    setTurns([]);
+    setFetchedEvents([]);
+    setError('');
+    persistSavedThread(storageKey, null);
   }
 
   const lastAssistantText = [...turns].reverse().find(t => t.role === 'assistant')?.text;
@@ -318,7 +369,12 @@ export function SideThreadDrawer({
               <CornerUpLeft size={12} />带回主线
             </button>
           )}
-          <button type="button" className="icon-button" title="关闭并销毁此临时分支" aria-label="关闭销毁" onClick={handleClose}>
+          {turns.length > 0 && (
+            <button type="button" className="icon-button" title="清空此分支记录" aria-label="清空分支记录" onClick={handleClear}>
+              <Trash2 size={13} />
+            </button>
+          )}
+          <button type="button" className="icon-button" title="收起（保留记录）" aria-label="收起" onClick={handleClose}>
             <X size={15} />
           </button>
         </div>
