@@ -783,8 +783,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   return <main className="project-room" aria-label={`${project.name} 的项目会议室`}>
     <header className="project-room-head">
       <span className="project-room-icon"><FolderOpen size={19} /></span>
-      <div className="project-room-title"><h1 title={project.directory}>{project.name}</h1>{flow&&live&&data?.overview.stage&&<p className="project-stage" aria-label="当前阶段" title={`${project.directory}
-任务在独立副本中执行，验收后写回。`}>{currentRound && flow.status === 'active' && <strong>第 {currentRound.index + 1} 轮「{currentRound.title}」 · </strong>}{data.overview.stage.label} · 本轮负责人 <MemberName id={data.overview.stage.leadMemberId??flow.leadMemberId}/></p>}</div>
+      <div className="project-room-title"><h1 title={flow&&live&&data?.overview.stage?`${project.directory}\n${data.overview.stage.label}`:project.directory}>{project.name}</h1></div>
       {fresh&&flow&&<label className="project-record-setting"><input type="checkbox" checked={includePreviousRecord} onChange={e=>setIncludePreviousRecord(e.target.checked)}/>起草时参考上一段记录</label>}
       {flow && live && <div className="project-room-numbers" aria-label="本段工作进度">
         <span><strong>{data!.overview.working}</strong>在做</span><span><strong>{data!.overview.remaining}</strong>待完成</span>
