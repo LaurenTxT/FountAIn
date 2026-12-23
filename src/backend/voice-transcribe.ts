@@ -94,11 +94,17 @@ def decode_audio_16k(audio_path):
         return np.zeros(0, dtype=np.float32)
     return np.concatenate(chunks).astype(np.float32) / 32768.0
 
+import re
+HALLUCINATION_RE = re.compile(
+    r"(?:字幕\s*(?:by|提供|制作|组)|索兰娅|索蘭婭|请不吝点赞|請不吝點讚|订阅\s*转发|感謝觀看|感谢观看|谢谢观看|謝謝觀看|amara\.org|优优独播剧场|中文字幕|字幕志愿者|明镜与点点)",
+    re.IGNORECASE,
+)
+
 def transcribe_array(m, model_name, audio, lang, is_partial):
     if audio.size < 1600:
         return "", None
-    # Fast RMS silence gate so pure background noise doesn't trigger Whisper hallucinations.
-    if float(np.sqrt(np.mean(audio * audio))) < 0.0025:
+    # Reject background hum / near-silence before calling Whisper.
+    if float(np.sqrt(np.mean(audio * audio))) < 0.006:
         return "", None
     def run_decode(mdl):
         segs, inf = mdl.transcribe(
@@ -110,8 +116,21 @@ def transcribe_array(m, model_name, audio, lang, is_partial):
             vad_filter=not is_partial,
             vad_parameters={"min_silence_duration_ms": 400},
             without_timestamps=is_partial,
+            no_speech_threshold=0.55,
+            log_prob_threshold=-0.8,
+            compression_ratio_threshold=2.2,
         )
-        return "".join(seg.text for seg in segs).strip(), inf
+        parts = []
+        for seg in segs:
+            if getattr(seg, "no_speech_prob", 0.0) > 0.6:
+                continue
+            if getattr(seg, "avg_logprob", 0.0) < -1.0:
+                continue
+            t = (seg.text or "").strip()
+            if not t or HALLUCINATION_RE.search(t):
+                continue
+            parts.append(t)
+        return "".join(parts).strip(), inf
     try:
         return run_decode(m)
     except Exception as infer_err:
