@@ -5,11 +5,17 @@ import path from 'node:path';
 import readline from 'node:readline';
 
 export interface VoiceTranscribeParams {
-  audioBase64: string;
+  audioBase64?: string;
   mimeType?: string;
   language?: string;
   model?: string;
   partial?: boolean;
+  /** Streaming session id: appends raw 16kHz Int16 PCM deltas in-memory without temp files. */
+  sessionId?: string;
+  /** Finalize and clear an active streaming session. */
+  final?: boolean;
+  /** Pre-load the Whisper model into VRAM/RAM without transcribing audio. */
+  warmup?: boolean;
 }
 
 export interface VoiceTranscribeResult {
@@ -24,12 +30,31 @@ const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 120 * 1000;
 
 const WORKER_SCRIPT = `
-import json, sys, traceback
+import base64, json, os, site, sys, traceback
+
+# Register pip-installed NVIDIA CUDA/cuDNN DLL directories on Windows so ctranslate2 uses GPU automatically.
+if os.name == "nt":
+    dll_dirs = []
+    for sp in (list(site.getsitepackages()) + [site.getusersitepackages()]):
+        for sub in ("nvidia/cublas/bin", "nvidia/cudnn/bin", "nvidia/cuda_nvrtc/bin"):
+            cand = os.path.join(sp, *sub.split("/"))
+            if os.path.isdir(cand):
+                dll_dirs.append(cand)
+    for d in dll_dirs:
+        try:
+            os.add_dll_directory(d)
+        except Exception:
+            pass
+    if dll_dirs:
+        os.environ["PATH"] = os.pathsep.join(dll_dirs) + os.pathsep + os.environ.get("PATH", "")
+
+import numpy as np
 
 model = None
 loaded_spec = None
 active_device = "cpu"
 force_cpu = False
+sessions = {}
 
 def load_model(name, cpu_only=False):
     global model, loaded_spec, active_device, force_cpu
@@ -52,24 +77,44 @@ def load_model(name, cpu_only=False):
                 last_err = exc
     raise last_err if last_err is not None else RuntimeError("failed to load whisper model")
 
-def decode_audio_16k(path):
-    import av, numpy as np
-    container = av.open(path)
+def decode_audio_16k(audio_path):
+    import av
+    container = av.open(audio_path)
     try:
         resampler = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=16000)
         chunks = []
         for frame in container.decode(audio=0):
             for out in resampler.resample(frame):
-                arr = out.to_ndarray()
-                chunks.append(arr.reshape(-1))
+                chunks.append(out.to_ndarray().reshape(-1))
         for out in resampler.resample(None):
-            arr = out.to_ndarray()
-            chunks.append(arr.reshape(-1))
+            chunks.append(out.to_ndarray().reshape(-1))
     finally:
         container.close()
     if not chunks:
         return np.zeros(0, dtype=np.float32)
     return np.concatenate(chunks).astype(np.float32) / 32768.0
+
+def transcribe_array(m, model_name, audio, lang, is_partial):
+    if audio.size < 1600:
+        return "", None
+    def run_decode(mdl):
+        segs, inf = mdl.transcribe(
+            audio,
+            language=lang or "zh",
+            initial_prompt="以下是简体中文与英文混合的日常对话，请使用简体中文标点。",
+            beam_size=1 if is_partial else 5,
+            condition_on_previous_text=not is_partial,
+            vad_filter=True,
+            vad_parameters={"min_silence_duration_ms": 300 if is_partial else 400},
+        )
+        return "".join(seg.text for seg in segs).strip(), inf
+    try:
+        return run_decode(m)
+    except Exception as infer_err:
+        if active_device == "cuda" and any(k in str(infer_err).lower() for k in ("cublas", "cudnn", "cuda", "dll", "shared object")):
+            m = load_model(model_name, cpu_only=True)
+            return run_decode(m)
+        raise
 
 sys.stdout.write(json.dumps({"ready": True}) + "\\n")
 sys.stdout.flush()
@@ -82,42 +127,68 @@ for raw in sys.stdin:
     try:
         req = json.loads(raw)
         req_id = req.get("id")
-        audio_path = req["path"]
         model_name = req.get("model") or "small"
         lang = req.get("language") or None
-        is_partial = bool(req.get("partial"))
         m = load_model(model_name)
-        audio = decode_audio_16k(audio_path)
-        if audio.size == 0:
-            text = ""
-            info = None
+
+        if req.get("warmup"):
+            resp = {"id": req_id, "ok": True, "text": "", "device": active_device}
+            sys.stdout.write(json.dumps(resp, ensure_ascii=True) + "\\n")
+            sys.stdout.flush()
+            continue
+
+        sid = req.get("sessionId")
+        is_final = bool(req.get("final"))
+        is_partial = bool(req.get("partial")) and not is_final
+        pcm_b64 = req.get("pcmBase64")
+
+        if sid:
+            st = sessions.setdefault(sid, {"committed": "", "buf": np.zeros(0, dtype=np.float32)})
+            if pcm_b64:
+                raw_bytes = base64.b64decode(pcm_b64)
+                if len(raw_bytes) >= 2:
+                    delta = np.frombuffer(raw_bytes[:len(raw_bytes) - (len(raw_bytes) % 2)], dtype=np.int16).astype(np.float32) / 32768.0
+                    st["buf"] = np.concatenate([st["buf"], delta]) if st["buf"].size else delta
+
+            # Sliding-window commit: when buffer exceeds 8s, freeze the settled prefix before a pause so streaming stays O(1) fast.
+            if not is_final and st["buf"].size > 16000 * 8:
+                # Look for the quietest 0.25s window between 3s and 6.5s to split cleanly without cutting a word.
+                best_pos = 16000 * 5
+                best_rms = 1e9
+                win = 4000
+                for pos in range(16000 * 3, min(st["buf"].size - win, 16000 * 7), 1600):
+                    seg = st["buf"][pos:pos + win]
+                    rms = float(np.sqrt(np.mean(seg * seg)))
+                    if rms < best_rms:
+                        best_rms = rms
+                        best_pos = pos + win // 2
+                head = st["buf"][:best_pos]
+                st["buf"] = st["buf"][best_pos:]
+                head_txt, _ = transcribe_array(m, model_name, head, lang, False)
+                if head_txt:
+                    st["committed"] = (st["committed"] + head_txt).strip()
+
+            tail_txt, info = transcribe_array(m, model_name, st["buf"], lang, is_partial)
+            full_text = (st["committed"] + tail_txt).strip()
+            if is_final:
+                sessions.pop(sid, None)
+            resp = {
+                "id": req_id,
+                "ok": True,
+                "text": full_text,
+                "language": getattr(info, "language", None),
+                "device": active_device,
+            }
         else:
-            def run_decode(mdl):
-                segs, inf = mdl.transcribe(
-                    audio,
-                    language=lang or "zh",
-                    initial_prompt="以下是简体中文与英文混合的日常对话，请使用简体中文标点。",
-                    beam_size=1 if is_partial else 5,
-                    condition_on_previous_text=not is_partial,
-                    vad_filter=not is_partial,
-                    vad_parameters={"min_silence_duration_ms": 400},
-                )
-                return "".join(seg.text for seg in segs).strip(), inf
-            try:
-                text, info = run_decode(m)
-            except Exception as infer_err:
-                if active_device == "cuda" and any(k in str(infer_err).lower() for k in ("cublas", "cudnn", "cuda", "dll", "shared object")):
-                    m = load_model(model_name, cpu_only=True)
-                    text, info = run_decode(m)
-                else:
-                    raise
-        resp = {
-            "id": req_id,
-            "ok": True,
-            "text": text,
-            "language": getattr(info, "language", None),
-            "device": active_device,
-        }
+            audio = decode_audio_16k(req["path"])
+            text, info = transcribe_array(m, model_name, audio, lang, is_partial)
+            resp = {
+                "id": req_id,
+                "ok": True,
+                "text": text,
+                "language": getattr(info, "language", None),
+                "device": active_device,
+            }
     except Exception as exc:
         resp = {
             "id": req_id,
@@ -154,7 +225,7 @@ class WhisperWorker {
       return this.readyPromise;
     }
     const python = process.env.FOUNTAIN_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
-    const cleanEnv = { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' };
+    const cleanEnv: NodeJS.ProcessEnv = { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' };
     for (const key of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) {
       const val = cleanEnv[key];
       if (val && !/^https?:\/\/[^/\s]+/i.test(val) && !/^socks[45]h?:\/\/[^/\s]+/i.test(val)) {
@@ -257,7 +328,7 @@ class WhisperWorker {
     this.pending.clear();
   }
 
-  async transcribeFile(filePath: string, model: string, language?: string, partial?: boolean) {
+  async send(payloadObj: Record<string, unknown>) {
     await this.ensure();
     if (!this.proc || this.proc.killed) {
       throw new Error('语音识别进程不可用，请重试。');
@@ -270,7 +341,7 @@ class WhisperWorker {
         reject(new Error('语音转写超时（首次使用会自动下载模型，请稍后重试）。'));
       }, REQUEST_TIMEOUT_MS);
       this.pending.set(id, { resolve, reject, timer });
-      const payload = JSON.stringify({ id, path: filePath, model, language, partial: Boolean(partial) }) + '\n';
+      const payload = JSON.stringify({ id, ...payloadObj }) + '\n';
       this.proc!.stdin.write(payload, err => {
         if (err) {
           clearTimeout(timer);
@@ -307,6 +378,32 @@ function extForMime(mimeType?: string): string {
 }
 
 export async function transcribeVoiceAudio(params: VoiceTranscribeParams): Promise<VoiceTranscribeResult> {
+  const model = (params?.model || process.env.FOUNTAIN_WHISPER_MODEL || 'small').trim();
+  const started = Date.now();
+
+  if (params?.warmup) {
+    const out = await worker.send({ warmup: true, model });
+    return { text: '', device: out.device, durationMs: Date.now() - started };
+  }
+
+  if (params?.sessionId) {
+    const b64 = typeof params.audioBase64 === 'string' ? params.audioBase64.trim() : '';
+    const out = await worker.send({
+      sessionId: params.sessionId,
+      pcmBase64: b64 || undefined,
+      model,
+      language: params.language,
+      partial: Boolean(params.partial),
+      final: Boolean(params.final),
+    });
+    return {
+      text: out.text,
+      language: out.language,
+      device: out.device,
+      durationMs: Date.now() - started,
+    };
+  }
+
   const b64 = typeof params?.audioBase64 === 'string' ? params.audioBase64.trim() : '';
   if (!b64) {
     throw new Error('没有收到录音数据。');
@@ -318,13 +415,16 @@ export async function transcribeVoiceAudio(params: VoiceTranscribeParams): Promi
   if (buffer.length > MAX_AUDIO_BYTES) {
     throw new Error('录音文件过大（超过 25 MB），请分段录制。');
   }
-  const model = (params.model || process.env.FOUNTAIN_WHISPER_MODEL || 'small').trim();
   const ext = extForMime(params.mimeType);
   const tmpFile = path.join(os.tmpdir(), `fountain-voice-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`);
-  const started = Date.now();
   await fs.writeFile(tmpFile, buffer);
   try {
-    const out = await worker.transcribeFile(tmpFile, model, params.language, params.partial);
+    const out = await worker.send({
+      path: tmpFile,
+      model,
+      language: params.language,
+      partial: Boolean(params.partial),
+    });
     return {
       text: out.text,
       language: out.language,
