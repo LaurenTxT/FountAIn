@@ -84,6 +84,20 @@ export function VoiceInputButton({
   const liveInFlightRef = useRef(false);
   const sessionKeyRef = useRef('');
   const seqRef = useRef(0);
+  const onPartialRef = useRef(onPartial);
+  const onTextRef = useRef(onText);
+  onPartialRef.current = onPartial;
+  onTextRef.current = onText;
+
+  // Pre-warm the local Whisper GPU worker once in the background when the room mounts
+  // so clicking the mic streams text immediately without waiting for cold model load.
+  useEffect(() => {
+    if (disabled) return;
+    const t = window.setTimeout(() => {
+      void invoke('voice.transcribe', { warmup: true }).catch(() => {});
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, [disabled, invoke]);
 
   const teardownAudio = () => {
     if (timerRef.current !== null) {
@@ -111,7 +125,7 @@ export function VoiceInputButton({
   }, []);
 
   async function flushPartial(seq: number, sessionId: string) {
-    if (liveInFlightRef.current || seqRef.current !== seq || !onPartial) return;
+    if (liveInFlightRef.current || seqRef.current !== seq || !onPartialRef.current) return;
     if (!pcmQueueRef.current.length) return;
     const batch = pcmQueueRef.current;
     pcmQueueRef.current = [];
@@ -126,7 +140,7 @@ export function VoiceInputButton({
       });
       if (seqRef.current !== seq) return;
       const text = (res?.text ?? '').trim();
-      if (text) onPartial(text);
+      if (text) onPartialRef.current?.(text);
     } catch {
       // Transient partial errors will be surfaced on final pass if fatal.
     } finally {
@@ -141,9 +155,6 @@ export function VoiceInputButton({
       return;
     }
     try {
-      // Warm up Whisper in parallel while mic initializes so first words appear instantly.
-      void invoke('voice.transcribe', { warmup: true }).catch(() => {});
-
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: 1,
@@ -189,7 +200,7 @@ export function VoiceInputButton({
       timerRef.current = window.setInterval(() => setSeconds(prev => prev + 1), 1000);
       liveTimerRef.current = window.setInterval(() => {
         void flushPartial(seq, sessionId);
-      }, 420);
+      }, 300);
     } catch (err) {
       teardownAudio();
       setPhase('idle');
@@ -226,7 +237,7 @@ export function VoiceInputButton({
         });
         const text = (res?.text ?? '').trim();
         if (text) {
-          onText(text);
+          onTextRef.current(text);
         } else {
           setError('未识别到清晰语音');
         }

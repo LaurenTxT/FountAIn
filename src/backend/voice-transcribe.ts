@@ -97,15 +97,20 @@ def decode_audio_16k(audio_path):
 def transcribe_array(m, model_name, audio, lang, is_partial):
     if audio.size < 1600:
         return "", None
+    # Fast RMS silence gate so pure background noise doesn't trigger Whisper hallucinations.
+    if float(np.sqrt(np.mean(audio * audio))) < 0.0025:
+        return "", None
     def run_decode(mdl):
         segs, inf = mdl.transcribe(
             audio,
             language=lang or "zh",
             initial_prompt="以下是简体中文与英文混合的日常对话，请使用简体中文标点。",
             beam_size=1 if is_partial else 5,
+            best_of=1 if is_partial else 5,
             condition_on_previous_text=not is_partial,
-            vad_filter=True,
-            vad_parameters={"min_silence_duration_ms": 300 if is_partial else 400},
+            vad_filter=not is_partial,
+            vad_parameters={"min_silence_duration_ms": 400},
+            without_timestamps=is_partial,
         )
         return "".join(seg.text for seg in segs).strip(), inf
     try:
