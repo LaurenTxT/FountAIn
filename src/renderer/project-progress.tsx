@@ -11,7 +11,7 @@ import {ReviewDetails} from './review-details';
 import {Markdown, inline as renderInlineMd} from './Markdown';
 import {dateTime,type Invoke} from './ui';
 import {Avatar,useTeam} from './members';
-import {ChevronDown,ChevronRight,RefreshCw} from 'lucide-react';
+import {ChevronDown,ChevronRight,History,RefreshCw} from 'lucide-react';
 const sectionLabels={plans:'方案版本',rounds:'各轮汇报',tasks:'任务记录',results:'成果版本',acceptances:'验收记录'};
 const statusLabels:Record<string,string>={planning:'起草中',awaiting_plan:'待确认',active:'进行中',completed:'已完成',cancelled:'已取消',confirmed:'已确认',superseded:'已被替代',rejected:'已驳回',awaiting_confirmation:'待确认',draft:'草稿',pending:'未开始',executing:'执行中',accepted:'已验收',ready:'已准备',changes_requested:'要求修改',stale:'旧版本',awaiting_acceptance:'待验收',integrating:'整合中',checking:'检查中',blocked:'已阻塞',review_passed:'复核通过',review_skipped:'已提交',running:'执行中',awaiting_review:'待复核',queued:'排队中',correcting:'修正中',integrated:'已整合',escalated:'已交给你决定',passed:'检查通过',inconclusive:'无法下结论',assembling:'整合中',conflict:'有冲突',requested:'等待写回',applying:'正在写回',recovery_required:'写回需要处理'};
 export const label=(s:string)=>statusLabels[s]??s;
@@ -45,7 +45,8 @@ export function ProjectProgressView({project,snapshot,invoke}:{project:Project;s
       {flow.reportSummary&&<div className="progress-flow-summary"><Markdown text={flow.reportSummary}/></div>}
       {open&&(()=>{const owner=snapshot.projects.find(p=>p.id===flow.projectId);return owner?<ProgressDetails key={flow.id} project={owner} flow={flow} invoke={invoke}/>:<p role="alert">这个项目的记录当前不可读取，请刷新。</p>;})()}
     </article>;})}
-    {page&&!page.items.length&&<p className="task-meta">项目里还没有保存的工作流程。</p>}{page&&<footer className="progress-foot"><small title={'分页集合建立于 '+dateTime(page.capturedAt)}>已显示 {page.items.length} / {page.total} 段工作</small>{page.hasMore&&<button type="button" className="button small secondary" disabled={busy} onClick={()=>void load(true)}>更多工作</button>}</footer>}
+    {page&&!page.items.length&&<div className="ui-empty-card"><History size={18} /><strong>暂无历史流程</strong></div>}
+    {page&&page.hasMore&&<footer className="progress-foot"><button type="button" className="button small secondary" disabled={busy} onClick={()=>void load(true)}>更多工作</button></footer>}
   </aside>;
 }
 function ProgressDetails({project,flow,invoke}:{project:Project;flow:FlowTimelineItem;invoke:Invoke}){
@@ -64,7 +65,8 @@ function ProgressDetails({project,flow,invoke}:{project:Project;flow:FlowTimelin
       :section==='results'?(()=>{const i=item as Integration;return <><h3>成果第 {i.sequence} 次 · {label(i.status)}</h3>{i.reportDraft&&<Markdown text={i.reportDraft.summary}/>}{i.checkSummary&&<p>{renderInlineMd(i.checkSummary)}</p>}<ReviewDetails projectId={project.id} invoke={invoke} artifactId={i.version?.artifactId} assessments={i.assessments} strengths={i.strengths} sources={i.checkEvidence} owner={i.deferredUserCriteria}/><RoundResults projectId={project.id} roundId={i.roundId} integrationId={i.id} invoke={invoke}/></>;})()
       :(()=>{const a=item as Acceptance|UserChangeHistory;return <><h3>{'recordedVia' in a?'用户驳回':'验收'} · {label(a.status)}</h3><p>{a.actor==='user'?'你':'负责人'} · {a.acceptedAt?dateTime(a.acceptedAt):dateTime(a.createdAt)}</p><Markdown text={a.opinion||'无附加意见'}/><p>写回文件：{a.appliedPaths.join('、')||'未写回'}</p>{!!a.conflictPaths.length&&<p>冲突：{a.conflictPaths.join('、')}</p>}<RoundResults projectId={project.id} roundId={a.roundId} integrationId={a.integrationId} invoke={invoke}/></>;})()}
     </section>)}
-    {page&&!page.items.length&&<p className="task-meta">暂无这类保存记录。</p>}{page&&<footer className="progress-foot"><small>显示 {page.items.length} / {page.total} 条记录</small>{page.hasMore&&<button type="button" className="button small secondary" disabled={busy} onClick={()=>void load(true)}>更多{sectionLabels[section]}</button>}</footer>}
+    {page&&!page.items.length&&<div className="ui-empty-card"><History size={16} /><strong>暂无记录</strong></div>}
+    {page&&page.hasMore&&<footer className="progress-foot"><button type="button" className="button small secondary" disabled={busy} onClick={()=>void load(true)}>更多{sectionLabels[section]}</button></footer>}
     {record&&<ProjectRecordView project={project} flowId={flow.id} invoke={invoke} onClose={()=>setRecord(false)}/>}
     {log&&<WorkLog project={project} target={log} invoke={invoke} onClose={()=>setLog(undefined)}/>}
   </div>;

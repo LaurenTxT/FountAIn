@@ -236,3 +236,29 @@ select option {
   border: none;
   background: transparent;
 }
+
+
+/* Unified Obsidian Empty State Card (zero loose small helper text) */
+.ui-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 16px;
+  margin: 8px 0;
+  border-radius: 13px;
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.024) 0%, rgba(12, 14, 21, 0.6) 100%);
+  color: var(--ink-3, #7a8399);
+  text-align: center;
+}
+.ui-empty-card svg {
+  opacity: 0.72;
+  color: #818cf8;
+}
+.ui-empty-card strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2, #b4bdd0);
+}

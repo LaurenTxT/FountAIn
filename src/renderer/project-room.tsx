@@ -724,7 +724,6 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
       <div className="board-empty-icon"><LayoutList size={18} /></div>
       <div className="board-empty-copy">
         <strong>暂无任务轮次</strong>
-        <p>当前方案还没有可显示的任务。</p>
       </div>
     </div>
   ) : (
@@ -732,7 +731,6 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
       <div className="board-empty-icon"><CheckCircle2 size={18} /></div>
       <div className="board-empty-copy">
         <strong>本段工作已结束</strong>
-        <p>暂无任务清单。</p>
       </div>
     </div>
   );

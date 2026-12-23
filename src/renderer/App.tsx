@@ -481,7 +481,6 @@ export default function App() {
               </span>
               <span className="roster-text">
                 <span className="roster-name"><strong>QQ Bridge</strong><span className={`qq-bridge-tag ${dotClass}`}>{badgeText}</span></span>
-                <small title={subText}>{subText}</small>
               </span>
             </button>
             <span className="roster-actions">
@@ -674,14 +673,13 @@ function UserFooterMenu({ profile, backendReady, loaded, onSettings, onQuota }: 
         <button type="button" role="menuitem" onClick={() => go(() => onSettings('workspace'))}><Globe2 size={14} /><span>外观与工作台设置</span></button>
       </div>
     </div>}
-    <button type="button" className={`user-footer-btn ${open ? 'open' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}>
+    <button type="button" className={`user-footer-btn ${open ? 'open' : ''}`} aria-haspopup="menu" aria-expanded={open} title={statusText} onClick={() => setOpen(v => !v)}>
       <span className="user-footer-avatar-wrap">
         <UserAvatar name={displayName} avatar={profile.avatar} size={32} />
         <span className={`user-footer-dot ${backendReady ? 'ready' : ''}`} aria-hidden="true" />
       </span>
       <span className="user-footer-info">
         <strong>{displayName}</strong>
-        <small>{statusText}</small>
       </span>
       <Settings2 size={15} className="user-footer-gear" />
     </button>
