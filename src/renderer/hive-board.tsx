@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Crown, GripVertical, Plus } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Activity, CheckCircle2, Cpu, Crown, GitFork, GripVertical, Plus, Radio, Sparkles, WifiOff, Zap } from 'lucide-react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -546,6 +546,7 @@ export function HiveBoard({
     });
   }, [rawCards, cardOrder]);
   const totalRunning = allCards.reduce((s, c) => s + c.data.activeCount, 0);
+  const onlineCount = allCards.filter((c) => c.data.state !== 'off').length;
   const progressPct = totalTasks > 0 ? Math.round((totalDone / totalTasks) * 100) : 0;
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -562,13 +563,24 @@ export function HiveBoard({
 
   const chartData = allCards.map(c => ({
     label: c.member.name,
-    value: Math.max(c.data.doneCount + c.data.activeCount, Math.round(c.data.progress * 100)),
+    value:
+      c.data.progress > 0
+        ? Math.round(c.data.progress * 100)
+        : c.data.state === 'done'
+          ? 100
+          : c.data.state === 'idle'
+            ? 24
+            : 6,
   }));
 
   return (
     <div className="collab-canvas" role="region" aria-label="成员与子 Agent 协作画布">
+      {/* Header Bar */}
       <div className="collab-head">
-        <span className="collab-title">协作画布</span>
+        <span className="collab-title">
+          <Cpu size={14} className="collab-title-ico" />
+          协作画布
+        </span>
         <div className="collab-head-right">
           {onStartPlanning && (
             <button type="button" className="button small primary" onClick={onStartPlanning}>立项 / 起草方案</button>
@@ -580,64 +592,84 @@ export function HiveBoard({
         </div>
       </div>
 
-      {/* Top Coordinator Card (React Bits / Aceternity SpotlightCard) */}
-      <SpotlightCard
-        className={`collab-card is-coordinator state-${centerData.state} ${selectedMemberId === center.id ? 'selected' : ''}`}
-        style={{ '--card-color': center.color || 'var(--accent)' } as CSSProperties}
-        accentColor={center.color || '#6d7cff'}
-        tilt={false}
-        onClick={() => onSelectMember(center.id)}
-      >
-        <div className="collab-card-top">
-          <div className="collab-card-id">
-            <Avatar member={center} size={34} ring={false} mood={centerData.state === 'active' ? 'working' : undefined} />
-            <div className="collab-name-col">
-              <strong>
-                {center.name}
-                <small className="collab-coord-tag" title="Coordinator" aria-label="Coordinator"><Crown size={12} /></small>
-              </strong>
-              {totalTasks > 0 && <span>统筹 {totalDone}/{totalTasks}</span>}
+      {/* Scrollable Mission Control Body */}
+      <div className="collab-scroll-body">
+        {/* Top Coordinator Command Card (SpotlightCard) */}
+        <SpotlightCard
+          className={`collab-card is-coordinator state-${centerData.state} ${selectedMemberId === center.id ? 'selected' : ''}`}
+          style={{ '--card-color': center.color || 'var(--accent)' } as CSSProperties}
+          accentColor={center.color || '#6d7cff'}
+          tilt={false}
+          onClick={() => onSelectMember(center.id)}
+        >
+          <div className="collab-card-top">
+            <div className="collab-card-id">
+              <div className={`collab-avatar-ring state-${centerData.state}`}>
+                <Avatar member={center} size={34} ring={false} mood={centerData.state === 'active' ? 'working' : undefined} />
+              </div>
+              <div className="collab-name-col">
+                <strong>
+                  {center.name}
+                  <small className="collab-coord-tag" title="Coordinator" aria-label="Coordinator"><Crown size={11} /></small>
+                </strong>
+                <span className="collab-role-sub">
+                  {center.model ? `${center.model} · 项目统筹` : '项目统筹 · Coordinator'}
+                </span>
+              </div>
+            </div>
+            <span className={`collab-badge state-${centerData.state}`}>{centerData.badge}</span>
+          </div>
+
+          <div className="collab-kpi-strip">
+            <div className="collab-kpi-item">
+              <Radio size={11} className={onlineCount > 0 ? 'kpi-on' : ''} />
+              <span>在线</span>
+              <strong>{onlineCount}/{allCards.length}</strong>
+            </div>
+            <div className="collab-kpi-item">
+              <Zap size={11} className={totalRunning > 0 ? 'kpi-active' : ''} />
+              <span>并发</span>
+              <strong>{totalRunning}</strong>
+            </div>
+            <div className="collab-kpi-item">
+              <CheckCircle2 size={11} className={totalDone > 0 ? 'kpi-on' : ''} />
+              <span>进度</span>
+              <strong>{totalTasks > 0 ? `${totalDone}/${totalTasks}` : '待立项'}</strong>
             </div>
           </div>
-          <span className={`collab-badge state-${centerData.state}`}>{centerData.badge}</span>
+
+          <div className="collab-progress-track" aria-label={`总进度 ${progressPct}%`}>
+            <div
+              className={`collab-progress-fill ${totalRunning > 0 ? 'is-live' : ''}`}
+              style={{ width: `${Math.max(progressPct, totalRunning > 0 ? 12 : 0)}%` }}
+            />
+          </div>
+        </SpotlightCard>
+
+        {/* Single Clean Neural Fan Connector */}
+        <div className="collab-tree-connector" aria-hidden="true">
+          <GlowingConnectorCanvas
+            mode="top"
+            leftColor={allCards[0]?.member.color || '#818cf8'}
+            rightColor={allCards[1]?.member.color || '#f97316'}
+            leftActive={allCards[0]?.data.state === 'active'}
+            rightActive={allCards[1]?.data.state === 'active'}
+          />
         </div>
 
-        {totalTasks > 0 && (
-          <div className="collab-progress-track" aria-label={`总进度 ${progressPct}%`}>
-            <div className="collab-progress-fill" style={{ width: `${progressPct}%` }} />
-          </div>
-        )}
-      </SpotlightCard>
+        {/* Section Label */}
+        <div className="collab-section-label">
+          <span>成员工位</span>
+          <small>拖拽卡片可调整顺序</small>
+        </div>
 
-      {/* Tree Connector (Full-bright per-member colored wires + calm shuttling light particles) */}
-      <div className="collab-tree-connector" aria-hidden="true">
-        <GlowingConnectorCanvas
-          mode="top"
-          leftColor={allCards[0]?.member.color || '#818cf8'}
-          rightColor={allCards[1]?.member.color || '#f97316'}
-          leftActive={allCards[0]?.data.state === 'active'}
-          rightActive={allCards[1]?.data.state === 'active'}
-        />
-      </div>
-
-      {/* 2-Column Sortable Spotlight Member Cards Grid (@dnd-kit + SpotlightCard) */}
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext items={allCards.map(c => c.member.id)} strategy={rectSortingStrategy}>
-          <div className="collab-grid">
-            {allCards.map(({ member, data, isLead }, idx) => (
-              <Fragment key={member.id}>
-                {idx === 2 && (
-                  <div className="collab-mid-connector" aria-hidden="true">
-                    <GlowingConnectorCanvas
-                      mode="mid"
-                      leftColor={allCards[2]?.member.color || '#38bdf8'}
-                      rightColor={allCards[3]?.member.color || '#6366f1'}
-                      leftActive={allCards[2]?.data.state === 'active'}
-                      rightActive={allCards[3]?.data.state === 'active'}
-                    />
-                  </div>
-                )}
+        {/* 2-Column Compact Sortable Member Deck (@dnd-kit + SpotlightCard) */}
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext items={allCards.map(c => c.member.id)} strategy={rectSortingStrategy}>
+            <div className="collab-grid">
+              {allCards.map(({ member, data, isLead }) => (
                 <SortableHiveCard
+                  key={member.id}
                   id={member.id}
                   member={member}
                   data={data}
@@ -646,21 +678,40 @@ export function HiveBoard({
                   onSelect={() => onSelectMember(member.id)}
                   onSpawnBranch={onSpawnBranch ? () => onSpawnBranch(member.id) : undefined}
                 />
-              </Fragment>
-            ))}
+              ))}
+            </div>
+          </SortableContext>
+        </DndContext>
 
-            {onSpawnBranch && (
-              <RippleButton type="button" className="collab-card collab-add-branch is-full-row" onClick={() => onSpawnBranch()}>
-                <span className="collab-add-ico"><Plus size={15} /></span>
-                <strong>挂新分叉子 Agent</strong>
-              </RippleButton>
-            )}
+        {/* Compact Recharts Telemetry Card */}
+        <div className="collab-telemetry-card">
+          <div className="collab-telemetry-head">
+            <span className="collab-telemetry-title">
+              <Activity size={12} />
+              {totalRunning > 0 || totalTasks > 0 ? '成员实时推进度' : '团队就绪度概览'}
+            </span>
+            <span className="collab-telemetry-meta">
+              {totalRunning > 0 ? `${progressPct}% 总进度` : `${onlineCount} 位已就绪`}
+            </span>
           </div>
-        </SortableContext>
-      </DndContext>
+          <ActivityChart
+            data={chartData}
+            color={center.color || '#6d7cff'}
+            title=""
+            compact
+          />
+        </div>
+      </div>
 
-      {chartData.some(d => d.value > 0) && (
-        <ActivityChart data={chartData} color={center.color || '#6d7cff'} title="成员实时推进度" />
+      {/* Pinned Bottom Action Button (RippleButton) */}
+      {onSpawnBranch && (
+        <div className="collab-footer-bar">
+          <RippleButton type="button" className="collab-add-branch-btn" onClick={() => onSpawnBranch()}>
+            <GitFork size={14} />
+            <span>挂新分叉子 Agent</span>
+            <Plus size={13} className="collab-add-plus" />
+          </RippleButton>
+        </div>
       )}
     </div>
   );
@@ -677,7 +728,7 @@ function SortableHiveCard({
 }: {
   id: string;
   member: TeamMember;
-  data: { subagents: { id: string; title: string; action: string; tone: string }[]; state: string; badge: string; progress: number };
+  data: { subagents: { id: string; title: string; action: string; tone: string }[]; state: string; badge: string; progress: number; doneCount: number; total: number };
   isLead: boolean;
   selected: boolean;
   onSelect: () => void;
@@ -692,54 +743,97 @@ function SortableHiveCard({
     '--card-color': member.color || 'var(--accent)',
   } as CSSProperties;
 
+  const modelLabel = member.model
+    ? member.model.replace(/^claude-/, '').replace(/^gemini-/, '').slice(0, 18)
+    : member.product || member.executor;
+
   return (
-    <div ref={setNodeRef} style={dragStyle}>
+    <div ref={setNodeRef} style={dragStyle} className="collab-sortable-slot">
       <SpotlightCard
         className={`collab-card state-${data.state} ${selected ? 'selected' : ''}`}
         accentColor={member.color || '#6d7cff'}
+        tilt={false}
         onClick={onSelect}
       >
         <ParticleProgressCanvas color={member.color || '#818cf8'} progress={data.progress} active={data.state === 'active'} />
+
+        {/* Card Top */}
         <div className="collab-card-top">
           <div className="collab-card-id">
-            <span className="collab-drag-handle" {...attributes} {...listeners} title="拖拽调整卡片顺序" onClick={e => e.stopPropagation()}>
+            <span className="collab-drag-handle" {...attributes} {...listeners} title="拖拽调整顺序" onClick={e => e.stopPropagation()}>
               <GripVertical size={12} />
             </span>
-            <Avatar member={member} size={28} ring={false} mood={data.state === 'active' ? 'working' : undefined} />
+            <div className={`collab-avatar-ring state-${data.state}`}>
+              <Avatar member={member} size={28} ring={false} mood={data.state === 'active' ? 'working' : undefined} />
+            </div>
             <div className="collab-name-col">
               <strong>
                 {member.name}
                 {isLead && <Crown size={11} className="collab-mini-crown" />}
               </strong>
+              <span className="collab-model-tag">{modelLabel}</span>
             </div>
           </div>
-          <div className="collab-card-actions">
-            <span className={`collab-badge state-${data.state}`}>{data.badge}</span>
-            {onSpawnBranch && (
-              <button
-                type="button"
-                className="collab-card-spawn"
-                title={`给 ${member.name} 派生子 Agent`}
-                aria-label={`给 ${member.name} 派生子 Agent`}
-                onClick={(e) => { e.stopPropagation(); onSpawnBranch(); }}
-              >
-                <Plus size={12} />
-              </button>
-            )}
-          </div>
+
+          {onSpawnBranch && (
+            <button
+              type="button"
+              className="collab-card-spawn"
+              title={`给 ${member.name} 派生子 Agent`}
+              aria-label={`给 ${member.name} 派生子 Agent`}
+              onClick={(e) => { e.stopPropagation(); onSpawnBranch(); }}
+            >
+              <Plus size={12} />
+            </button>
+          )}
         </div>
 
-        {data.subagents.length > 0 && (
+        {/* Card Body */}
+        {data.subagents.length > 0 ? (
           <div className="collab-subagents">
-            {data.subagents.slice(0, 3).map((sub, i) => (
+            {data.subagents.slice(0, 2).map((sub, i) => (
               <div key={sub.id} className={`collab-sub-row tone-${sub.tone}`}>
                 <i className="collab-sub-dot" aria-hidden="true" />
-                <span className="collab-sub-title">{data.subagents.length > 1 ? `子 Agent #${i + 1} · ` : ''}{sub.title}</span>
+                <span className="collab-sub-title">{data.subagents.length > 1 ? `#${i + 1} ` : ''}{sub.title}</span>
                 <span className="collab-sub-act">{sub.action}</span>
               </div>
             ))}
           </div>
+        ) : (
+          <div className={`collab-idle-body state-${data.state}`}>
+            {data.state === 'off' ? (
+              <>
+                <WifiOff size={12} />
+                <span>离线 · 点击查看连接</span>
+              </>
+            ) : (
+              <>
+                <Sparkles size={12} />
+                <span>{member.motto ? member.motto.slice(0, 18) : '就绪 · 点击打开工位'}</span>
+              </>
+            )}
+          </div>
         )}
+
+        {/* Card Footer */}
+        <div className="collab-card-foot">
+          <span className={`collab-badge state-${data.state}`}>{data.badge}</span>
+          <div className="collab-mini-bar" aria-hidden="true">
+            <div
+              className={`collab-mini-bar-fill state-${data.state}`}
+              style={{
+                width:
+                  data.progress > 0
+                    ? `${Math.round(data.progress * 100)}%`
+                    : data.state === 'done'
+                      ? '100%'
+                      : data.state === 'idle'
+                        ? '18%'
+                        : '0%',
+              }}
+            />
+          </div>
+        </div>
       </SpotlightCard>
     </div>
   );
