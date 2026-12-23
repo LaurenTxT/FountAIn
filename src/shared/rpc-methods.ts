@@ -155,6 +155,7 @@ export const RENDERER_METHODS: readonly string[] = [
   'report.work',
   'room.select',
   'room.read',
+  'room.readAll',
   'backup.list',
   'backup.create',
   'backup.delete',
