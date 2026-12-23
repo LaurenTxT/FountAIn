@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { GitBranch, Send, CornerUpLeft, X } from 'lucide-react';
-import type { RoomMessage, Snapshot } from '../shared/types';
+import { GitBranch, Send, CornerUpLeft, StopCircle, X } from 'lucide-react';
+import type { RoomMessage, Snapshot, TimelineEvent } from '../shared/types';
 import type { Invoke } from './ui';
 import { Avatar, type TeamMember } from './members';
 import { Markdown } from './Markdown';
@@ -44,6 +44,7 @@ export function SideThreadDrawer({
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [fetchedEvents, setFetchedEvents] = useState<TimelineEvent[]>([]);
   const [box, setBox] = useState(() => ({
     w: Math.min(440, window.innerWidth - 36),
     h: Math.min(560, window.innerHeight - 96),
@@ -104,23 +105,41 @@ export function SideThreadDrawer({
     };
   }, [invoke]);
 
-  // Live streaming text for the latest assistant turn in this ephemeral session
-  const liveReply = useMemo(() => {
-    if (!sessionId) return '';
-    const activeRun = snapshot.runs.filter(r => r.sessionId === sessionId).at(-1);
-    if (!activeRun) return '';
-    const evs = snapshot.events.filter(e => e.runId === activeRun.id);
-    const deltas = evs.filter(e => e.kind === 'delta').map(e => e.text).join('');
-    if (deltas) return deltas;
-    return evs.filter(e => e.kind === 'message' && (e.data as any)?.role !== 'user').at(-1)?.text ?? '';
-  }, [sessionId, snapshot.events, snapshot.runs]);
-
-  const activeRunStatus = useMemo(() => {
+  const activeRun = useMemo(() => {
     if (!sessionId) return undefined;
-    return snapshot.runs.filter(r => r.sessionId === sessionId).at(-1)?.status;
+    return snapshot.runs.filter(r => r.sessionId === sessionId).at(-1);
   }, [sessionId, snapshot.runs]);
 
+  const activeRunStatus = activeRun?.status;
+
+  // Fetch persisted session events on run creation/completion so replies never get missed if snapshot.events rotates
+  useEffect(() => {
+    if (!sessionId) { setFetchedEvents([]); return; }
+    let alive = true;
+    void invoke<TimelineEvent[]>('session.events', { sessionId }, undefined, { background: true })
+      .then(evs => { if (alive) setFetchedEvents(evs); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [sessionId, activeRun?.id, activeRunStatus, invoke]);
+
+  // Live streaming text for the latest assistant turn in this ephemeral session
+  const liveReply = useMemo(() => {
+    if (!activeRun) return '';
+    const merged = [...new Map([...fetchedEvents, ...snapshot.events].filter(e => e.runId === activeRun.id).map(e => [e.id, e])).values()];
+    const deltas = merged.filter(e => e.kind === 'delta').map(e => e.text).join('');
+    if (deltas) return deltas;
+    return merged.filter(e => e.kind === 'message' && (e.data as any)?.role !== 'user').at(-1)?.text ?? '';
+  }, [activeRun, fetchedEvents, snapshot.events]);
+
   const running = busy || activeRunStatus === 'running' || activeRunStatus === 'queued';
+
+  // Surface run errors immediately instead of silently hanging
+  useEffect(() => {
+    if (!activeRun) return;
+    if (['failed', 'rate_limited', 'stopped'].includes(activeRun.status) && activeRun.error) {
+      setError(activeRun.error);
+    }
+  }, [activeRun?.id, activeRun?.status, activeRun?.error]);
 
   // Sync completed reply into turns
   useEffect(() => {
@@ -158,7 +177,7 @@ export function SideThreadDrawer({
           provider: member.executor,
           memberId: member.id,
           title: `[临时分支追问] ${q.slice(0, 24)}`,
-          writeMode: 'read-only',
+          writeMode: false,
         });
         sid = created.id;
         sessionIdRef.current = sid;
@@ -285,6 +304,17 @@ export function SideThreadDrawer({
           disabled={running}
           autoFocus
         />
+        {running && activeRun && (
+          <button
+            type="button"
+            className="button small secondary"
+            aria-label="中止追问"
+            title="中止"
+            onClick={() => void invoke('run.stop', { runId: activeRun.id }).catch(() => {})}
+          >
+            <StopCircle size={13} />
+          </button>
+        )}
         <button type="submit" className="button small primary" disabled={!draft.trim() || running} aria-label="发送追问">
           <Send size={13} />
         </button>
