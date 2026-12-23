@@ -5426,7 +5426,7 @@ export class Engine {
         (session.memberId ?? session.provider) === member.id,
     );
     const casualSpeech = (!purpose || purpose === "room-mention") &&
-      (this.roomId === "global" || this.roomId.startsWith("project:")) &&
+      this.roomId === "global" &&
       this.roomStore.roomState().discussion?.style === "chat";
     const readOnly = this.roomId.startsWith("report:") || casualSpeech;
     const allowWrite =
@@ -7792,6 +7792,7 @@ export class Engine {
         session.purpose ?? "",
       ) &&
       session.roomThreadId === room?.currentRoomThread().id &&
+      session.roomId === "global" &&
       discussion?.style === "chat" &&
       ["talking", "closing"].includes(discussion.phase) &&
       approval.options.find((option) =>
