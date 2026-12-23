@@ -480,52 +480,52 @@ select option {
 }
 
 
-/* Tinted Inline Code Chips & Math Formula Highlights (Per-AI Signature Color) */
+/* Tinted Inline Code Chips & Math Formula Highlights (Whisper-Quiet Per-AI Tint) */
 .markdown :not(pre) > code {
-  color: color-mix(in srgb, var(--member-accent, #6ea2f8) 72%, #ffffff) !important;
-  background: color-mix(in srgb, var(--member-accent, #6ea2f8) 12%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--member-accent, #6ea2f8) 24%, transparent) !important;
-  border-radius: 6px !important;
-  padding: 1px 6px !important;
-  margin: 0 1.5px;
+  color: color-mix(in srgb, var(--member-accent, #6ea2f8) 54%, #e4e4e7) !important;
+  background: color-mix(in srgb, var(--member-accent, #6ea2f8) 5.5%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--member-accent, #6ea2f8) 11%, transparent) !important;
+  border-radius: 4px !important;
+  padding: 0 4.5px !important;
+  margin: 0 1px;
   font-family: var(--mono, 'JetBrains Mono Variable', ui-monospace, monospace) !important;
-  font-size: 0.9em !important;
-  font-weight: 500;
+  font-size: 0.89em !important;
+  font-weight: 450;
   vertical-align: baseline;
 }
 
 .markdown .md-math:not(.md-math-display) {
-  color: color-mix(in srgb, var(--member-accent, #a78bfa) 76%, #ffffff) !important;
-  background: color-mix(in srgb, var(--member-accent, #a78bfa) 12%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--member-accent, #a78bfa) 24%, transparent) !important;
-  border-radius: 6px !important;
-  padding: 1px 6px !important;
-  margin: 0 1.5px;
-  display: inline-block;
-  line-height: 1.45;
+  color: color-mix(in srgb, var(--member-accent, #a78bfa) 56%, #e4e4e7) !important;
+  background: color-mix(in srgb, var(--member-accent, #a78bfa) 5%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--member-accent, #a78bfa) 10%, transparent) !important;
+  border-radius: 4px !important;
+  padding: 0 4.5px !important;
+  margin: 0 1px;
+  display: inline;
+  line-height: inherit;
 }
 
 .markdown .md-math-display {
   display: block;
-  color: color-mix(in srgb, var(--member-accent, #a78bfa) 80%, #ffffff) !important;
-  background: color-mix(in srgb, var(--member-accent, #a78bfa) 8%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--member-accent, #a78bfa) 18%, transparent) !important;
-  border-radius: 10px !important;
-  padding: 10px 16px !important;
-  margin: 10px 0 !important;
+  color: color-mix(in srgb, var(--member-accent, #a78bfa) 62%, #ececf1) !important;
+  background: color-mix(in srgb, var(--member-accent, #a78bfa) 4.5%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--member-accent, #a78bfa) 11%, transparent) !important;
+  border-radius: 8px !important;
+  padding: 8px 14px !important;
+  margin: 8px 0 !important;
   overflow-x: auto;
 }
 
 :root[data-theme="light"] .markdown :not(pre) > code {
-  color: color-mix(in srgb, var(--member-accent, #1d4ed8) 82%, #000000) !important;
-  background: color-mix(in srgb, var(--member-accent, #2563eb) 9%, transparent) !important;
-  border-color: color-mix(in srgb, var(--member-accent, #2563eb) 22%, transparent) !important;
+  color: color-mix(in srgb, var(--member-accent, #1d4ed8) 70%, #1e293b) !important;
+  background: color-mix(in srgb, var(--member-accent, #2563eb) 5%, transparent) !important;
+  border-color: color-mix(in srgb, var(--member-accent, #2563eb) 12%, transparent) !important;
 }
 :root[data-theme="light"] .markdown .md-math:not(.md-math-display),
 :root[data-theme="light"] .markdown .md-math-display {
-  color: color-mix(in srgb, var(--member-accent, #6d28d9) 82%, #000000) !important;
-  background: color-mix(in srgb, var(--member-accent, #7c3aed) 8%, transparent) !important;
-  border-color: color-mix(in srgb, var(--member-accent, #7c3aed) 20%, transparent) !important;
+  color: color-mix(in srgb, var(--member-accent, #6d28d9) 70%, #1e293b) !important;
+  background: color-mix(in srgb, var(--member-accent, #7c3aed) 5%, transparent) !important;
+  border-color: color-mix(in srgb, var(--member-accent, #7c3aed) 12%, transparent) !important;
 }
 
 
