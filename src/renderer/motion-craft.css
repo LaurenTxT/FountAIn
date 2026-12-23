@@ -360,7 +360,20 @@
 .room-composer {
   border-top: none !important;
   background: transparent !important;
-  padding: 6px 24px 16px !important;
+  padding: 6px max(24px, calc(50% - 410px)) 16px !important;
+}
+
+.room-composer > * {
+  width: 100%;
+  max-width: 820px;
+  margin-inline: auto;
+}
+
+.room-work-intent {
+  padding: 8px 14px 2px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .composer {
