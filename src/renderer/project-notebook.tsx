@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check, Eye, NotebookPen, Pencil } from 'lucide-react';
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { Check, Eye, ListOrdered, NotebookPen, Pencil } from 'lucide-react';
 import type { Project } from '../shared/types';
 import type { Invoke } from './ui';
 import { Markdown } from './Markdown';
@@ -8,6 +8,39 @@ interface NotebookData {
   relativePath: string;
   content: string;
   updatedAt?: number;
+}
+
+/** Renumber all top-level numbered items sequentially (1., 2., 3., ...), preserving nested/indented lines. */
+function renumberTopLevel(text: string): string {
+  const lines = text.split('\n');
+  let n = 0;
+  let hasAnyNumbered = lines.some((l) => /^\d+\.\s/.test(l));
+  return lines
+    .map((line) => {
+      if (!line.trim()) return line;
+      if (/^\s+/.test(line)) return line; // keep indented sub-lines untouched
+      const m = line.match(/^\d+\.\s*(.*)$/);
+      if (m) {
+        n += 1;
+        return `${n}. ${m[1]}`;
+      }
+      if (!hasAnyNumbered) {
+        n += 1;
+        return `${n}. ${line}`;
+      }
+      return line;
+    })
+    .join('\n');
+}
+
+/** Find the last top-level item number before a given character offset. */
+function lastNumberBefore(text: string, pos: number): number {
+  const before = text.slice(0, pos).split('\n');
+  for (let i = before.length - 1; i >= 0; i--) {
+    const m = before[i].match(/^(\d+)\.\s/);
+    if (m) return Number(m[1]);
+  }
+  return 0;
 }
 
 export function ProjectNotebook({
@@ -26,6 +59,7 @@ export function ProjectNotebook({
   const timerRef = useRef<number | undefined>(undefined);
   const dirtyRef = useRef(false);
   const latestContentRef = useRef('');
+  const editorRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -72,14 +106,87 @@ export function ProjectNotebook({
     }
   };
 
-  const handleChange = (nextText: string) => {
+  const updateContent = (nextText: string, caretPos?: number) => {
     setContent(nextText);
     latestContentRef.current = nextText;
     dirtyRef.current = true;
+    if (caretPos !== undefined) {
+      requestAnimationFrame(() => {
+        editorRef.current?.setSelectionRange(caretPos, caretPos);
+      });
+    }
     if (timerRef.current) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => {
       void flushSave(nextText);
     }, 550);
+  };
+
+  const handleFocus = () => {
+    if (!content.trim()) {
+      updateContent('1. ', 3);
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      void flushSave(content);
+      return;
+    }
+
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      const el = e.currentTarget;
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const lineStart = content.lastIndexOf('\n', start - 1) + 1;
+      const lineEndRaw = content.indexOf('\n', start);
+      const lineEnd = lineEndRaw === -1 ? content.length : lineEndRaw;
+      const currentLine = content.slice(lineStart, lineEnd);
+
+      const numMatch = currentLine.match(/^(\d+)\.\s*(.*)$/);
+      if (numMatch) {
+        e.preventDefault();
+        const curNum = Number(numMatch[1]);
+        const body = numMatch[2];
+        // Pressing Enter on an empty "N. " line clears that empty marker cleanly
+        if (!body.trim() && start === lineEnd) {
+          const nextText = content.slice(0, lineStart) + content.slice(lineEnd);
+          updateContent(renumberTopLevel(nextText), lineStart);
+          return;
+        }
+        const prefix = `\n${curNum + 1}. `;
+        const rawNext = content.slice(0, start) + prefix + content.slice(end);
+        const renumbered = renumberTopLevel(rawNext);
+        const nextCaret = start + prefix.length;
+        updateContent(renumbered, nextCaret);
+      }
+    }
+  };
+
+  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const pasted = e.clipboardData.getData('text/plain');
+    if (!pasted) return;
+    const el = e.currentTarget;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const lineStart = content.lastIndexOf('\n', start - 1) + 1;
+    const linePrefix = content.slice(lineStart, start);
+
+    // If pasting onto an empty line (or empty notebook), auto-prefix next number!
+    if (!linePrefix.trim() && !/^\d+\.\s/.test(pasted.trim())) {
+      e.preventDefault();
+      const nextNum = lastNumberBefore(content, start) + 1;
+      const cleanPaste = pasted.trim().replace(/\r\n?/g, '\n');
+      const indented = cleanPaste
+        .split('\n')
+        .map((l, idx) => (idx === 0 ? `${nextNum}. ${l}` : l.trim() ? `   ${l}` : ''))
+        .join('\n');
+      const suffix = content.slice(end).startsWith('\n') || !content.slice(end).trim() ? `\n${nextNum + 1}. ` : '';
+      const rawNext = content.slice(0, start) + indented + suffix + content.slice(end);
+      const renumbered = renumberTopLevel(rawNext);
+      const nextCaret = start + indented.length + suffix.length;
+      updateContent(renumbered, nextCaret);
+    }
   };
 
   return (
@@ -94,6 +201,19 @@ export function ProjectNotebook({
           <span className={`project-notebook-status ${saving ? 'saving' : ''}`}>
             {saving ? '保存中…' : savedAt ? <><Check size={11} />已保存</> : null}
           </span>
+          <button
+            type="button"
+            className="icon-button"
+            title="自动整理序号 (1, 2, 3…)"
+            aria-label="自动整理序号"
+            onClick={() => {
+              const next = renumberTopLevel(content);
+              updateContent(next);
+              void flushSave(next);
+            }}
+          >
+            <ListOrdered size={13} />
+          </button>
           <button
             type="button"
             className="icon-button"
@@ -122,15 +242,13 @@ export function ProjectNotebook({
           </div>
         ) : (
           <textarea
+            ref={editorRef}
             className="project-notebook-editor"
             value={content}
-            onChange={(e) => handleChange(e.target.value)}
-            onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-                e.preventDefault();
-                void flushSave(content);
-              }
-            }}
+            onFocus={handleFocus}
+            onChange={(e) => updateContent(e.target.value)}
+            onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
             placeholder=""
             spellCheck={false}
           />
