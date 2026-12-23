@@ -1,0 +1,243 @@
+/* ───────────────────────────────────────────────────────────────────────────
+ * Motion Craft — Aceternity UI / Motion Primitives / React Bits / Cult UI
+ * inspired micro-interactions, luminous AI thinking orb, border beams,
+ * text shimmer, and tactile spring press physics. Pure GPU-composited CSS.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+@property --mc-beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes mc-beam-rotate {
+  to { --mc-beam-angle: 360deg; }
+}
+
+@keyframes mc-orb-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes mc-orb-breathe {
+  0%, 100% { transform: scale(0.92); opacity: 0.82; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes mc-text-shimmer {
+  0% { background-position: 140% 50%; }
+  100% { background-position: -40% 50%; }
+}
+
+@keyframes mc-toast-spring {
+  0% { opacity: 0; transform: translateY(14px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ─── 1. AI Thinking Luminous Orb + Text Shimmer (Motion Primitives / React Bits) ─── */
+.room-thinking {
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--m, var(--accent)) 28%, var(--line));
+  background:
+    radial-gradient(90% 140% at 0% 50%, color-mix(in srgb, var(--m, var(--accent)) 10%, transparent), transparent 65%),
+    color-mix(in srgb, var(--surface-2) 86%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.room-thinking::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--m, var(--accent)) 80%, #fff),
+    transparent
+  );
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.room-thinking-dot {
+  position: relative;
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 35%,
+    #fff 0%,
+    color-mix(in srgb, var(--m, var(--accent)) 85%, #fff) 38%,
+    var(--m, var(--accent)) 100%
+  ) !important;
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--m, var(--accent)) 70%, transparent),
+    0 0 2px color-mix(in srgb, var(--m, var(--accent)) 90%, #fff);
+  animation: mc-orb-breathe 1.8s ease-in-out infinite !important;
+}
+
+.room-thinking-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    color-mix(in srgb, var(--m, var(--accent)) 85%, #fff) 95deg,
+    transparent 200deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  animation: mc-orb-spin 1.15s linear infinite;
+}
+
+.room-thinking-dot.tone-warn {
+  --m: var(--warn, #f5b942);
+}
+
+.room-thinking-phase {
+  background: linear-gradient(
+    110deg,
+    var(--ink-2) 25%,
+    color-mix(in srgb, var(--m, var(--accent)) 45%, #fff) 48%,
+    var(--ink-2) 72%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  animation: mc-text-shimmer 2.4s ease-in-out infinite;
+  font-weight: 600;
+}
+
+/* ─── 2. Aceternity UI Glowing Border Beam on Working / Focused Cards ─── */
+.composer {
+  transition: border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              background 0.22s ease;
+}
+
+.composer:focus-within {
+  border-color: color-mix(in srgb, var(--accent, #7c8cff) 52%, var(--line-strong));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent, #7c8cff) 24%, transparent),
+    0 10px 30px -14px color-mix(in srgb, var(--accent, #7c8cff) 34%, rgba(0, 0, 0, 0.45)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.collab-card.state-working,
+.board-empty-card.is-live {
+  isolation: isolate;
+}
+
+.collab-card.state-working::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--mc-beam-angle),
+    transparent 0deg,
+    transparent 250deg,
+    color-mix(in srgb, var(--card-color, var(--accent)) 85%, #fff) 315deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: mc-beam-rotate 3.4s linear infinite;
+  z-index: 3;
+}
+
+/* Living breathing rim on actively streaming AI bubble */
+.room-message.speaking .room-bubble {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--m, var(--accent)) 28%, transparent),
+    0 8px 26px -14px color-mix(in srgb, var(--m, var(--accent)) 40%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: box-shadow 0.3s ease;
+}
+
+/* ─── 3. Cult UI / Animate UI Tactile Spring Buttons & Specular Rim ─── */
+.send-button,
+.button.primary,
+.button.secondary,
+.composer-tool,
+.board-empty-btn,
+.segmented button {
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.2s ease,
+    color 0.16s ease,
+    opacity 0.16s ease;
+}
+
+.send-button:not(:disabled),
+.button.primary:not(:disabled) {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 4px 12px -4px color-mix(in srgb, var(--m, var(--accent)) 55%, rgba(0, 0, 0, 0.35));
+}
+
+.send-button:hover:not(:disabled),
+.button.primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 8px 20px -6px color-mix(in srgb, var(--m, var(--accent)) 72%, rgba(0, 0, 0, 0.4));
+}
+
+.send-button:active:not(:disabled),
+.button.primary:active:not(:disabled),
+.button.secondary:active:not(:disabled),
+.composer-tool:active:not(:disabled),
+.board-empty-btn:active:not(:disabled),
+.segmented button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* ─── 4. Refined Segmented Pill, File-Changed Bar & Frosted Toast ─── */
+.segmented {
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.segmented button.selected {
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ag-msg-changes {
+  transition: border-color 0.18s ease, box-shadow 0.2s ease, background 0.18s ease;
+}
+
+.ag-msg-changes:hover {
+  border-color: color-mix(in srgb, var(--accent, #7c8cff) 34%, var(--line-strong));
+  box-shadow: 0 4px 16px -10px rgba(0, 0, 0, 0.4);
+}
+
+.toast {
+  backdrop-filter: blur(12px);
+  animation: mc-toast-spring 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-thinking-dot,
+  .room-thinking-dot::after,
+  .room-thinking-phase,
+  .collab-card.state-working::after,
+  .toast {
+    animation: none !important;
+  }
+}

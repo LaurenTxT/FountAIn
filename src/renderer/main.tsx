@@ -6,6 +6,7 @@ import { ErrorBoundary, reportRenderError } from './ErrorBoundary';
 import './styles.css';
 import './team.css';
 import './project-room.css';
+import './motion-craft.css';
 
 // Errors outside rendering (event handlers, timers, promises) never reach a boundary; record them too.
 window.addEventListener('error', event => reportRenderError('窗口脚本', event.error ?? event.message));
