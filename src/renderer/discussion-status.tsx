@@ -77,9 +77,17 @@ export function RoomPresence({ discussion: d, state, invited, ready, locked, bus
         })}</div>
       </div>
       {d && <div className="room-presence-status">
-        {d.callUsage&&<small className="room-presence-usage" aria-label="本次讨论调用次数" title={`${callUsageLabel(d.callUsage)}${speechBudget?` · 正式发言 ${d.speechCalls??0} 次 · 辅助调用 ${Math.max(0,d.calls-(d.speechCalls??0))} 次`:''}\n按实际运行记录计数；发言、举手、纪要、补正、重试均计入，未发出失败单列。`}>{`已发出 ${d.callUsage.delivered} 次 · 完成 ${d.callUsage.completed} 次`}{d.callUsage.unknown?<span className="room-presence-unknown"> · 结果未知 {d.callUsage.unknown} 次</span>:null}</small>}
-        {budget && <small className="room-presence-usage room-presence-budget">{available !== undefined && <span aria-label="讨论剩余轮次" title={speechBudget?'只限制正式发言；举手、补正、重试和纪要另记。':`按普通接话每轮 ${roundCost} 次调用估算。`}>剩余 {available} 次{speechBudget?'正式发言':'调用'}{!speechBudget&&` · 普通接话约 ${Math.floor(available / roundCost)} 轮`}</span>}{d!.minutes > 0 && <span>{state.active && d!.deadline ? `剩余约 ${Math.max(0, Math.ceil((d!.deadline - now) / 60000))} 分钟` : `时长预算 ${d!.minutes} 分钟`}</span>}</small>}
-        <span className={`room-phase ${tone}`} title={d.phase === 'idle' ? d.reason : undefined}>{phaseLabel(d)}</span>
+        <span
+          className={`room-phase ${tone}`}
+          title={[
+            d.phase === 'idle' ? d.reason : undefined,
+            d.callUsage ? `${callUsageLabel(d.callUsage)}${speechBudget ? ` · 正式发言 ${d.speechCalls ?? 0} 次` : ''}` : undefined,
+            budget && available !== undefined ? `剩余 ${available} 次${speechBudget ? '正式发言' : '调用'}` : undefined,
+          ].filter(Boolean).join('\n') || undefined}
+        >
+          {phaseLabel(d)}
+        </span>
+        {d.callUsage?.unknown ? <small className="room-presence-usage"><span className="room-presence-unknown">结果未知 {d.callUsage.unknown}</span></small> : null}
         {!state.active && ['paused', 'blocked', 'budget'].includes(d.phase) && <button type="button" className="button small primary" disabled={busy||Boolean(questions.length&&!d.interruption)} onClick={onResume}>{d.unknownRunId || d.unknownRunIds?.length ? '核对后继续' : '继续讨论'}</button>}
         {!state.active && ['waiting_user','idle'].includes(d.phase) && Object.keys(d.skippedMembers??{}).length>0 && <button type="button" className="button small secondary" disabled={busy||Boolean(questions.length&&!d.interruption)} onClick={onResume}>{d.unknownRunId||d.unknownRunIds?.length?'核对后重新加入异常成员':'重新加入异常成员'}</button>}
       </div>}

@@ -1,8 +1,12 @@
 /* ═══════════════════════════════════════════════════════════════════════════
- * FountAIn Obsidian Workbench — Apple / Linear / Raycast Design Overhaul
- * Synthesizing Taste, UI UX Pro Max, Impeccable, Emil Kowalski Motion Craft,
- * Aceternity UI, Motion Primitives, React Bits, Cult UI & Animate UI.
- * Pure GPU-composited CSS — zero runtime bloat, 60fps across Electron.
+ * FountAIn Obsidian Studio — Structural Apple / Linear / Raycast Overhaul
+ * Unmistakable visual upgrade:
+ *  - Decluttered sleek header (hides raw C:\ path clutter & noisy counters)
+ *  - Luminous indigo glass user bubbles (replaces harsh stark-white blocks)
+ *  - Editorial glass AI cards with glowing member-color left accent stripe
+ *  - Architectural dot-grid canvas backdrop on HiveBoard workbench
+ *  - Floating Raycast command composer dock + tactile spring physics
+ *  - Motion Primitives luminous AI thinking orb + text shimmer + border beams
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 @property --mc-beam-angle {
@@ -11,36 +15,27 @@
   inherits: false;
 }
 
-@keyframes mc-beam-rotate {
-  to { --mc-beam-angle: 360deg; }
-}
-
-@keyframes mc-orb-spin {
-  to { transform: rotate(360deg); }
-}
-
+@keyframes mc-beam-rotate { to { --mc-beam-angle: 360deg; } }
+@keyframes mc-orb-spin { to { transform: rotate(360deg); } }
 @keyframes mc-orb-breathe {
   0%, 100% { transform: scale(0.92); opacity: 0.84; }
   50% { transform: scale(1.08); opacity: 1; }
 }
-
 @keyframes mc-text-shimmer {
   0% { background-position: 140% 50%; }
   100% { background-position: -40% 50%; }
 }
-
 @keyframes mc-toast-spring {
   0% { opacity: 0; transform: translateY(14px) scale(0.95); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
-
 @keyframes mc-modal-spring {
   0% { opacity: 0; transform: translateY(10px) scale(0.975); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* ─── Global Razor-Thin Apple Scrollbars & Typography Polish ─── */
-::-webkit-scrollbar { width: 8px; height: 8px; }
+/* ─── Global Canvas Depth & Apple Scrollbars ─── */
+::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--ink-3) 26%, transparent);
   border-radius: 999px;
@@ -48,14 +43,13 @@
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--ink-3) 48%, transparent);
+  background-color: color-mix(in srgb, var(--ink-3) 50%, transparent);
 }
 
-/* Window Title Bar (Obsidian Glass Chrome) */
 .app-titlebar {
-  background: color-mix(in srgb, var(--bg-deep) 86%, transparent);
-  backdrop-filter: blur(14px);
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  background: color-mix(in srgb, var(--bg-deep) 90%, transparent);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--line);
 }
 .app-win-btn {
   border-radius: 6px;
@@ -63,26 +57,27 @@
 }
 .app-win-btn:active { transform: scale(0.92); }
 
-/* ─── REGION 2: Left Sidebar, Navigation & Team Roster (Linear Obsidian Rail) ─── */
+/* ─── REGION 1: Left Obsidian Rail (Arc / Raycast / Linear) ─── */
 .sidebar {
   background:
-    radial-gradient(120% 240px at 50% 0%, color-mix(in srgb, var(--lamp) 5%, transparent), transparent 72%),
-    linear-gradient(180deg, var(--bg-deep) 0%, color-mix(in srgb, var(--bg) 96%, var(--bg-deep)) 100%);
-  border-right: 1px solid var(--line);
+    radial-gradient(140% 220px at 50% 0%, rgba(109, 124, 255, 0.08), transparent 70%),
+    linear-gradient(180deg, #07080c 0%, #0a0b10 100%) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.065) !important;
 }
 
 .brand {
   border: 1px solid transparent;
+  padding: 8px 10px !important;
   transition: background 0.18s ease, border-color 0.18s ease;
 }
 .brand:hover {
-  background: color-mix(in srgb, var(--ink) 4.5%, transparent);
-  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.07);
 }
 .brand-text strong {
   font-weight: 700;
-  letter-spacing: 0.11em;
-  background: linear-gradient(125deg, var(--ink) 35%, color-mix(in srgb, var(--lamp) 55%, var(--ink)) 100%);
+  letter-spacing: 0.1em;
+  background: linear-gradient(125deg, #ffffff 30%, #a5b4fc 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -91,9 +86,8 @@
 .sidebar-section-label {
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: color-mix(in srgb, var(--ink-3) 85%, transparent);
+  color: rgba(148, 163, 184, 0.65);
 }
 
 .roster-with-desk,
@@ -101,6 +95,7 @@
 .attention-entry,
 .project-list .list-row,
 .report-row {
+  border-radius: 10px;
   border: 1px solid transparent;
   transition:
     background 0.16s ease,
@@ -114,14 +109,8 @@
 .attention-entry:hover,
 .project-list .list-row:hover,
 .report-row:hover {
-  background: color-mix(in srgb, var(--ink) 4.5%, transparent);
-  border-color: color-mix(in srgb, var(--line) 80%, transparent);
-}
-
-.roster-with-desk:hover,
-.roster-with-desk:has(.roster-row.open) {
-  background: color-mix(in srgb, var(--m, var(--lamp)) 9%, var(--surface));
-  border-color: color-mix(in srgb, var(--m, var(--lamp)) 22%, var(--line));
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.065);
 }
 
 .roster-with-desk.selected,
@@ -129,188 +118,184 @@
 .attention-entry[aria-expanded="true"],
 .project-list .list-row.selected,
 .report-row.selected {
-  background: color-mix(in srgb, var(--surface-2) 88%, var(--surface));
-  border-color: color-mix(in srgb, var(--m, var(--lamp)) 26%, var(--line));
-  box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--m, var(--lamp)) 16%, rgba(255,255,255,0.04)), rgba(255,255,255,0.035)) !important;
+  border-color: color-mix(in srgb, var(--m, var(--lamp)) 34%, rgba(255,255,255,0.08)) !important;
+  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
-.roster-with-desk.selected::before,
-.room-entry.selected::before,
-.project-list .list-row.selected::before,
-.report-row.selected::before {
-  width: 2.5px;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--m, var(--lamp)) 75%, transparent);
+/* Replace heavy purple block on 待你处理 with sleek tinted glass pill */
+.attention-entry.has-items {
+  background: linear-gradient(90deg, rgba(139, 92, 246, 0.14), rgba(99, 102, 241, 0.06)) !important;
+  border-color: rgba(139, 92, 246, 0.28) !important;
 }
 
-.sidebar-footer {
-  border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg-deep) 70%, transparent);
+/* ─── REGION 2: Decluttered Linear Studio Header (No 4-bar visual bloat!) ─── */
+.project-head {
+  padding: 10px 18px 6px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  background: linear-gradient(180deg, rgba(255,255,255,0.025), transparent);
 }
 
-/* ─── REGION 3: Welcome Home Hero & Team Stage (Apple / Raycast Spotlight) ─── */
-.studio-welcome {
-  background:
-    radial-gradient(640px 320px at 50% 18%, color-mix(in srgb, var(--lamp) 9%, transparent), transparent 72%),
-    var(--bg);
+/* Hide raw C:\Users\... path line under project title (still visible on hover tooltip) */
+.project-head .project-path,
+.project-head p.mono,
+.project-head small.mono,
+.project-head-title small {
+  display: none !important;
 }
 
-.welcome-greeting-title {
-  letter-spacing: -0.02em;
-  background: linear-gradient(180deg, var(--ink) 25%, color-mix(in srgb, var(--ink-2) 82%, var(--lamp)) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.project-room-subbar {
+  padding: 5px 18px !important;
+  gap: 8px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  background: rgba(12, 14, 20, 0.55);
 }
 
-.welcome-greeting-logo {
-  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--lamp) 45%, transparent));
-}
-
-.team-stage .stage-card,
-.studio-welcome .stage-card {
-  border: 1px solid var(--line);
-  background:
-    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--m, var(--lamp)) 9%, transparent), transparent 68%),
-    color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(12px);
-  box-shadow: var(--shadow-sm);
-  transition:
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.22s ease,
-    box-shadow 0.24s ease,
-    background 0.22s ease;
-}
-
-.team-stage .stage-card:hover,
-.studio-welcome .stage-card:hover {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--m, var(--lamp)) 42%, var(--line-strong));
-  box-shadow:
-    0 16px 36px -14px rgba(0, 0, 0, 0.65),
-    0 0 0 1px color-mix(in srgb, var(--m, var(--lamp)) 18%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-/* ─── REGION 4: Chat Room, Message Cards, Code Blocks & Floating Composer ─── */
 .room-top {
-  background: color-mix(in srgb, var(--bg) 78%, transparent);
-  backdrop-filter: blur(20px) saturate(1.2);
-  border-bottom: 1px solid var(--line);
-  box-shadow: 0 8px 24px -18px rgba(0, 0, 0, 0.55);
+  background: rgba(11, 12, 16, 0.78) !important;
+  backdrop-filter: blur(22px) saturate(1.25);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065) !important;
+  box-shadow: 0 8px 24px -18px rgba(0, 0, 0, 0.65);
 }
 
-.room-line:not(.mine) .room-bubble {
+.room-presence {
+  padding: 6px 18px 8px !important;
+}
+
+.guest-chip {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  padding: 2px 9px 2px 3px !important;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.15s ease;
+}
+.guest-chip.on {
+  background: color-mix(in srgb, var(--m, var(--lamp)) 13%, rgba(255,255,255,0.03)) !important;
+  border-color: color-mix(in srgb, var(--m, var(--lamp)) 35%, rgba(255,255,255,0.08)) !important;
+}
+.guest-chip:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--m, var(--lamp)) 52%, rgba(255,255,255,0.14)) !important;
+}
+
+/* ─── REGION 3: Editorial Chat Feed & Night-and-Day Message Bubbles ─── */
+.room-messages {
   background:
-    radial-gradient(280px 80px at 0% 0%, color-mix(in srgb, var(--m, var(--lamp)) 6%, transparent), transparent 72%),
-    color-mix(in srgb, var(--surface) 94%, transparent);
-  border: 1px solid color-mix(in srgb, var(--m, var(--lamp)) 22%, var(--line));
-  box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.045);
-  transition: border-color 0.2s ease, box-shadow 0.22s ease;
+    radial-gradient(600px 260px at 50% 0%, rgba(109, 124, 255, 0.045), transparent 70%),
+    transparent;
+  gap: 16px !important;
+}
+
+/* AI Message Card: ditch boxy wireframe outline → soft frosted glass + luminous left accent bar */
+.room-line:not(.mine) .room-bubble {
+  padding: 13px 18px !important;
+  border-radius: 6px 16px 16px 16px !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.042) 0%, rgba(255, 255, 255, 0.02) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-left: 3px solid color-mix(in srgb, var(--m, var(--lamp)) 82%, transparent) !important;
+  box-shadow:
+    0 6px 22px -12px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.22s ease;
 }
 
 .room-line:not(.mine) .room-bubble:hover {
-  border-color: color-mix(in srgb, var(--m, var(--lamp)) 34%, var(--line-strong));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.026) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  border-left-color: var(--m, var(--lamp)) !important;
 }
 
+.room-bubble .markdown {
+  font-size: 14.2px !important;
+  line-height: 1.72 !important;
+  letter-spacing: 0.005em;
+}
+
+/* User Bubble: rich luminous obsidian-indigo gradient pill instead of blinding stark white! */
 .room-line.mine .room-bubble {
-  background: linear-gradient(135deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 90%, var(--lamp)) 100%);
-  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  padding: 11px 16px !important;
+  border-radius: 18px 6px 18px 18px !important;
+  background: linear-gradient(135deg, #4b5cf6 0%, #6d5dfc 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow:
+    0 10px 24px -10px rgba(88, 99, 248, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+  font-weight: 450;
+}
+
+/* Soften noisy per-message action links until hovered */
+.room-message-actions {
+  opacity: 0.42;
+  transition: opacity 0.18s ease;
+}
+.room-line:hover .room-message-actions,
+.room-message-actions:focus-within {
+  opacity: 1;
 }
 
 .room-message.speaking .room-bubble {
-  border-color: color-mix(in srgb, var(--m, var(--accent)) 45%, var(--line-strong));
+  border-color: color-mix(in srgb, var(--m, var(--accent)) 40%, rgba(255,255,255,0.1)) !important;
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--m, var(--accent)) 22%, transparent),
-    0 12px 30px -14px color-mix(in srgb, var(--m, var(--accent)) 42%, rgba(0, 0, 0, 0.6)),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    0 14px 34px -14px color-mix(in srgb, var(--m, var(--accent)) 45%, rgba(0, 0, 0, 0.7)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
 
-/* Crisp macOS / Linear Code Blocks inside Markdown */
+/* Crisp macOS Code Blocks */
 .md-code {
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--bg-deep) 88%, var(--sunken));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 12px !important;
+  background: #08090d !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   overflow: hidden;
 }
 .md-code-bar {
-  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
-  border-bottom: 1px solid var(--line);
-  font-size: 11.5px;
-  letter-spacing: 0.02em;
+  background: rgba(255, 255, 255, 0.035) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065) !important;
 }
 
-/* AI Thinking Luminous Orb + Text Shimmer (Motion Primitives / React Bits) */
+/* AI Thinking Luminous Orb + Text Shimmer */
 .room-thinking {
   position: relative;
   overflow: hidden;
-  border-radius: 12px;
-  border-color: color-mix(in srgb, var(--m, var(--accent)) 30%, var(--line));
+  border-radius: 12px !important;
+  border-color: color-mix(in srgb, var(--m, var(--accent)) 32%, rgba(255,255,255,0.08)) !important;
   background:
-    radial-gradient(90% 140% at 0% 50%, color-mix(in srgb, var(--m, var(--accent)) 11%, transparent), transparent 65%),
-    color-mix(in srgb, var(--surface-2) 86%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    radial-gradient(90% 140% at 0% 50%, color-mix(in srgb, var(--m, var(--accent)) 14%, transparent), transparent 65%),
+    rgba(255, 255, 255, 0.03) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
-
 .room-thinking::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 12%;
-  right: 12%;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--m, var(--accent)) 80%, #fff),
-    transparent
-  );
-  opacity: 0.72;
+  top: 0; left: 12%; right: 12%; height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--m, var(--accent)) 85%, #fff), transparent);
+  opacity: 0.75;
   pointer-events: none;
 }
-
 .room-thinking-dot {
   position: relative;
   width: 12px !important;
   height: 12px !important;
   border-radius: 50%;
-  background: radial-gradient(
-    circle at 35% 35%,
-    #fff 0%,
-    color-mix(in srgb, var(--m, var(--accent)) 85%, #fff) 38%,
-    var(--m, var(--accent)) 100%
-  ) !important;
-  box-shadow:
-    0 0 10px color-mix(in srgb, var(--m, var(--accent)) 72%, transparent),
-    0 0 2px color-mix(in srgb, var(--m, var(--accent)) 92%, #fff);
+  background: radial-gradient(circle at 35% 35%, #fff 0%, color-mix(in srgb, var(--m, var(--accent)) 85%, #fff) 38%, var(--m, var(--accent)) 100%) !important;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--m, var(--accent)) 75%, transparent), 0 0 2px #fff;
   animation: mc-orb-breathe 1.8s ease-in-out infinite !important;
 }
-
 .room-thinking-dot::after {
   content: '';
   position: absolute;
   inset: -3px;
   border-radius: 50%;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    color-mix(in srgb, var(--m, var(--accent)) 88%, #fff) 95deg,
-    transparent 200deg
-  );
+  background: conic-gradient(from 0deg, transparent 0deg, color-mix(in srgb, var(--m, var(--accent)) 90%, #fff) 95deg, transparent 200deg);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
   animation: mc-orb-spin 1.15s linear infinite;
 }
-
 .room-thinking-dot.tone-warn { --m: var(--warn, #f5b942); }
-
 .room-thinking-phase {
-  background: linear-gradient(
-    110deg,
-    var(--ink-2) 25%,
-    color-mix(in srgb, var(--m, var(--accent)) 45%, #fff) 48%,
-    var(--ink-2) 72%
-  );
+  background: linear-gradient(110deg, var(--ink-2) 25%, color-mix(in srgb, var(--m, var(--accent)) 45%, #fff) 48%, var(--ink-2) 72%);
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -319,51 +304,72 @@
   font-weight: 600;
 }
 
-/* Floating Raycast/Linear Command Composer Capsule */
+/* ─── REGION 4: Floating Apple / Raycast Command Composer ─── */
 .composer {
-  border-radius: 16px;
-  border: 1px solid var(--line-strong);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 8px 26px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border-radius: 20px !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  background: linear-gradient(180deg, rgba(24, 27, 36, 0.92) 0%, rgba(16, 18, 25, 0.96) 100%) !important;
+  backdrop-filter: blur(20px) saturate(1.2);
+  box-shadow:
+    0 14px 36px -14px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
   transition:
     border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    background 0.22s ease;
+    transform 0.22s ease;
 }
 
 .composer:focus-within {
-  border-color: color-mix(in srgb, var(--accent, #6d7cff) 55%, var(--line-strong));
-  background: color-mix(in srgb, var(--surface) 98%, transparent);
+  border-color: rgba(109, 124, 255, 0.55) !important;
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent, #6d7cff) 24%, transparent),
-    0 14px 36px -16px color-mix(in srgb, var(--accent, #6d7cff) 38%, rgba(0, 0, 0, 0.6)),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    0 0 0 1px rgba(109, 124, 255, 0.28),
+    0 18px 44px -16px rgba(92, 110, 248, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
 }
 
-/* ─── REGION 5: Right Workbench, HiveBoard, Modals & Drawers ─── */
+/* ─── REGION 5: Right Workbench Architectural Canvas & Glass Cards ─── */
+.project-side {
+  background: linear-gradient(180deg, rgba(12, 14, 20, 0.7), rgba(8, 9, 13, 0.85));
+  border-radius: 16px;
+}
+
 .meeting,
 .board,
 .project-progress {
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface) 84%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  background: rgba(15, 17, 24, 0.72) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Architectural dot-grid backdrop for HiveBoard collaboration canvas */
+.collab-canvas,
+.hive-board {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px) !important;
+  background-size: 20px 20px !important;
+  border-radius: 16px;
 }
 
 .collab-card {
-  box-shadow: 0 4px 16px -8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  border-radius: 16px !important;
+  border: 1px solid color-mix(in srgb, var(--card-color, var(--accent)) 22%, rgba(255, 255, 255, 0.075)) !important;
+  background:
+    radial-gradient(140% 90% at 15% 0%, color-mix(in srgb, var(--card-color, var(--accent)) 11%, transparent), transparent 65%),
+    rgba(18, 21, 30, 0.84) !important;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
   transition:
-    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.2s ease,
     box-shadow 0.22s ease;
 }
 
 .collab-card:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--card-color, var(--accent)) 45%, var(--line-strong));
+  border-color: color-mix(in srgb, var(--card-color, var(--accent)) 48%, rgba(255, 255, 255, 0.14)) !important;
   box-shadow:
-    0 12px 28px -12px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    0 16px 34px -12px rgba(0, 0, 0, 0.75),
+    0 0 0 1px color-mix(in srgb, var(--card-color, var(--accent)) 18%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
 }
 
 .collab-card.state-working,
@@ -377,13 +383,7 @@
   inset: 0;
   border-radius: inherit;
   padding: 1px;
-  background: conic-gradient(
-    from var(--mc-beam-angle),
-    transparent 0deg,
-    transparent 245deg,
-    color-mix(in srgb, var(--card-color, var(--accent)) 90%, #fff) 315deg,
-    transparent 360deg
-  );
+  background: conic-gradient(from var(--mc-beam-angle), transparent 0deg, transparent 245deg, color-mix(in srgb, var(--card-color, var(--accent)) 92%, #fff) 315deg, transparent 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -393,7 +393,36 @@
   z-index: 3;
 }
 
-/* Tactile Spring Buttons, Pills & Segmented Controls (Cult UI / Animate UI) */
+/* Welcome Home Hero & Stage Cards */
+.studio-welcome {
+  background:
+    radial-gradient(680px 340px at 50% 18%, rgba(109, 124, 255, 0.11), transparent 72%),
+    var(--bg);
+}
+.welcome-greeting-title {
+  letter-spacing: -0.02em;
+  background: linear-gradient(180deg, #ffffff 25%, #a5b4fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.team-stage .stage-card,
+.studio-welcome .stage-card {
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--m, var(--lamp)) 12%, transparent), transparent 68%),
+    rgba(18, 21, 30, 0.86) !important;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.24s ease;
+}
+.team-stage .stage-card:hover,
+.studio-welcome .stage-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--m, var(--lamp)) 48%, rgba(255, 255, 255, 0.15)) !important;
+}
+
+/* Tactile Spring Buttons, Pills & Segmented Controls */
 .send-button,
 .button.primary,
 .button.secondary,
@@ -411,112 +440,99 @@
 
 .send-button:not(:disabled),
 .button.primary:not(:disabled) {
-  position: relative;
-  overflow: hidden;
+  background: linear-gradient(135deg, #5464f8 0%, #7060fd 100%) !important;
+  color: #ffffff !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 4px 12px -4px color-mix(in srgb, var(--m, var(--accent)) 55%, rgba(0, 0, 0, 0.4));
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 6px 16px -4px rgba(92, 110, 248, 0.55) !important;
 }
-
 .send-button:hover:not(:disabled),
 .button.primary:hover:not(:disabled) {
   transform: translateY(-1px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 8px 22px -6px color-mix(in srgb, var(--m, var(--accent)) 75%, rgba(0, 0, 0, 0.45));
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 10px 24px -6px rgba(92, 110, 248, 0.72) !important;
 }
-
-.button.secondary:hover:not(:disabled),
-.composer-tool:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 7%, var(--surface-2));
-  border-color: var(--line-strong);
-}
-
 .send-button:active:not(:disabled),
 .button.primary:active:not(:disabled),
 .button.secondary:active:not(:disabled),
 .composer-tool:active:not(:disabled),
 .board-empty-btn:active:not(:disabled),
 .segmented button:active:not(:disabled) {
-  transform: scale(0.95);
+  transform: scale(0.94);
 }
 
 .segmented {
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--sunken) 92%, transparent);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+  border-radius: 11px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(8, 9, 13, 0.75) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
 }
-
 .segmented button.selected {
-  background: color-mix(in srgb, var(--surface-2) 94%, var(--surface));
-  box-shadow:
-    0 1px 4px rgba(0, 0, 0, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
 }
 
-/* File-Changed Diff Bar & Collapsible Execution Trace */
+/* File-Changed Diff Bar */
 .ag-msg-changes {
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
-  transition: border-color 0.18s ease, box-shadow 0.2s ease, background 0.18s ease;
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.025) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 .ag-msg-changes:hover {
-  border-color: color-mix(in srgb, var(--accent, #6d7cff) 38%, var(--line-strong));
-  box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.5);
+  border-color: rgba(109, 124, 255, 0.42) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
 }
 
-/* Modals, Popovers, Context Menus & Side-Thread Drawer (Deep Frosted Glass) */
-.modal-backdrop {
-  backdrop-filter: blur(8px) saturate(1.1);
-}
-
+/* Modals, Popovers, Context Menus & Side-Thread Drawer */
+.modal-backdrop { backdrop-filter: blur(10px) saturate(1.15); }
 .modal,
 .teammate-card,
 .context-menu,
 .side-thread-drawer {
-  border: 1px solid var(--line-strong) !important;
-  background: color-mix(in srgb, var(--surface) 92%, transparent) !important;
-  backdrop-filter: blur(22px) saturate(1.25);
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  background: rgba(16, 18, 26, 0.92) !important;
+  backdrop-filter: blur(24px) saturate(1.3);
   box-shadow: var(--shadow-lg) !important;
   animation: mc-modal-spring 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .toast {
-  border: 1px solid var(--line-strong);
-  backdrop-filter: blur(16px) saturate(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(18px) saturate(1.25);
   box-shadow: var(--shadow);
   animation: mc-toast-spring 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Light-Mode Adaptation (Keep Light Theme Equally Crisp & Airy) */
-:root[data-theme="light"] .composer {
-  box-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+/* Light-Mode Clean Overrides */
+:root[data-theme="light"] .sidebar {
+  background: linear-gradient(180deg, #f3f5fa 0%, #f8f9fc 100%) !important;
+  border-right-color: var(--line) !important;
 }
 :root[data-theme="light"] .room-line:not(.mine) .room-bubble {
-  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.09);
+  background: #ffffff !important;
+  border-color: var(--line) !important;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08) !important;
+}
+:root[data-theme="light"] .composer {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-color: var(--line-strong) !important;
+  box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.14) !important;
+}
+:root[data-theme="light"] .collab-card {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border-color: var(--line) !important;
 }
 :root[data-theme="light"] .segmented {
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  background: #ebeff5 !important;
+  border-color: var(--line) !important;
 }
 :root[data-theme="light"] .segmented button.selected {
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .composer {
-    box-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  }
-  :root:not([data-theme="dark"]) .room-line:not(.mine) .room-bubble {
-    box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.09);
-  }
-  :root:not([data-theme="dark"]) .segmented {
-    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
-  }
-  :root:not([data-theme="dark"]) .segmented button.selected {
-    background: #ffffff;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
-  }
+  background: #ffffff !important;
+  color: #141824 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
