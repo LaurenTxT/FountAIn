@@ -95,7 +95,8 @@ for raw in sys.stdin:
             def run_decode(mdl):
                 segs, inf = mdl.transcribe(
                     audio,
-                    language=lang,
+                    language=lang or "zh",
+                    initial_prompt="以下是简体中文与英文混合的日常对话，请使用简体中文标点。",
                     beam_size=1 if is_partial else 5,
                     condition_on_previous_text=not is_partial,
                     vad_filter=not is_partial,
@@ -124,7 +125,7 @@ for raw in sys.stdin:
             "error": str(exc),
             "trace": traceback.format_exc(),
         }
-    sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\\n")
+    sys.stdout.write(json.dumps(resp, ensure_ascii=True) + "\\n")
     sys.stdout.flush()
 `;
 
@@ -153,7 +154,7 @@ class WhisperWorker {
       return this.readyPromise;
     }
     const python = process.env.FOUNTAIN_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
-    const cleanEnv = { ...process.env };
+    const cleanEnv = { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' };
     for (const key of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) {
       const val = cleanEnv[key];
       if (val && !/^https?:\/\/[^/\s]+/i.test(val) && !/^socks[45]h?:\/\/[^/\s]+/i.test(val)) {
