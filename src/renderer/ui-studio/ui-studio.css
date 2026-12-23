@@ -527,3 +527,32 @@ select option {
   background: rgba(124, 58, 237, 0.07) !important;
   border-color: rgba(124, 58, 237, 0.18) !important;
 }
+
+
+/* Sleek Linear-style Context Compression Hairline Divider */
+.room-system-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 6px 0;
+  user-select: none;
+}
+.room-system-divider > i {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+}
+.room-system-divider > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--ink-3, #7c859a);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.room-system-divider > span svg {
+  color: #818cf8;
+  opacity: 0.85;
+}

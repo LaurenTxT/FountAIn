@@ -1147,7 +1147,18 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       </div>}
       {messages.map((message, index) => <Fragment key={message.id}>{index === dividerIndex && <div className="room-new-divider" role="separator"><span>以下是新消息</span></div>}{(() => {
         if (message.contextOnly) return null;
-        if (message.system || message.author === 'system') return message.link ? <RoomNote key={message.id} message={message} snapshot={snapshot} invoke={invoke} archived={archived} onOpen={(projectId, sessionId) => onOpenSession?.(projectId, sessionId)} /> : <div key={message.id} className="room-system" data-message-id={message.id}>{message.text}</div>;
+        if (message.system || message.author === 'system') {
+          if (message.link) return <RoomNote key={message.id} message={message} snapshot={snapshot} invoke={invoke} archived={archived} onOpen={(projectId, sessionId) => onOpenSession?.(projectId, sessionId)} />;
+          const compMatch = message.text.match(/上下文管理员（由\s*([^）]+?)\s*执笔）.*压缩/);
+          if (compMatch) {
+            return <div key={message.id} className="room-system-divider" data-message-id={message.id} title={message.text}>
+              <i aria-hidden="true" />
+              <span><Sparkles size={11} />已压缩上下文 · {compMatch[1]}</span>
+              <i aria-hidden="true" />
+            </div>;
+          }
+          return <div key={message.id} className="room-system" data-message-id={message.id}>{message.text}</div>;
+        }
         if (message.discussionControl) return null;
         const streamed = live.get(message.id) ?? '';
         const activity = message.status === 'speaking' ? liveActivity.get(message.id) : undefined;
@@ -1412,7 +1423,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             </div>
           </div>;
         })}
-      {compressing && <div className="room-system room-compressing-pill" role="status"><span className="room-thinking-dot tone-active" aria-hidden="true" /><span>{state.compressingAuto ? `管理员（${compressing.name}）正在自动压缩上下文…` : `管理员（${compressing.name}）正在压缩上下文…`}</span></div>}
+      {compressing && <div className="room-system room-compressing-pill" role="status"><span className="room-thinking-dot tone-active" aria-hidden="true" /><span>正在压缩上下文 · {compressing.name}</span></div>}
       {personal?.dock}{archived && surface?.dock}
     </div>
     <MessageScrollRail listRef={list} messages={messages} team={team} name={name} />
