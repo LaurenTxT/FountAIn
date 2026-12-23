@@ -1,6 +1,6 @@
 import { MemberSelect } from './member-select';
 import { useState } from 'react';
-import { Archive, ChevronRight, Download, Eraser, Eye, FileStack, LoaderCircle, MessageSquarePlus, Pencil, Sparkles, Trash2, X } from 'lucide-react';
+import { ChevronRight, Download, Eraser, Eye, FileStack, LoaderCircle, MessageSquarePlus, Pencil, Sparkles, Trash2, X } from 'lucide-react';
 import type { RoomThread, Snapshot } from '../shared/types';
 import { Markdown } from './Markdown';
 import { Modal } from './modals';
@@ -27,10 +27,12 @@ export function SummaryNote({ thread }: { thread: RoomThread }) {
   const kind = selection?.threadId === thread.id ? selection.kind : undefined;
   const text = kind ? thread[kind]?.text : undefined;
   const inheritedLabel = thread.inherited ? `延续「${thread.inherited.title}」的摘要` : '';
+  const inheritedShort = thread.inherited ? `延续「${thread.inherited.title}」` : '';
   const summaryLabel = thread.summary ? `已压缩 · ${thread.summary.byName ?? '成员'} · ${dateTime(thread.summary.at)} · 覆盖 ${thread.summary.count} 条` : '';
+  const summaryShort = thread.summary ? `摘要 · ${thread.summary.byName ?? 'AI'} (${thread.summary.count})` : '';
   return <>
-    {thread.inherited && <button type="button" className="topic-summary inherited" aria-haspopup="dialog" title={inheritedLabel} onClick={() => setSelection({ threadId: thread.id, kind: 'inherited' })}><ChevronRight size={12} aria-hidden="true" /><span>{inheritedLabel}</span></button>}
-    {thread.summary && <button type="button" className="topic-summary" aria-haspopup="dialog" title={summaryLabel} onClick={() => setSelection({ threadId: thread.id, kind: 'summary' })}><ChevronRight size={12} aria-hidden="true" /><span>{summaryLabel}</span></button>}
+    {thread.inherited && <button type="button" className="topic-summary inherited" aria-haspopup="dialog" title={inheritedLabel} onClick={() => setSelection({ threadId: thread.id, kind: 'inherited' })}><ChevronRight size={12} aria-hidden="true" /><span>{inheritedShort}</span></button>}
+    {thread.summary && <button type="button" className="topic-summary" aria-haspopup="dialog" title={summaryLabel} onClick={() => setSelection({ threadId: thread.id, kind: 'summary' })}><ChevronRight size={12} aria-hidden="true" /><span>{summaryShort}</span></button>}
     {text && <Modal title="上下文摘要" subtitle={kind === 'inherited' ? inheritedLabel : summaryLabel} onClose={() => setSelection(undefined)} className="topic-summary-modal">
       <div className="modal-body topic-summary-body" tabIndex={0} aria-label="摘要正文"><Markdown text={text} /></div>
     </Modal>}
@@ -54,14 +56,12 @@ export function NewTopicDialog({ snapshot, current, from, usable, invoke, onClos
     } catch {} finally { setBusy(false); }
   }
   const needsWriter = (Boolean(from) || inherit) && !source.summary;
-  return <Modal title={from ? '接着这个话题聊' : '开新话题'} subtitle={from ? `新话题会带上「${from.title}」的摘要，成员从摘要继续。` : personal&&!current.id?'新话题将在当前文件夹创建。':'当前话题会归档保存，可以随时查看、导出或删除。'} onClose={() => { if (!busy) onClose(); }} className="topic-dialog">
+  return <Modal title={from ? '接着聊' : '开新话题'} onClose={() => { if (!busy) onClose(); }} className="topic-dialog">
     <div className="modal-body">
-      {(hasMessages||personal) && <label className="field">{personal?'新话题名称':'给当前话题起个名字'}<input aria-label={personal?'新话题名称':'给当前话题起个名字'} value={title} maxLength={64} onChange={event => setTitle(event.target.value)} placeholder={personal?'当前话题':current.title} /><small>{personal?'当前话题会归档，历史里可继续原会话。':'留空就用第一句话作为名字。'}</small></label>}
-      {personal&&<p className="panel-muted">新话题在当前文件夹创建。切换工作目录请使用工位顶部的“切换文件夹”。</p>}
-      {!from && (!personal||current.id) && <label className="check-row"><input type="checkbox" checked={inherit} onChange={event => setInherit(event.target.checked)} /><span><strong>新话题继承压缩后的上下文</strong><small>成员在新话题里会先看到这段摘要，不需要从头讲起。</small></span></label>}
-      {(from || inherit) && <div className="info-card"><Sparkles size={18} /><div>
-        <p>{source.summary ? `「${source.title}」已有摘要；如果之后又有新消息，会先更新摘要。` : `会先把「${source.title}」压缩成摘要，这需要使用一次成员额度。`}</p>
-        {(needsWriter || source.summary) && <SummarizerSelect usable={usable} member={summarizer.member} onChange={summarizer.choose} />}
+      {(hasMessages||personal) && <label className="field">{personal?'话题名称':'当前话题命名'}<input aria-label={personal?'话题名称':'当前话题命名'} value={title} maxLength={64} onChange={event => setTitle(event.target.value)} placeholder={personal?'当前话题':current.title} /></label>}
+      {!from && (!personal||current.id) && <label className="check-row"><input type="checkbox" checked={inherit} onChange={event => setInherit(event.target.checked)} /><span><strong>继承压缩摘要</strong></span></label>}
+      {(from || inherit) && (needsWriter || source.summary) && <div className="info-card"><Sparkles size={16} /><div>
+        <SummarizerSelect usable={usable} member={summarizer.member} onChange={summarizer.choose} />
       </div></div>}
     </div>
     <div className="modal-footer"><button type="button" className="button quiet" disabled={busy} onClick={onClose}>取消</button>
@@ -88,7 +88,7 @@ export function TopicPanel({ snapshot, selectedId, usable, invoke, busy, onSelec
   const remove = (thread: RoomThread) => {if(personal)setDeleting(thread);else if(window.confirm(`删除归档话题「${thread.title}」？这段记录将永久删除，当前话题不受影响。`))void run(thread.id,()=>invoke('room.delete',{threadId:thread.id},'归档话题已删除。'));};
   const rename = () => { if (!renaming) return; const { id, title } = renaming; setRenaming(null); if (title.trim()) void run(id, () => invoke('room.rename', { threadId: id, title })); };
   return <aside className="topic-panel" aria-label="话题管理">
-    <header><div><h2>话题</h2><p>共 {threads.length} 个 · 压缩后成员会从摘要继续，节省上下文</p></div><button type="button" className="icon-button" aria-label="关闭话题管理" title="关闭话题管理" onClick={onClose}><X size={16} /></button></header>
+    <header><div><h2>话题 ({threads.length})</h2></div><button type="button" className="icon-button" aria-label="关闭话题管理" title="关闭话题管理" onClick={onClose}><X size={16} /></button></header>
     <div className="topic-panel-tools"><SummarizerSelect usable={usable} member={summarizer.member} onChange={summarizer.choose} /></div>
     <ol className="topic-list">
       {threads.map(thread => {
@@ -113,7 +113,6 @@ export function TopicPanel({ snapshot, selectedId, usable, invoke, busy, onSelec
         </li>;
       })}
     </ol>
-    <p className="topic-panel-note"><Archive size={12} />{personal?'打开或接着聊会恢复这个话题的原生会话，话题之间不共享上下文。':'归档的话题只读；“接着聊”会开一个新话题并带上它的摘要。'}</p>
-    {deleting&&<Modal title="删除话题" subtitle={'删除「'+deleting.title+'」的聊天记录？'} onClose={()=>{if(!working)setDeleting(undefined);}}><div className="modal-body"><p>这段记录将永久删除，工作文件保留。删除当前话题后会打开本文件夹最近的另一个话题；没有其他话题时显示空状态。</p></div><div className="modal-footer"><button type="button" className="button quiet" disabled={Boolean(working)} onClick={()=>setDeleting(undefined)}>取消</button><button type="button" className="button danger" disabled={locked} onClick={()=>void run(deleting.id,async()=>{await invoke('room.delete',{threadId:deleting.id},'话题已删除。');setDeleting(undefined);})}>确认删除</button></div></Modal>}
+    {deleting&&<Modal title="删除话题" subtitle={'删除「'+deleting.title+'」的聊天记录？'} onClose={()=>{if(!working)setDeleting(undefined);}}><div className="modal-body"><p>仅删除记录，工作文件保留。</p></div><div className="modal-footer"><button type="button" className="button quiet" disabled={Boolean(working)} onClick={()=>setDeleting(undefined)}>取消</button><button type="button" className="button danger" disabled={locked} onClick={()=>void run(deleting.id,async()=>{await invoke('room.delete',{threadId:deleting.id},'话题已删除。');setDeleting(undefined);})}>确认删除</button></div></Modal>}
   </aside>;
 }
