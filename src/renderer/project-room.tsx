@@ -609,18 +609,12 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   </div>;
   const workshopPanel = <div className="side-workspace">
     <div className="side-quick-cards workshop-cards">
-      <button type="button" className="side-action-card is-sdd" onClick={() => setSddOpen(true)}>
+      <button type="button" className="side-action-card is-sdd" title="SDD 双盲规范工作流（宪法 / Spec / Plan / Tasks）" onClick={() => setSddOpen(true)}>
         <span className="side-action-ico"><GitCompareArrows size={15} /></span>
         <span className="side-action-body">
           <span className="side-action-top">
             <strong>SDD · 双盲规范</strong>
             <span className={`side-sdd-stage stage-${sddSummary?.stage ?? 'idle'}`}>{sddStageLabel[sddSummary?.stage ?? 'idle'] ?? '未启动'}</span>
-          </span>
-          <span className="side-sdd-pills">
-            <span className={sddSummary?.constitutionText ? 'on' : ''}>宪法{sddSummary?.constitutionText ? ' ✓' : ''}</span>
-            <span className={sddSummary?.specText ? 'on' : ''}>Spec{sddSummary?.specCriteria?.length ? ` (${sddSummary.specCriteria.length})` : ''}</span>
-            <span className={sddSummary?.planText ? 'on' : ''}>Plan</span>
-            <span className={sddSummary?.tasksText ? 'on' : ''}>Tasks</span>
           </span>
         </span>
       </button>

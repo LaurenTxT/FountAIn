@@ -51,8 +51,8 @@ export function AttentionEntry({ summary, onOpen, onIgnore }: { summary?: Attent
   function toggle() { setOpen(value => !value); }
   async function ignore(item:AttentionItem){if(!onIgnore||ignoring)return;setIgnoring(item.id);setError('');try{await onIgnore(item);}catch(e){setError(errorText(e));}finally{setIgnoring('');}}
   return <>
-    <button type="button" ref={button} className={`attention-entry ${total ? 'has-items' : ''}`} aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
-      <Inbox size={16} /><span><strong>待你处理</strong><small>{attentionLine(summary)}</small></span>
+    <button type="button" ref={button} className={`attention-entry ${total ? 'has-items' : ''}`} aria-haspopup="dialog" aria-expanded={open} title={attentionLine(summary)} onClick={toggle}>
+      <Inbox size={16} /><span><strong>待你处理</strong></span>
       {total > 0 && <span className="attention-count" aria-label={`${total} 项待处理`}>{total}</span>}
     </button>
     {open && <div ref={panel} className="attention-panel" role="dialog" aria-label="待你处理" style={{ top, maxHeight: `min(560px, calc(100vh - ${top + 12}px))` }}>
