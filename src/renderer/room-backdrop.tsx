@@ -54,7 +54,7 @@ export function RoomBackdrop() {
     let width = 0, height = 0, dpr = 1;
     let dots: Dot[] = [];
     const ripples: Ripple[] = [];
-    const pointer = { x: -9999, y: -9999, active: false, lastRippleX: -9999, lastRippleY: -9999, lastRippleAt: 0 };
+    const pointer = { x: -9999, y: -9999, active: false };
 
     const rebuildGrid = () => {
       const cw = canvas.clientWidth || canvas.getBoundingClientRect().width;
@@ -99,8 +99,8 @@ export function RoomBackdrop() {
       const x = clientX - rect.left;
       const y = clientY - rect.top;
       if (x < -120 || y < -120 || x > rect.width + 120 || y > rect.height + 120) return;
-      ripples.push({ x, y, radius: 6, maxRadius, speed, strength });
-      if (ripples.length > 14) ripples.shift();
+      ripples.push({ x, y, radius: 0, maxRadius, speed, strength });
+      if (ripples.length > 8) ripples.shift();
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -110,19 +110,10 @@ export function RoomBackdrop() {
       pointer.x = x;
       pointer.y = y;
       pointer.active = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height;
-      if (!pointer.active || reducedMotion) return;
-      const now = performance.now();
-      const dist = Math.hypot(x - pointer.lastRippleX, y - pointer.lastRippleY);
-      if (dist > 34 && now - pointer.lastRippleAt > 65) {
-        pointer.lastRippleX = x;
-        pointer.lastRippleY = y;
-        pointer.lastRippleAt = now;
-        pushRipple(e.clientX, e.clientY, 1.0, 230, 3.6);
-      }
     };
     const onPointerDown = (e: PointerEvent) => {
       if (reducedMotion) return;
-      pushRipple(e.clientX, e.clientY, 1.75, 340, 4.6);
+      pushRipple(e.clientX, e.clientY, 1.35, 300, 4.0);
     };
     const onPointerLeave = () => { pointer.active = false; };
 
@@ -139,7 +130,7 @@ export function RoomBackdrop() {
     let pointerFade = 0;
     const baseFillDark = PALETTE.map(([r, g, b]) => `rgba(${r},${g},${b},0.34)`);
     const baseFillLight = PALETTE.map(([r, g, b]) => `rgba(${r},${g},${b},0.30)`);
-    const energized: { x: number; y: number; r: number; a: number; c: number; glow: boolean }[] = [];
+    const energized: { x: number; y: number; r: number; a: number; c: number; glowAlpha: number }[] = [];
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -186,8 +177,8 @@ export function RoomBackdrop() {
         ctx.fillRect(smoothX - 195, smoothY - 195, 390, 390);
       }
 
-      const stiffness = 0.095 * dt;
-      const damping = Math.pow(0.84, dt);
+      const stiffness = 0.085 * dt;
+      const damping = Math.pow(0.82, dt);
       const hasRipples = ripples.length > 0;
       const hasPointer = pointerFade > 0.01 && !reducedMotion;
 
@@ -199,18 +190,20 @@ export function RoomBackdrop() {
         const d = dots[i];
         const waveX = reducedMotion ? 0 : Math.sin(t * 0.65 + d.phase + d.hy * 0.0055) * 6.5 + Math.cos(t * 0.38 - d.hx * 0.0045) * 3.2;
         const waveY = reducedMotion ? 0 : Math.cos(t * 0.58 + d.phase + d.hx * 0.0055) * 6.5 + Math.sin(t * 0.42 + d.hy * 0.0038) * 3.2;
-        let tx = d.hx + waveX;
-        let ty = d.hy + waveY;
+        const wx = d.hx + waveX;
+        const wy = d.hy + waveY;
+        let tx = wx;
+        let ty = wy;
         let energy = 0;
 
         if (hasPointer) {
-          const dx = d.x - smoothX;
-          const dy = d.y - smoothY;
+          const dx = wx - smoothX;
+          const dy = wy - smoothY;
           const d2 = dx * dx + dy * dy;
-          if (d2 > 0.01 && d2 < 21025) { // 145^2
+          if (d2 > 0.01 && d2 < 24025) { // 155^2
             const dist = Math.sqrt(d2);
-            const pull = (1 - dist / 145) * pointerFade;
-            const push = pull * pull * 18;
+            const pull = (1 - dist / 155) * pointerFade;
+            const push = pull * pull * 16;
             tx += (dx / dist) * push;
             ty += (dy / dist) * push;
             energy = pull;
@@ -220,19 +213,20 @@ export function RoomBackdrop() {
         if (hasRipples) {
           for (let r = 0; r < ripples.length; r++) {
             const rp = ripples[r];
-            const dx = d.x - rp.x;
-            const dy = d.y - rp.y;
+            const dx = wx - rp.x;
+            const dy = wy - rp.y;
             const dist = Math.hypot(dx, dy);
             const ringDelta = dist - rp.radius;
-            const bandWidth = 52;
+            const bandWidth = 56;
             if (Math.abs(ringDelta) < bandWidth && dist > 0.1) {
-              const fade = 1 - rp.radius / rp.maxRadius;
+              const rampIn = Math.min(1, rp.radius / 28);
+              const fade = (1 - rp.radius / rp.maxRadius) * rampIn;
               const crest = Math.cos((ringDelta / bandWidth) * (Math.PI * 0.5));
               const amp = crest * crest * fade * rp.strength;
-              const push = amp * 18;
+              const push = amp * 16;
               tx += (dx / dist) * push;
               ty += (dy / dist) * push;
-              if (amp * 1.15 > energy) energy = amp * 1.15;
+              if (amp * 1.1 > energy) energy = amp * 1.1;
             }
           }
         }
@@ -242,10 +236,11 @@ export function RoomBackdrop() {
         d.x += d.vx * dt;
         d.y += d.vy * dt;
 
-        if (energy > 0.08) {
-          const r = d.baseR + 0.4 + energy * 2.5;
-          const a = (isLight ? 0.28 : 0.32) + Math.min(0.62, energy * 0.62);
-          energized.push({ x: d.x, y: d.y, r, a, c: d.colorIdx, glow: energy > 0.22 });
+        if (energy > 0.04) {
+          const r = d.baseR + energy * 2.4;
+          const a = (isLight ? 0.28 : 0.32) + Math.min(0.60, energy * 0.60);
+          const glowAlpha = Math.max(0, Math.min(1, (energy - 0.12) / 0.32)) * a * 0.22;
+          energized.push({ x: d.x, y: d.y, r, a, c: d.colorIdx, glowAlpha });
         } else {
           buckets[d.colorIdx].push(d);
         }
@@ -268,10 +263,10 @@ export function RoomBackdrop() {
       for (let i = 0; i < energized.length; i++) {
         const e = energized[i];
         const [cr, cg, cb] = PALETTE[e.c];
-        if (e.glow) {
+        if (e.glowAlpha > 0.005) {
           ctx.beginPath();
           ctx.arc(e.x, e.y, e.r * 2.1, 0, TAU);
-          ctx.fillStyle = `rgba(${cr},${cg},${cb},${(e.a * 0.22).toFixed(3)})`;
+          ctx.fillStyle = `rgba(${cr},${cg},${cb},${e.glowAlpha.toFixed(3)})`;
           ctx.fill();
         }
         ctx.beginPath();
