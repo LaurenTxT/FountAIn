@@ -32,7 +32,7 @@ import { GeneratedImages, ImageGenerationDialog } from './generated-images';
 import { ErrorBoundary } from './ErrorBoundary';
 import {mergeMemberReports} from '../shared/member-report-history';
 import {useComposerDraft} from './composer-draft';
-import { effectiveConfigText } from '../shared/executor-config';
+import { effectiveConfigText, requestedConfig } from '../shared/executor-config';
 
 const INVITED_KEY = 'fountain.room.invited';
 /** Per topic: the newest message time the user has seen, for the divider shown on return. */
@@ -1042,12 +1042,15 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       if (m.includes('flash')) return 'flash';
       return model.length > 14 ? model.slice(0, 14) : model;
     };
+    const project = snapshot.projects.find(item => item.id === gitProjectId);
+    const sessions = new Map(snapshot.sessions.map(session => [session.id, session]));
     for (const member of team.members) {
       const profile = snapshot.members.find(m => m.id === member.id);
       const info = snapshot.providers.find(p => p.id === member.executor);
       const isSpeaking = state.active && state.speaking === member.id;
       let model: string | undefined;
       let effort: string | undefined;
+      let historical = false;
       if (isSpeaking) {
         for (let i = messages.length - 1; i >= 0; i--) {
           const msg = messages[i];
@@ -1066,7 +1069,8 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           effortSource: 'default' as const,
           capturedAt: '',
         };
-        const routed = applyCostModeToConfig(baseCfg, {
+        const configured = profile ? requestedConfig(project ?? {}, profile, snapshot.settings, undefined, snapshot.executors?.find(item => item.id === member.executor)) : baseCfg;
+        const routed = applyCostModeToConfig({ ...configured, model: configured.model ?? info?.model }, {
           executor: member.executor,
           costMode: profile?.costMode,
           economyModel: profile?.economyModel,
@@ -1075,16 +1079,25 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         model = routed.model;
         effort = routed.effort;
       }
-      {
+      if (!model) {
+        const candidates = snapshot.runs.filter(run =>
+          sessions.get(run.sessionId)?.memberId === member.id &&
+          run.effectiveConfig?.modelStatus === 'reported' && run.effectiveConfig.model);
+        candidates.sort((a, b) => Number(b.projectId === gitProjectId) - Number(a.projectId === gitProjectId) || b.updatedAt.localeCompare(a.updatedAt));
+        model = candidates[0]?.effectiveConfig?.model;
+        effort = candidates[0]?.effectiveConfig?.effort;
+        historical = Boolean(model);
+      }
+      if (model) {
         const modeTag = costLabels[profile?.costMode ?? 'normal'] ?? '全勤';
         map[member.id] = {
-          short: model ? shorten(model) : '默认',
-          full: `${modeTag} · ${model ?? '执行器默认模型'}${effort ? ` · ${effort}` : ''}`,
+          short: shorten(model),
+          full: `${modeTag} · ${historical ? '最近实报 ' : ''}${model}${effort ? ` · ${effort}` : ''}`,
         };
       }
     }
     return map;
-  }, [team.members, snapshot.members, snapshot.providers, snapshot.settings.models, snapshot.settings.efforts, snapshot.runs, messages, state.active, state.speaking, discussion?.phase, discussion?.style, mode]);
+  }, [team.members, snapshot.members, snapshot.providers, snapshot.settings, snapshot.executors, snapshot.projects, snapshot.sessions, snapshot.runs, gitProjectId, messages, state.active, state.speaking, discussion?.style, mode]);
   const showStage = stageOn && Boolean(spotlight);
   const handleRoomDragOver = (event: React.DragEvent) => {
     if (Array.from(event.dataTransfer?.types ?? []).includes('application/x-fountain-project-file')) {
