@@ -90,8 +90,8 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   const panelWidth = useSidePanelWidth('fountain.projectPanelWidth');
   const parentProject = snapshot.projects.find(item=>item.id===project.parentId && !item.kind);
   const [materials,setMaterials] = useState(false);
-  const [boardOpen,setBoardOpen]=useState(()=>{try{return localStorage.getItem('fountain.projectBoard')!=='closed';}catch{return true;}});
-  const toggleBoard=(open:boolean)=>{setBoardOpen(open);try{localStorage.setItem('fountain.projectBoard',open?'open':'closed');}catch{}};
+  const [boardOpen,setBoardOpen]=useState(false);
+  const toggleBoard=(open:boolean)=>{setBoardOpen(open);};
   const [includePreviousRecord,setIncludePreviousRecord]=useState(true),[addition,setAddition]=useState<{memberId:string;goal:string;task?:Task;proposal?:TaskAddition}|null>(null);
   const [boardView,setBoardView]=useState<'work'|'plan'|'workshop'|'code'|'terminal'|'progress'>('work');
   const [archivedFlowIds, setArchivedFlowIds] = useState<string[]>(() => {
