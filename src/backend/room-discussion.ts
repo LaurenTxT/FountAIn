@@ -47,7 +47,7 @@ interface DiscussionHost {
 export const MATERIAL_INPUT_CHARS = MATERIAL_CHARS + 2000;
 /** Calls between two emojis added alongside remarks in a chat. */
 const EMOJI_GAP = 4;
-const CASUAL_ROOM_RULE = '多人自由聊天：自然接话、直奔主题，不用客套；用户明确让你查证或改小文件时可直接用工具做完再回复。';
+const CASUAL_ROOM_RULE = '闲聊模式：自然接话、工作优先级低（不主动大改文件，但用户明确要求查证或改小文件时直接动手做完）。';
 const active = (d?: RoomDiscussion) => d?.phase === 'talking' || d?.phase === 'raising' || d?.phase === 'closing' || d?.phase === 'summarizing';
 const needsMinutes = (d: RoomDiscussion) => Boolean(d.meetingMinutes && !['done','stale'].includes(d.meetingMinutes.status));
 const bounded = (n: unknown, fallback: number, max: number) => typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.floor(n))) : fallback;
@@ -738,6 +738,12 @@ export class RoomDiscussionController {
         ? ` 本项目共享笔记本（${nb.relativePath}）全员可见，用户手动记录的要点已在 context.projectNotebook 中，讨论和回答时可直接参考。`
         : ` 本项目设有共享笔记本（${nb.relativePath}），用户随时可在里面记下要点供全员查阅。`
       : '';
+    const mainObjectiveHint = d.mainObjective
+      ? ` 主线目标：「${d.mainObjective.text}」——紧扣用户意图边界，不跑偏、不擅自越界代做（如问复习方法时不直接代解题）。`
+      : '';
+    const workPriorityHint = !chat
+      ? ' 开会模式以实际执行、编辑与验证为最高优先级，减少客套闲聊。'
+      : '';
     const priorityQuestion = d.interruption ? '优先直接回答用户刚插话的问题。' : '';
 
     // Lean context object — strip noisy internal scheduler flags unless actually relevant
@@ -747,7 +753,7 @@ export class RoomDiscussionController {
       revision: d.revision,
       you: member.id,
       ...(userTitle ? { callUserAs: userTitle } : {}),
-      ...(d.mainObjective && !directOneOnOne ? { mainObjective: d.mainObjective.text } : {}),
+      ...(d.mainObjective ? { mainObjective: d.mainObjective.text } : {}),
       ...(d.agreedPoints?.length ? { agreedPoints: d.agreedPoints.slice(-6).map(p => p.text) } : {}),
       ...(nb?.content.trim() ? { projectNotebook: { path: nb.relativePath, content: nb.content.slice(0, 6000) } } : {}),
       members: this.store.members().filter(m => d.members.includes(m.id)).map(m => ({ id: m.id, name: m.name })),
@@ -768,7 +774,7 @@ export class RoomDiscussionController {
       const toolHint = files
         ? `当前项目目录：${files}（可按需读写文件和执行命令；要改动或验证时请先用工具做完，再把结果写进回复）。`
         : '本轮纯文字对话，不调用工具。';
-      return `你是 ${member.name}，正在与用户 1 对 1 直接对话，请像在原生应用里一样自然、直接、充分地回答，不用套话或人为压缩篇幅。${titleHint}${priorityQuestion}${toolHint}${notebookHint}
+      return `你是 ${member.name}，正在与用户 1 对 1 直接对话，请像在原生应用里一样自然、直接、充分地回答，不用套话或人为压缩篇幅。${titleHint}${workPriorityHint}${mainObjectiveHint}${priorityQuestion}${toolHint}${notebookHint}
 只返回一个 JSON 对象：{"version":1,"turn":"${turn}","revision":${d.revision},"action":"speak","body":"你的完整自然回复"}（需用户确认决策时 action 可用 "ask_user"；如需请其他在场成员接棒，可在正文 @成员名）。
 FOUNTAIN_CONTEXT
 ${JSON.stringify(context)}`;
@@ -777,7 +783,7 @@ ${JSON.stringify(context)}`;
     // 2. Casual Chat Room: light & natural
     if (casual) {
       const toolHint = files ? `项目目录 ${files} 可按需查阅，用户明确要求改动或验证时可直接用工具做完再回复。` : '';
-      return `${CASUAL_ROOM_RULE}${titleHint}${priorityQuestion}${toolHint}${notebookHint}
+      return `${CASUAL_ROOM_RULE}${titleHint}${mainObjectiveHint}${priorityQuestion}${toolHint}${notebookHint}
 只返回一个 JSON 对象，原样带回 version:1、turn、revision。action 可用 speak（正文放 body，可附 emoji）、pass 或 react（body 为空，emoji 限 👍 ❤️ 😄 👀 ❓），可用 replyTo 引用消息。${!d.meetingSuggestion && !d.interruption && userAskedKickoff ? '若用户要正式立项，可在 speak 附 proposeKickoff:{topic,reason}。' : ''}
 FOUNTAIN_CONTEXT
 ${JSON.stringify(context)}`;
@@ -815,7 +821,7 @@ ${JSON.stringify(context)}`;
       ...(files && userAskedBranches ? ['spawnBranches', 'startFanout'] : []),
     ].join(',');
 
-    return `你是 ${member.name}，正在多人${chat ? '聊天' : '会议'}中与用户和在场成员自然对话。请直接针对用户需求或前文观点给出真实判断、执行结果或具体补充，不用客套或人为压缩篇幅；如需请其他成员接棒，直接在正文 @成员名 即可。${titleHint}${priorityQuestion}${delegatedRule}${toolHint}${notebookHint}${materialHint}${kickoffHint}${branchHint}
+    return `你是 ${member.name}，正在多人${chat ? '聊天' : '会议'}中与用户和在场成员自然对话。请直接针对用户需求或前文观点给出真实判断、执行结果或具体补充，不用客套或人为压缩篇幅；如需请其他成员接棒，直接在正文 @成员名 即可。${titleHint}${workPriorityHint}${mainObjectiveHint}${priorityQuestion}${delegatedRule}${toolHint}${notebookHint}${materialHint}${kickoffHint}${branchHint}
 只返回一个 JSON 对象（字段：${allowedFields}），原样带回 version:1、turn、revision，正文放 body。${chat ? 'action 用 speak（没话可说用 pass，只贴表情用 react，body 为空）。' : 'action 用 speak（必须等待用户拍板时用 ask_user），不 pass 或空回复。'}
 FOUNTAIN_CONTEXT
 ${JSON.stringify(context)}`;
