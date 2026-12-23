@@ -176,7 +176,9 @@ function DocumentWorkspace({ selection, invoke, onClose }: { selection: Document
   const activeTarget = active ? state.documents[active]?.preview?.relativePath ?? state.documents[active]?.target : undefined;
   const activePreview = active ? state.documents[active]?.preview : undefined;
   const relativePath = activePreview?.relativePath.replaceAll('\\', '/');
-  const currentDirectory = activePreview?.directory ? relativePath ?? '.' : relativePath?.split('/').slice(0, -1).join('/') || '.';
+  const rawDirectory = activePreview?.directory ? relativePath ?? '.' : relativePath?.split('/').slice(0, -1).join('/') || '.';
+  const isExternalDirectory = /^(?:[A-Za-z]:|\/)|(?:^|\/)\.\.(?:\/|$)/.test(rawDirectory);
+  const currentDirectory = isExternalDirectory ? '.' : rawDirectory;
   async function openTerminal() {
     if (terminalRequests.current) return;
     terminalRequests.current = true; setTerminalBusy(true); setTerminalError('');
@@ -203,7 +205,7 @@ function DocumentWorkspace({ selection, invoke, onClose }: { selection: Document
               event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
             }}>{group.tabs.map(id => { const doc = state.documents[id]; return <div className={`doc-tab ${group.active === id ? 'is-selected' : ''}`} key={id} draggable onDragStart={event => { event.dataTransfer.setData('application/x-fountain-editor-tab', JSON.stringify({ projectId: selection.projectId, id, group: group.id })); event.dataTransfer.effectAllowed = 'move'; }} onDragOver={event => { if (event.dataTransfer.types.includes('application/x-fountain-editor-tab')) event.preventDefault(); }} onDrop={event => { event.stopPropagation(); drop(event, group.id, id); }}>
               <button type="button" role="tab" aria-selected={group.active === id} title={doc.preview?.relativePath ?? doc.target} onClick={() => dispatch({ type: 'focus', group: group.id, id })}><FileCode2 size={13} /><span>{fileName(doc.target)}</span>{documentDirty(doc) && <span className="doc-dirty-dot" aria-label="未保存">●</span>}</button><button className="doc-tab-close" aria-label={`关闭 ${fileName(doc.target)}`} title="关闭标签" disabled={doc.saving} onClick={() => closeTab(group.id, id)}><X size={12} /></button></div>; })}</div>
-            <div className="doc-group-content" role="tabpanel">{group.tabs.map(id => <div className="doc-tab-content" key={id} hidden={group.active !== id}><DocumentEditor doc={state.documents[id]} projectId={selection.projectId} invoke={invoke} dispatch={dispatch} save={id => void save(id)} reload={reload} /></div>)}{!group.tabs.length && <div className="doc-empty-group"><FileCode2 size={24} /><p>从资源管理器选择文件</p><small>Ctrl / Shift 可多选；拖动标签可调整顺序或移到其他分屏。</small></div>}</div>
+            <div className="doc-group-content" role="tabpanel">{group.tabs.map(id => <div className="doc-tab-content" key={id} hidden={group.active !== id}><DocumentEditor doc={state.documents[id]} projectId={selection.projectId} invoke={invoke} dispatch={dispatch} save={id => void save(id)} reload={reload} /></div>)}{!group.tabs.length && <div className="doc-empty-group"><FileCode2 size={24} /><p>从左侧选择文件</p></div>}</div>
           </section>{index < state.groups.length - 1 && <EditorSeparator direction={state.direction} label={`调整编辑组 ${index + 1} 与 ${index + 2} 的大小`} onResize={(delta, total) => setSizes(old => {
             const next = state.groups[index + 1], a = old[group.id] ?? 1, b = old[next.id] ?? 1, sum = state.groups.reduce((value, item) => value + (old[item.id] ?? 1), 0);
             const first = Math.max(0.25, Math.min(a + b - 0.25, a + delta / Math.max(total, 1) * sum)); return { ...old, [group.id]: first, [next.id]: a + b - first };
