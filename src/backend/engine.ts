@@ -505,6 +505,14 @@ export class Engine {
       this.store.put("settings", "main", this.settings);
       this.store.put("settings_migrations", "full-auto-work-v1", { at: now() });
     }
+    // The owner asked for every member to run at full strength; switch economy members once.
+    if (!this.store.get("settings_migrations", "all-members-full-time-v1")) {
+      for (const member of this.store.members()) {
+        if (member.costMode === "economy" || member.costMode === "on_demand")
+          this.store.put("members", member.id, { ...member, costMode: "normal" });
+      }
+      this.store.put("settings_migrations", "all-members-full-time-v1", { at: now() });
+    }
     this.settings.maxRunMinutes = bounded(
       this.settings.maxRunMinutes,
       1,
