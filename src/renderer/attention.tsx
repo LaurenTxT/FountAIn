@@ -57,13 +57,13 @@ export function AttentionEntry({ summary, onOpen, onIgnore }: { summary?: Attent
     </button>
     {open && <div ref={panel} className="attention-panel" role="dialog" aria-label="待你处理" style={{ top, maxHeight: `min(560px, calc(100vh - ${top + 12}px))` }}>
       <RoomBackdrop />
-      <div className="attention-panel-head"><strong>待你处理</strong><small>{total ? `共 ${total} 项，点一项就去对应的地方` : ''}</small>
+      <div className="attention-panel-head"><strong>待你处理</strong>{total > 0 && <small>{total}</small>}
         <button type="button" className="icon-button" aria-label="关闭待处理" title="关闭待处理" onClick={() => setOpen(false)}><X size={15} /></button></div>
       {total ? <div className="attention-groups">{kindsIn(summary!).map(kind => <section key={kind} className={`attention-group kind-${kind}`} aria-label={kindOf(kind).label}>
         <h4>{kindOf(kind).icon}{kindOf(kind).label}<span>{summary!.items.filter(item => item.kind === kind).length}</span></h4>
         {summary!.items.filter(item => item.kind === kind).map(item => <AttentionRow key={item.id} item={item} ignoring={Boolean(ignoring)} onIgnore={onIgnore&&item.fingerprint?()=>void ignore(item):undefined} onOpen={() => { setOpen(false); onOpen(item); }} />)}
       </section>)}</div>
-        : <p className="attention-empty">问题、审批、登录、待核对和待验收都会出现在这里。现在没有要你处理的事。</p>}
+        : <div className="ui-empty-card" style={{ margin: '12px 14px 16px' }}><Inbox size={18} /><strong>暂无待处理</strong></div>}
       {error&&<p role="alert" className="inline-notice error">{error}</p>}
     </div>}
   </>;
