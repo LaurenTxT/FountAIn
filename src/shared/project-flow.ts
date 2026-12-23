@@ -36,7 +36,13 @@ export interface DisputeRuling {findingId:string;verdict:'uphold-author'|'uphold
 export interface DisputeReturnAccounting {refunded:boolean;used:number;limit:number}
 export interface UserChangeRequest {id:string;integrationId:string;opinion:string;at:string;taskId?:string}
 export interface RoundSpec { key:string; title:string; goal:string; requiresUserAcceptance:boolean;completionCriteria?:CompletionCriterion[];reviewLevel?:ReviewLevel }
-export interface TaskSpec { key:string; roundKey:string; title:string; memberId:string; goal:string; inputs:string[]; completionCriteria:CompletionCriterion[]; dependencies:string[]; allowedPaths:string[];reviewerMemberId?:string;review?:boolean;reuse?:string }
+export const TASK_MODE_LABELS = {
+  collaborative: '协作执行',
+  independent: '独立执行',
+  'blind-review': '独立复核',
+} as const;
+export type TaskMode = keyof typeof TASK_MODE_LABELS;
+export interface TaskSpec { mode?:TaskMode; key:string; roundKey:string; title:string; memberId:string; goal:string; inputs:string[]; completionCriteria:CompletionCriterion[]; dependencies:string[]; allowedPaths:string[];reviewerMemberId?:string;review?:boolean;reuse?:string }
 export interface PlanPayload { objective:string; scope:string; deliverables:string[]; acceptanceCriteria:CompletionCriterion[]; rounds:RoundSpec[]; tasks:TaskSpec[] }
 export interface FlowDiscussionContext { roomId:string; threadId:string; capturedAt:string; minutesMessageId?:string; background?:string; minutes?:{id:string;author:string;text:string}; messages:{id:string;author:string;text:string}[] }
 export interface ProjectFlow extends FlowRecord { leadMemberId:string; memberIds:string[]; activePlanId?:string; roomId:string; threadId?:string; topic?:string; discussionContext?:FlowDiscussionContext; dispatchMode:'running'|'paused'|'stopping'; status:'planning'|'awaiting_plan'|'active'|'completed'|'cancelled'; blockedReasons:string[]; currentRoundId?:string; waitingForFirstRoundStart?:boolean }

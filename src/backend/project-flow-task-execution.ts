@@ -175,11 +175,12 @@ export async function executeFlowTask(host: FlowTaskExecutionHost, initial: Task
         });
       return;
     }
-    const meetingBackground = acceptedMeetingBackground(
+    const mode = task.mode ?? "collaborative";
+    const meetingBackground = mode === "collaborative" ? acceptedMeetingBackground(
         host.store,
         flow,
         task.memberId,
-      ),
+      ) : undefined,
       op = host.operation(flow, "task", task, session.id);
     let submitted: Submission | undefined;
     try {
@@ -220,6 +221,8 @@ export async function executeFlowTask(host: FlowTaskExecutionHost, initial: Task
               .at(-1)?.findings,
             allowedPaths: task.allowedPaths,
             acceptedMeetingBackground: meetingBackground,
+            executionPolicy: mode === "collaborative" ? undefined :
+              "根据指定输入、任务和验收标准独立得出结论。不要查阅会议记录或其他成员的推导和汇报；指定的上游交付物按任务所需使用。",
             meetingPolicy:
               "会议背景不改变本任务的目标、许可范围或验收标准。task.supplements 是用户明确补充的要求，必须完成并按最新 completionCriteria 逐项提交；这是需求变更，不是复核退回。",
           },
@@ -303,7 +306,7 @@ export async function executeFlowTask(host: FlowTaskExecutionHost, initial: Task
         host.store,
         flow.roomId as RoomId,
         task.memberId,
-        meetingBackground.messages.map((message) => message.id),
+        (meetingBackground?.messages ?? []).map((message) => message.id),
       );
       const submission: Submission = {
         ...host.record(flow.projectId, flow.id),
