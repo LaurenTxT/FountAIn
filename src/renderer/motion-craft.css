@@ -162,7 +162,8 @@
 .room-head {
   border-bottom: none !important;
   background: transparent !important;
-  padding: 4px 20px 0 !important;
+  min-height: 0 !important;
+  padding: 2px 20px !important;
 }
 
 .room-presence {
@@ -197,10 +198,22 @@
   box-shadow: none !important;
 }
 
-.room-messages {
+.room-messages,
+.room-messages-wrap > .room-messages,
+.room-embedded .room-messages {
   background: transparent !important;
-  padding: 20px max(28px, calc(50% - 410px)) 32px !important;
+  padding-top: 18px !important;
+  padding-bottom: 32px !important;
+  padding-left: max(46px, calc(50% - 410px)) !important;
+  padding-right: max(46px, calc(50% - 410px)) !important;
   gap: 22px !important;
+}
+
+.room-line {
+  max-width: 100% !important;
+}
+.room-line.mine {
+  max-width: 82% !important;
 }
 
 /* AI Replies: completely borderless clean prose directly on matte obsidian canvas */
