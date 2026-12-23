@@ -10,28 +10,60 @@ interface NotebookData {
   updatedAt?: number;
 }
 
-/** Renumber all top-level numbered items sequentially (1., 2., 3., ...), preserving nested/indented lines. */
-function renumberTopLevel(text: string): string {
-  const lines = text.split('\n');
+/** Auto-format & sequentially renumber notebook entries (clean spacing, uniform sub-bullets, 1. 2. 3. ...). */
+function formatNotebook(text: string): string {
+  const rawLines = text.replace(/\r\n?/g, '\n').split('\n');
+  const out: string[] = [];
   let n = 0;
-  let hasAnyNumbered = lines.some((l) => /^\d+\.\s/.test(l));
-  return lines
-    .map((line) => {
-      if (!line.trim()) return line;
-      if (/^\s+/.test(line)) return line; // keep indented sub-lines untouched
-      const m = line.match(/^\d+\.\s*(.*)$/);
-      if (m) {
-        n += 1;
-        return `${n}. ${m[1]}`;
+  let blankRun = 0;
+
+  for (const raw of rawLines) {
+    const trimmedRight = raw.replace(/[ \t]+$/, '');
+    if (!trimmedRight.trim()) {
+      if (out.length > 0 && blankRun === 0) {
+        out.push('');
+        blankRun = 1;
       }
-      if (!hasAnyNumbered) {
-        n += 1;
-        return `${n}. ${line}`;
+      continue;
+    }
+    blankRun = 0;
+
+    // Indented sub-items or sub-lines -> normalize bullet style cleanly under parent item
+    if (/^\s+/.test(trimmedRight)) {
+      const subBullet = trimmedRight.match(/^\s*(?:[-*+•·])\s+(.*)$/);
+      if (subBullet) {
+        out.push(`   - ${subBullet[1].trim()}`);
+      } else {
+        out.push(`   ${trimmedRight.trim()}`);
       }
-      return line;
-    })
-    .join('\n');
+      continue;
+    }
+
+    // Top-level bullet or numbered item -> clean sequential "N. ..."
+    const topNum = trimmedRight.match(/^\d+[.)、]\s*(.*)$/);
+    const topBullet = !topNum ? trimmedRight.match(/^(?:[-*+•·])\s+(.*)$/) : null;
+    if (topNum) {
+      n += 1;
+      const body = topNum[1].trim();
+      out.push(body ? `${n}. ${body}` : `${n}. `);
+      continue;
+    }
+    if (topBullet) {
+      n += 1;
+      out.push(`${n}. ${topBullet[1].trim()}`);
+      continue;
+    }
+    // Plain top-level note line -> auto-number cleanly
+    n += 1;
+    out.push(`${n}. ${trimmedRight.trim()}`);
+  }
+
+  // Drop trailing blank lines (keep a clean trailing empty marker if user just hit Enter)
+  while (out.length > 1 && out[out.length - 1] === '') out.pop();
+  return out.join('\n');
 }
+
+const renumberTopLevel = formatNotebook;
 
 /** Find the last top-level item number before a given character offset. */
 function lastNumberBefore(text: string, pos: number): number {
@@ -78,7 +110,16 @@ export function ProjectNotebook({
       .catch(() => {
         if (alive) setLoaded(true);
       });
-    return () => {
+    const handleBlur = () => {
+    if (!content.trim()) return;
+    const formatted = formatNotebook(content);
+    if (formatted !== content) {
+      updateContent(formatted);
+      void flushSave(formatted);
+    }
+  };
+
+  return () => {
       alive = false;
       if (timerRef.current) window.clearTimeout(timerRef.current);
       if (dirtyRef.current) {
@@ -189,6 +230,15 @@ export function ProjectNotebook({
     }
   };
 
+  const handleBlur = () => {
+    if (!content.trim()) return;
+    const formatted = formatNotebook(content);
+    if (formatted !== content) {
+      updateContent(formatted);
+      void flushSave(formatted);
+    }
+  };
+
   return (
     <section className="project-notebook" aria-label="项目共享笔记本">
       <header className="project-notebook-head">
@@ -203,8 +253,8 @@ export function ProjectNotebook({
           <button
             type="button"
             className="icon-button"
-            title="自动整理序号 (1, 2, 3…)"
-            aria-label="自动整理序号"
+            title="一键排版并整理序号"
+            aria-label="一键排版并整理序号"
             onClick={() => {
               const next = renumberTopLevel(content);
               updateContent(next);
@@ -245,6 +295,7 @@ export function ProjectNotebook({
             className="project-notebook-editor"
             value={content}
             onFocus={handleFocus}
+            onBlur={handleBlur}
             onChange={(e) => updateContent(e.target.value)}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
