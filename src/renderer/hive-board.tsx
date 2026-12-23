@@ -686,13 +686,16 @@ function SortableHiveCard({
         {/* Card Body */}
         {data.subagents.length > 0 ? (
           <div className="collab-subagents">
-            {data.subagents.slice(0, 2).map((sub, i) => (
+            {data.subagents.slice(0, 4).map((sub, i) => (
               <div key={sub.id} className={`collab-sub-row tone-${sub.tone}`}>
                 <i className="collab-sub-dot" aria-hidden="true" />
-                <span className="collab-sub-title">{data.subagents.length > 1 ? `#${i + 1} ` : ''}{sub.title}</span>
+                <span className="collab-sub-title">{data.subagents.length > 1 ? `子 Agent #${i + 1} · ` : ''}{sub.title}</span>
                 <span className="collab-sub-act">{sub.action}</span>
               </div>
             ))}
+            {data.subagents.length > 4 && (
+              <div className="collab-sub-more">+{data.subagents.length - 4} 个子 Agent 运行中</div>
+            )}
           </div>
         ) : (
           <div className={`collab-idle-body state-${data.state}`}>

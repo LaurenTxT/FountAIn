@@ -900,7 +900,15 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
           flowNextStep: Boolean(dock && ((fresh && !picking) || nextStep)),
           empty: <div className="room-empty project-room-empty"><div className="room-empty-team">{people.map(member => <Avatar key={member.id} member={member} size={48} />)}</div><h2>这次想一起做什么？</h2><p>先在这里说说目标、范围和要求，大家会一起讨论。讨论清楚后，在输入框上方选负责人起草方案。</p></div> }} />
       {(boardOpen||activeDocument)&&panelWidth.separator}
-      {activeDocument?<ProjectDocument selection={activeDocument} invoke={invoke} onClose={()=>setDocument(undefined)}/>:!boardOpen?<aside className="project-side-rail" aria-label="看板已收起"><button type="button" className="icon-button" aria-label="展开看板" title="展开看板" onClick={()=>toggleBoard(true)}><PanelRightOpen size={16}/></button><button type="button" className="project-side-rail-label" onClick={()=>toggleBoard(true)}>看板</button>{data.overview.needsUser>0&&<span className="project-side-rail-count" title={`${data.overview.needsUser} 项待你决定`}>{data.overview.needsUser}</span>}</aside>:
+      {activeDocument?<ProjectDocument selection={activeDocument} invoke={invoke} onClose={()=>setDocument(undefined)}/>:!boardOpen?(() => {
+        const liveSubagents = snapshot.runs.filter(r => r.projectId === project.id && ['running', 'queued'].includes(r.status)).length;
+        return <aside className="project-side-rail" aria-label="工作区已收起">
+          <button type="button" className="icon-button" aria-label="展开工作区" title="展开工作区 (Ctrl+B)" onClick={()=>toggleBoard(true)}><PanelRightOpen size={16}/></button>
+          {liveSubagents > 0 && <button type="button" className="project-side-rail-live" title={`${liveSubagents} 个子 Agent 运行中，点击展开查看`} onClick={()=>{setBoardView('work');toggleBoard(true);}}><i aria-hidden="true" />{liveSubagents}</button>}
+          <button type="button" className="icon-button" aria-label="挂新分叉子 Agent" title="挂新分叉子 Agent" onClick={()=>setBranchModal({ memberId: people.find(ready)?.id || people[0]?.id || '', name: `branch_${Date.now().toString(36).slice(-4)}`, goal: '' })}><GitBranch size={14}/></button>
+          {data.overview.needsUser>0&&<span className="project-side-rail-count" title={`${data.overview.needsUser} 项待你决定`}>{data.overview.needsUser}</span>}
+        </aside>;
+      })():
       <div className="project-side">
         <div className="project-side-bar">
           <AnimatedTabs
