@@ -319,7 +319,8 @@ export class AcpAdapter implements Adapter {
           this.sessionId = nativeId; resumed = true;
         } catch (error) {
           this.sessionId = undefined;
-          if (!context.freshInput || !context.session.roomThreadId || context.run.flowOperationId) throw new Error(this.name + ' 未能恢复原会话，任务尚未发送；没有新建上下文继续执行。原因：' + String(redact((error as Error).message)));
+          const canAutoRebuild = Boolean(context.freshInput && context.session.roomThreadId) || context.conversation === 'desk' || context.conversation === 'room';
+          if (!canAutoRebuild || context.run.flowOperationId) throw new Error(this.name + ' 未能恢复原会话，任务尚未发送；没有新建上下文继续执行。原因：' + String(redact((error as Error).message)));
           context.emit('warning', this.name + ' 未恢复原生对话，本次使用应用记录重建聊天室上下文：' + String(redact((error as Error).message)), { restoration: 'rebuilt' }, 'lossy');
         } finally { this.replaying = false; }
       }
