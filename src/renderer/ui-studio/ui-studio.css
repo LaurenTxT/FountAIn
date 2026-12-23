@@ -165,7 +165,7 @@
 
 
 /* Global Obsidian Glass Select & Unified Toolbar Control Pills */
-select {
+select:not(.member-select) {
   appearance: none;
   -webkit-appearance: none;
   background-color: rgba(18, 21, 31, 0.92);
@@ -184,11 +184,11 @@ select {
   background-size: 12px;
   transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
-select:hover:not(:disabled) {
+select:not(.member-select):hover:not(:disabled) {
   border-color: rgba(129, 140, 248, 0.45);
   background-color: rgba(24, 28, 42, 0.96);
 }
-select:focus-visible {
+select:not(.member-select):focus-visible {
   border-color: rgba(129, 140, 248, 0.72);
   box-shadow: 0 0 0 2px rgba(109, 124, 255, 0.22);
 }
@@ -206,7 +206,7 @@ select option {
   align-items: center;
   gap: 5px;
   height: 28px;
-  padding: 0 4px 0 9px;
+  padding: 0 6px 0 9px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(18, 21, 31, 0.85) 100%);
@@ -221,8 +221,7 @@ select option {
   color: #818cf8;
   flex-shrink: 0;
 }
-.project-control-pill select,
-.project-control-pill .member-select-trigger {
+.project-control-pill select:not(.member-select) {
   border: none !important;
   background-color: transparent !important;
   box-shadow: none !important;
@@ -233,8 +232,25 @@ select option {
   color: var(--ink, #f3f5fa);
 }
 .project-control-pill .member-select {
-  border: none;
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-inline-size: 0;
+  height: 26px;
+  padding: 0 4px 0 2px;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 11.5px;
+  color: var(--ink, #f3f5fa);
+  cursor: pointer;
+}
+.project-control-pill .member-select::picker-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-3, #9aa4ba);
+  font-size: 9px;
+  opacity: 0.72;
 }
 
 
