@@ -1152,7 +1152,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               <AttachmentList items={message.attachments} invoke={invoke} align="end" />
               <div className="room-message-actions">
                 <Reactions message={message} name={authorName} userAvatar={profile.avatar} />
-                <span className="room-tools">{!historyOnly && !archived && !personal && snapshot.backendReady && <button type="button" className="link-button room-reply-button" aria-label="撤回并重新编辑" onClick={() => void recallMessage(message, true)}>撤回并编辑</button>}{moreButton(message, false)}</span>
+                <span className="room-tools">{!historyOnly && !archived && !personal && snapshot.backendReady && <button type="button" className="icon-button room-action-ico" aria-label="撤回并重新编辑" title="撤回并重新编辑" onClick={() => void recallMessage(message, true)}><RotateCcw size={13} /></button>}{moreButton(message, false)}</span>
               </div>
               {personal?.messageActions?.(message,messages)}
             </div>
@@ -1329,7 +1329,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             })()}
             <div className="room-message-actions">
               <Reactions message={message} name={authorName} userAvatar={profile.avatar} onToggle={reactable ? emoji => void react(message, emoji) : undefined} />
-              {message.status !== 'speaking' && <span className="room-tools">{canReply && <button type="button" className="link-button room-reply-button" aria-label={`回复 ${name(message)} 的消息`} onClick={() => replyToMessage(message)}>回复这条</button>}{moreButton(message, canReply)}</span>}
+              {message.status !== 'speaking' && <span className="room-tools">{text && <button type="button" className="icon-button room-action-ico" aria-label="复制文字" title="复制文字" onClick={() => void copyText(text)}><Copy size={13} /></button>}{canReply && <button type="button" className="icon-button room-action-ico" aria-label={`回复 ${name(message)} 的消息`} title="回复这条" onClick={() => replyToMessage(message)}><Reply size={14} /></button>}{moreButton(message, canReply)}</span>}
             </div>
             {personal?.messageActions?.(message,messages)}
           </div>

@@ -250,14 +250,43 @@
   font-weight: 420;
 }
 
-/* Hide per-message action links until hovered for pure editorial calm */
+/* Always-visible subtle monochrome icon footer bar (matches Image 2 Antigravity style) */
 .room-message-actions {
-  opacity: 0;
+  opacity: 0.72 !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  margin-top: 6px !important;
   transition: opacity 0.16s ease;
+}
+.room-line.mine .room-message-actions {
+  justify-content: flex-end !important;
 }
 .room-line:hover .room-message-actions,
 .room-message-actions:focus-within {
-  opacity: 0.85;
+  opacity: 1 !important;
+}
+.room-tools,
+.reaction-add {
+  opacity: 1 !important;
+}
+.room-action-ico,
+.room-tools .icon-button,
+.reaction-add {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 7px !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--ink-3, #8b93a7) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.room-action-ico:hover,
+.room-tools .icon-button:hover,
+.reaction-add:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: var(--ink, #eef0f6) !important;
 }
 
 .room-message.speaking .room-bubble {
