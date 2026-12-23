@@ -192,10 +192,9 @@ export function ProjectNotebook({
   return (
     <section className="project-notebook" aria-label="项目共享笔记本">
       <header className="project-notebook-head">
-        <div className="project-notebook-title">
+        <div className="project-notebook-title" title={relativePath}>
           <NotebookPen size={14} />
           <strong>笔记本</strong>
-          <code title={`保存位置：${relativePath}（本项目所有 AI 成员实时可见）`}>{relativePath}</code>
         </div>
         <div className="project-notebook-actions">
           <span className={`project-notebook-status ${saving ? 'saving' : ''}`}>
