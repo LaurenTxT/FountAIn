@@ -355,6 +355,38 @@ function renderInlineCode(code: string, keyPrefix: string, onDocument?: Document
   return <code key={keyPrefix}>{parts}</code>;
 }
 
+const MENTION_COLORS: Record<string, string> = {
+  claude: '#d9692f', claudia: '#d9692f',
+  chatgpt: '#7b6fd6', codex: '#7b6fd6', gpt: '#7b6fd6',
+  deepseek: '#3c66d9', ds: '#3c66d9',
+  gemini: '#a35bdb',
+  qwen: '#4f6fd6',
+  kimi: '#5f6bc0',
+  glm: '#64748b',
+  grok: '#b5563c',
+  minimax: '#df6b62',
+  全体: '#818cf8', all: '#818cf8',
+};
+const MENTION_RE = /(?<![A-Za-z0-9._%+-])[@＠](DeepSeek|ChatGPT|Claudia|Claude|Gemini|MiniMax|Codex|Qwen|Kimi|Grok|GLM|GPT|DS|全体|all)(?![A-Za-z0-9_])/gi;
+
+export function highlightMentions(segment: string, keyPrefix: string): ReactNode[] {
+  if (!segment.includes('@') && !segment.includes('＠')) return [segment];
+  const re = new RegExp(MENTION_RE.source, 'gi');
+  const out: ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let k = 0;
+  while ((m = re.exec(segment))) {
+    if (m.index > last) out.push(segment.slice(last, m.index));
+    const color = MENTION_COLORS[m[1].toLowerCase()] ?? '#818cf8';
+    out.push(<span key={`${keyPrefix}-at-${k++}`} className="md-mention" style={{ '--mention-color': color } as Record<string, string>}>{m[0]}</span>);
+    last = re.lastIndex;
+  }
+  if (!out.length) return [segment];
+  if (last < segment.length) out.push(segment.slice(last));
+  return out;
+}
+
 const MATH_GLYPH = '[∈∉⊆⊂⊇⊃∪∩∅Ø∀∃¬∧∨≤≥≠≈≡⇒⇐⇔→←↔×÷±∞∂∇∑∏√∘∣α-ωΑ-Ω]';
 const MATH_ATOM = `[A-Za-z0-9_{}()\\[\\]|*+^'<>·=\\-]|${MATH_GLYPH}`;
 const BARE_UNICODE_MATH = new RegExp(
@@ -434,7 +466,9 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink): Reac
   }
   if (last < text.length) nodes.push(text.slice(last));
   return nodes.flatMap<ReactNode>((node, index) => typeof node === 'string' ? node.replace(PROSE_LONG_ARROW, (_, command: string) => LATEX_SYMBOLS[command]).split('\n').flatMap((part, line) => {
-    const highlighted = highlightBareMath(part, `${key}-t-${index}-${line}`);
+    const highlighted = highlightMentions(part, `${key}-m-${index}-${line}`).flatMap((piece, pi) =>
+      typeof piece === 'string' ? highlightBareMath(piece, `${key}-t-${index}-${line}-${pi}`) : [piece],
+    );
     return line ? [<br key={`${key}-br-${index}-${line}`} />, ...highlighted] : highlighted;
   }) : [node]);
 }

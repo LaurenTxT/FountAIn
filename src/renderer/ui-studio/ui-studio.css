@@ -621,3 +621,18 @@ select option {
 .markdown ol > li::marker {
   font-variant-numeric: tabular-nums;
 }
+
+.md-mention {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  margin: 0 1px;
+  border-radius: 5px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--mention-color, #818cf8) 76%, #ffffff);
+  background: color-mix(in srgb, var(--mention-color, #818cf8) 14%, transparent);
+}
+:root[data-theme="light"] .md-mention {
+  color: color-mix(in srgb, var(--mention-color, #4f46e5) 85%, #000000);
+  background: color-mix(in srgb, var(--mention-color, #4f46e5) 11%, transparent);
+}

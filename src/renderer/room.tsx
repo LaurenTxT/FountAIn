@@ -15,7 +15,7 @@ import { isSendKey } from './composer-keys';
 import { RoomBackdrop } from './room-backdrop';
 import { projectRelayRequest } from '../shared/project-relay';
 import { MessageScrollRail } from './message-rail';
-import { Markdown } from './Markdown';
+import { Markdown, highlightMentions } from './Markdown';
 import { Avatar, Portrait, UserAvatar, useTeam, type TeamMember } from './members';
 import { copyText, runnable, time, type Invoke } from './ui';
 import { NewTopicDialog, SummaryNote, TopicPanel, useSummarizer } from './topics';
@@ -1184,7 +1184,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                   .trim();
                 return `${name(quoted)}：${clean.slice(0, 72)}${clean.length > 72 ? '…' : ''}`;
               })() : '较早消息'}</div>}
-              <div className="room-bubble" onContextMenu={event => openMessageMenu(event, messageMenu(message, false))}>{message.text}</div>
+              <div className="room-bubble" onContextMenu={event => openMessageMenu(event, messageMenu(message, false))}>{highlightMentions(message.text, `u-${message.id}`)}</div>
               <AttachmentList items={message.attachments} invoke={invoke} align="end" />
               <div className="room-message-actions">
                 <Reactions message={message} name={authorName} userAvatar={profile.avatar} />
