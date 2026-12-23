@@ -1,8 +1,9 @@
-/* ───────────────────────────────────────────────────────────────────────────
- * Motion Craft — Aceternity UI / Motion Primitives / React Bits / Cult UI
- * inspired micro-interactions, luminous AI thinking orb, border beams,
- * text shimmer, and tactile spring press physics. Pure GPU-composited CSS.
- * ─────────────────────────────────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════════════
+ * FountAIn Obsidian Workbench — Apple / Linear / Raycast Design Overhaul
+ * Synthesizing Taste, UI UX Pro Max, Impeccable, Emil Kowalski Motion Craft,
+ * Aceternity UI, Motion Primitives, React Bits, Cult UI & Animate UI.
+ * Pure GPU-composited CSS — zero runtime bloat, 60fps across Electron.
+ * ═══════════════════════════════════════════════════════════════════════════ */
 
 @property --mc-beam-angle {
   syntax: '<angle>';
@@ -19,7 +20,7 @@
 }
 
 @keyframes mc-orb-breathe {
-  0%, 100% { transform: scale(0.92); opacity: 0.82; }
+  0%, 100% { transform: scale(0.92); opacity: 0.84; }
   50% { transform: scale(1.08); opacity: 1; }
 }
 
@@ -33,13 +34,220 @@
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* ─── 1. AI Thinking Luminous Orb + Text Shimmer (Motion Primitives / React Bits) ─── */
+@keyframes mc-modal-spring {
+  0% { opacity: 0; transform: translateY(10px) scale(0.975); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ─── Global Razor-Thin Apple Scrollbars & Typography Polish ─── */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink-3) 26%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--ink-3) 48%, transparent);
+}
+
+/* Window Title Bar (Obsidian Glass Chrome) */
+.app-titlebar {
+  background: color-mix(in srgb, var(--bg-deep) 86%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.app-win-btn {
+  border-radius: 6px;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.app-win-btn:active { transform: scale(0.92); }
+
+/* ─── REGION 2: Left Sidebar, Navigation & Team Roster (Linear Obsidian Rail) ─── */
+.sidebar {
+  background:
+    radial-gradient(120% 240px at 50% 0%, color-mix(in srgb, var(--lamp) 5%, transparent), transparent 72%),
+    linear-gradient(180deg, var(--bg-deep) 0%, color-mix(in srgb, var(--bg) 96%, var(--bg-deep)) 100%);
+  border-right: 1px solid var(--line);
+}
+
+.brand {
+  border: 1px solid transparent;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.brand:hover {
+  background: color-mix(in srgb, var(--ink) 4.5%, transparent);
+  border-color: var(--line);
+}
+.brand-text strong {
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  background: linear-gradient(125deg, var(--ink) 35%, color-mix(in srgb, var(--lamp) 55%, var(--ink)) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.sidebar-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: color-mix(in srgb, var(--ink-3) 85%, transparent);
+}
+
+.roster-with-desk,
+.room-entry,
+.attention-entry,
+.project-list .list-row,
+.report-row {
+  border: 1px solid transparent;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.18s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.roster-with-desk:hover,
+.room-entry:hover,
+.attention-entry:hover,
+.project-list .list-row:hover,
+.report-row:hover {
+  background: color-mix(in srgb, var(--ink) 4.5%, transparent);
+  border-color: color-mix(in srgb, var(--line) 80%, transparent);
+}
+
+.roster-with-desk:hover,
+.roster-with-desk:has(.roster-row.open) {
+  background: color-mix(in srgb, var(--m, var(--lamp)) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--m, var(--lamp)) 22%, var(--line));
+}
+
+.roster-with-desk.selected,
+.room-entry.selected,
+.attention-entry[aria-expanded="true"],
+.project-list .list-row.selected,
+.report-row.selected {
+  background: color-mix(in srgb, var(--surface-2) 88%, var(--surface));
+  border-color: color-mix(in srgb, var(--m, var(--lamp)) 26%, var(--line));
+  box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.roster-with-desk.selected::before,
+.room-entry.selected::before,
+.project-list .list-row.selected::before,
+.report-row.selected::before {
+  width: 2.5px;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--m, var(--lamp)) 75%, transparent);
+}
+
+.sidebar-footer {
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg-deep) 70%, transparent);
+}
+
+/* ─── REGION 3: Welcome Home Hero & Team Stage (Apple / Raycast Spotlight) ─── */
+.studio-welcome {
+  background:
+    radial-gradient(640px 320px at 50% 18%, color-mix(in srgb, var(--lamp) 9%, transparent), transparent 72%),
+    var(--bg);
+}
+
+.welcome-greeting-title {
+  letter-spacing: -0.02em;
+  background: linear-gradient(180deg, var(--ink) 25%, color-mix(in srgb, var(--ink-2) 82%, var(--lamp)) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.welcome-greeting-logo {
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--lamp) 45%, transparent));
+}
+
+.team-stage .stage-card,
+.studio-welcome .stage-card {
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--m, var(--lamp)) 9%, transparent), transparent 68%),
+    color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    box-shadow 0.24s ease,
+    background 0.22s ease;
+}
+
+.team-stage .stage-card:hover,
+.studio-welcome .stage-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--m, var(--lamp)) 42%, var(--line-strong));
+  box-shadow:
+    0 16px 36px -14px rgba(0, 0, 0, 0.65),
+    0 0 0 1px color-mix(in srgb, var(--m, var(--lamp)) 18%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* ─── REGION 4: Chat Room, Message Cards, Code Blocks & Floating Composer ─── */
+.room-top {
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(20px) saturate(1.2);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 8px 24px -18px rgba(0, 0, 0, 0.55);
+}
+
+.room-line:not(.mine) .room-bubble {
+  background:
+    radial-gradient(280px 80px at 0% 0%, color-mix(in srgb, var(--m, var(--lamp)) 6%, transparent), transparent 72%),
+    color-mix(in srgb, var(--surface) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--m, var(--lamp)) 22%, var(--line));
+  box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  transition: border-color 0.2s ease, box-shadow 0.22s ease;
+}
+
+.room-line:not(.mine) .room-bubble:hover {
+  border-color: color-mix(in srgb, var(--m, var(--lamp)) 34%, var(--line-strong));
+}
+
+.room-line.mine .room-bubble {
+  background: linear-gradient(135deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 90%, var(--lamp)) 100%);
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.room-message.speaking .room-bubble {
+  border-color: color-mix(in srgb, var(--m, var(--accent)) 45%, var(--line-strong));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--m, var(--accent)) 22%, transparent),
+    0 12px 30px -14px color-mix(in srgb, var(--m, var(--accent)) 42%, rgba(0, 0, 0, 0.6)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Crisp macOS / Linear Code Blocks inside Markdown */
+.md-code {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--bg-deep) 88%, var(--sunken));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+}
+.md-code-bar {
+  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
+  border-bottom: 1px solid var(--line);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+
+/* AI Thinking Luminous Orb + Text Shimmer (Motion Primitives / React Bits) */
 .room-thinking {
   position: relative;
   overflow: hidden;
-  border-color: color-mix(in srgb, var(--m, var(--accent)) 28%, var(--line));
+  border-radius: 12px;
+  border-color: color-mix(in srgb, var(--m, var(--accent)) 30%, var(--line));
   background:
-    radial-gradient(90% 140% at 0% 50%, color-mix(in srgb, var(--m, var(--accent)) 10%, transparent), transparent 65%),
+    radial-gradient(90% 140% at 0% 50%, color-mix(in srgb, var(--m, var(--accent)) 11%, transparent), transparent 65%),
     color-mix(in srgb, var(--surface-2) 86%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
@@ -57,7 +265,7 @@
     color-mix(in srgb, var(--m, var(--accent)) 80%, #fff),
     transparent
   );
-  opacity: 0.7;
+  opacity: 0.72;
   pointer-events: none;
 }
 
@@ -73,8 +281,8 @@
     var(--m, var(--accent)) 100%
   ) !important;
   box-shadow:
-    0 0 10px color-mix(in srgb, var(--m, var(--accent)) 70%, transparent),
-    0 0 2px color-mix(in srgb, var(--m, var(--accent)) 90%, #fff);
+    0 0 10px color-mix(in srgb, var(--m, var(--accent)) 72%, transparent),
+    0 0 2px color-mix(in srgb, var(--m, var(--accent)) 92%, #fff);
   animation: mc-orb-breathe 1.8s ease-in-out infinite !important;
 }
 
@@ -86,7 +294,7 @@
   background: conic-gradient(
     from 0deg,
     transparent 0deg,
-    color-mix(in srgb, var(--m, var(--accent)) 85%, #fff) 95deg,
+    color-mix(in srgb, var(--m, var(--accent)) 88%, #fff) 95deg,
     transparent 200deg
   );
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
@@ -94,9 +302,7 @@
   animation: mc-orb-spin 1.15s linear infinite;
 }
 
-.room-thinking-dot.tone-warn {
-  --m: var(--warn, #f5b942);
-}
+.room-thinking-dot.tone-warn { --m: var(--warn, #f5b942); }
 
 .room-thinking-phase {
   background: linear-gradient(
@@ -113,19 +319,51 @@
   font-weight: 600;
 }
 
-/* ─── 2. Aceternity UI Glowing Border Beam on Working / Focused Cards ─── */
+/* Floating Raycast/Linear Command Composer Capsule */
 .composer {
-  transition: border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-              background 0.22s ease;
+  border-radius: 16px;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 26px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition:
+    border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.22s ease;
 }
 
 .composer:focus-within {
-  border-color: color-mix(in srgb, var(--accent, #7c8cff) 52%, var(--line-strong));
+  border-color: color-mix(in srgb, var(--accent, #6d7cff) 55%, var(--line-strong));
+  background: color-mix(in srgb, var(--surface) 98%, transparent);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent, #7c8cff) 24%, transparent),
-    0 10px 30px -14px color-mix(in srgb, var(--accent, #7c8cff) 34%, rgba(0, 0, 0, 0.45)),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    0 0 0 1px color-mix(in srgb, var(--accent, #6d7cff) 24%, transparent),
+    0 14px 36px -16px color-mix(in srgb, var(--accent, #6d7cff) 38%, rgba(0, 0, 0, 0.6)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* ─── REGION 5: Right Workbench, HiveBoard, Modals & Drawers ─── */
+.meeting,
+.board,
+.project-progress {
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.collab-card {
+  box-shadow: 0 4px 16px -8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    box-shadow 0.22s ease;
+}
+
+.collab-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--card-color, var(--accent)) 45%, var(--line-strong));
+  box-shadow:
+    0 12px 28px -12px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .collab-card.state-working,
@@ -142,8 +380,8 @@
   background: conic-gradient(
     from var(--mc-beam-angle),
     transparent 0deg,
-    transparent 250deg,
-    color-mix(in srgb, var(--card-color, var(--accent)) 85%, #fff) 315deg,
+    transparent 245deg,
+    color-mix(in srgb, var(--card-color, var(--accent)) 90%, #fff) 315deg,
     transparent 360deg
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -151,20 +389,11 @@
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
   pointer-events: none;
-  animation: mc-beam-rotate 3.4s linear infinite;
+  animation: mc-beam-rotate 3.2s linear infinite;
   z-index: 3;
 }
 
-/* Living breathing rim on actively streaming AI bubble */
-.room-message.speaking .room-bubble {
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--m, var(--accent)) 28%, transparent),
-    0 8px 26px -14px color-mix(in srgb, var(--m, var(--accent)) 40%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  transition: box-shadow 0.3s ease;
-}
-
-/* ─── 3. Cult UI / Animate UI Tactile Spring Buttons & Specular Rim ─── */
+/* Tactile Spring Buttons, Pills & Segmented Controls (Cult UI / Animate UI) */
 .send-button,
 .button.primary,
 .button.secondary,
@@ -186,7 +415,7 @@
   overflow: hidden;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 4px 12px -4px color-mix(in srgb, var(--m, var(--accent)) 55%, rgba(0, 0, 0, 0.35));
+    0 4px 12px -4px color-mix(in srgb, var(--m, var(--accent)) 55%, rgba(0, 0, 0, 0.4));
 }
 
 .send-button:hover:not(:disabled),
@@ -194,7 +423,13 @@
   transform: translateY(-1px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 8px 20px -6px color-mix(in srgb, var(--m, var(--accent)) 72%, rgba(0, 0, 0, 0.4));
+    0 8px 22px -6px color-mix(in srgb, var(--m, var(--accent)) 75%, rgba(0, 0, 0, 0.45));
+}
+
+.button.secondary:hover:not(:disabled),
+.composer-tool:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 7%, var(--surface-2));
+  border-color: var(--line-strong);
 }
 
 .send-button:active:not(:disabled),
@@ -206,30 +441,82 @@
   transform: scale(0.95);
 }
 
-/* ─── 4. Refined Segmented Pill, File-Changed Bar & Frosted Toast ─── */
 .segmented {
-  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--sunken) 92%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
 }
 
 .segmented button.selected {
+  background: color-mix(in srgb, var(--surface-2) 94%, var(--surface));
   box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 1px 4px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
+/* File-Changed Diff Bar & Collapsible Execution Trace */
 .ag-msg-changes {
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
   transition: border-color 0.18s ease, box-shadow 0.2s ease, background 0.18s ease;
 }
-
 .ag-msg-changes:hover {
-  border-color: color-mix(in srgb, var(--accent, #7c8cff) 34%, var(--line-strong));
-  box-shadow: 0 4px 16px -10px rgba(0, 0, 0, 0.4);
+  border-color: color-mix(in srgb, var(--accent, #6d7cff) 38%, var(--line-strong));
+  box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.5);
+}
+
+/* Modals, Popovers, Context Menus & Side-Thread Drawer (Deep Frosted Glass) */
+.modal-backdrop {
+  backdrop-filter: blur(8px) saturate(1.1);
+}
+
+.modal,
+.teammate-card,
+.context-menu,
+.side-thread-drawer {
+  border: 1px solid var(--line-strong) !important;
+  background: color-mix(in srgb, var(--surface) 92%, transparent) !important;
+  backdrop-filter: blur(22px) saturate(1.25);
+  box-shadow: var(--shadow-lg) !important;
+  animation: mc-modal-spring 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .toast {
-  backdrop-filter: blur(12px);
+  border: 1px solid var(--line-strong);
+  backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow: var(--shadow);
   animation: mc-toast-spring 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Light-Mode Adaptation (Keep Light Theme Equally Crisp & Airy) */
+:root[data-theme="light"] .composer {
+  box-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+:root[data-theme="light"] .room-line:not(.mine) .room-bubble {
+  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.09);
+}
+:root[data-theme="light"] .segmented {
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+:root[data-theme="light"] .segmented button.selected {
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .composer {
+    box-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  :root:not([data-theme="dark"]) .room-line:not(.mine) .room-bubble {
+    box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.09);
+  }
+  :root:not([data-theme="dark"]) .segmented {
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+  :root:not([data-theme="dark"]) .segmented button.selected {
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -237,6 +524,10 @@
   .room-thinking-dot::after,
   .room-thinking-phase,
   .collab-card.state-working::after,
+  .modal,
+  .teammate-card,
+  .context-menu,
+  .side-thread-drawer,
   .toast {
     animation: none !important;
   }
