@@ -614,3 +614,10 @@ select option {
   background: rgba(99, 102, 241, 0.16);
   color: #c7d2fe;
 }
+
+.markdown ol {
+  padding-left: 26px !important;
+}
+.markdown ol > li::marker {
+  font-variant-numeric: tabular-nums;
+}

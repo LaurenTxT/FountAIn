@@ -380,7 +380,7 @@ function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
   return out.length ? out : [segment];
 }
 
-const INLINE = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
+const INLINE = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|(?<![A-Za-z0-9ΣΩΓΔε∅Ø)\]}])\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
 type DocumentLink = (target: string) => void;
 export function inline(text: string, key = 'i', onDocument?: DocumentLink): ReactNode[] {
   // A fresh pattern per call: nested emphasis recurses, and a shared global regex would lose its place.
