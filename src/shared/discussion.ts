@@ -56,10 +56,37 @@ export function detectDelegatedClose(
   return { leadId, deliverable, label, stage: 'lead_open' };
 }
 
+export interface MainObjective {
+  text: string;
+  messageId: string;
+  setAt: string;
+}
+
+const SHORT_ACK_TOKEN = '(?:好[的呀啊]?|可以|行|嗯+|ok|okay|yes|继续|开始|同意|确认|没问题|收到|明白|对|是的|赞成)';
+const SHORT_ACK_RE = new RegExp(`^${SHORT_ACK_TOKEN}(?:[\\s,，、。!！]*${SHORT_ACK_TOKEN})*[!！。.~～]*$`, 'i');
+
+/** Keep the user's primary discussion objective anchored across turns.
+ *  Short confirmations (e.g. "好的", "继续") preserve the existing main objective instead of overwriting it. */
+export function nextMainObjective(
+  current: MainObjective | undefined,
+  text: string,
+  messageId: string,
+  at: string,
+): MainObjective | undefined {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return current;
+  const withoutMentions = cleaned.replace(/[@＠][^\s@＠]+/g, '').trim();
+  if (current && (!withoutMentions || SHORT_ACK_RE.test(withoutMentions))) {
+    return current;
+  }
+  return { text: cleaned.slice(0, 600), messageId, setAt: at };
+}
+
 export interface RoomDiscussion {
   id: string; members: string[]; phase: DiscussionPhase; revision: number; style?: DiscussionStyle;
   seen: Record<string, number>; lastSpoke: Record<string, number>; priority: string[]; handoff?: string; handoffFromMessageId?: string;
   passed?: string[]; relevant?: string[];
+  mainObjective?: MainObjective;
   meetingRound?:{messageId:string;pending:string[];mentionedOnly:boolean;handSelection?:boolean;waitAfterRound?:boolean;supplemented?:string[];handoffTargets?:string[];delegatedClose?:DelegatedClose};meetingCursor?:string;stoppedMembers?:string[];
   /** Isolate unsuccessful members across rounds. Only an explicit resume retries them. */
   skippedMembers?:Record<string,{reason:string;runId?:string;unknown?:boolean;limited?:boolean}>;

@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { detectDelegatedClose } from '../src/shared/discussion';
+import { detectDelegatedClose, nextMainObjective } from '../src/shared/discussion';
+
+test('nextMainObjective anchors substantive goal and preserves it across short acknowledgements', () => {
+  const first = nextMainObjective(undefined, '告诉我 COS205 期末怎么复习，别直接帮我解题', 'm1', '2026-12-23T05:00:00Z');
+  assert.equal(first?.text, '告诉我 COS205 期末怎么复习，别直接帮我解题');
+  const kept = nextMainObjective(first, '好的，继续', 'm2', '2026-12-23T05:01:00Z');
+  assert.equal(kept?.text, first?.text);
+  const keptMention = nextMainObjective(first, '@Claude 可以', 'm3', '2026-12-23T05:02:00Z');
+  assert.equal(keptMention?.text, first?.text);
+  const updated = nextMainObjective(first, '换个方向，帮我规划下周的时间安排', 'm4', '2026-12-23T05:03:00Z');
+  assert.equal(updated?.text, '换个方向，帮我规划下周的时间安排');
+});
 
 test('detectDelegatedClose matches delegated plan drafting across any single member', () => {
   const res = detectDelegatedClose(
