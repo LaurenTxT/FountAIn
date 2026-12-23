@@ -297,6 +297,11 @@
 .room-message-actions .reaction-add-wrap {
   position: relative !important;
 }
+.room-message-actions .reaction-picker {
+  max-width: none !important;
+  width: max-content !important;
+  flex-wrap: nowrap !important;
+}
 .room-line:not(.mine) .room-message-actions .reaction-picker {
   left: 0 !important;
   right: auto !important;
