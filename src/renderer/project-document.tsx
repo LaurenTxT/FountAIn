@@ -56,8 +56,10 @@ function DocumentExplorer({ projectId, invoke, active, onOpen }: { projectId: st
   }, [invoke, projectId]);
   useEffect(() => { alive.current = true; void load(''); return () => { alive.current = false; }; }, [load]);
   useEffect(() => {
-    if (!active || /^(?:[a-z]:|\/)/i.test(active)) return;
-    const parts = documentKey(active).split('/').slice(0, -1);
+    if (!active) return;
+    const key = documentKey(active);
+    if (/^(?:[a-z]:|\/)/i.test(key) || /(?:^|\/)\.\.(?:\/|$)/.test(key)) return;
+    const parts = key.split('/').slice(0, -1);
     const parents = parts.map((_, index) => parts.slice(0, index + 1).join('/'));
     if (!parents.length) return;
     setExpanded(old => new Set([...old, ...parents]));
@@ -96,7 +98,9 @@ function DocumentEditor({ doc, projectId, invoke, dispatch, save, reload }: { do
     try { await invoke('project.openPath', { projectId, relativePath: preview.relativePath, mode }); }
     catch (error) { dispatch({ type: 'error', id: doc.id, error: (error as Error).message }); }
   }
-  return <div className="doc-editor-pane"><div className="doc-editor-toolbar"><span className="doc-rel-path" title={preview?.relativePath ?? doc.target}>{preview?.relativePath ?? doc.target}</span>
+  const rawRel = preview?.relativePath ?? doc.target;
+  const displayRel = /^(?:[a-z]:|\/)/i.test(rawRel) ? fileName(rawRel) : rawRel;
+  return <div className="doc-editor-pane"><div className="doc-editor-toolbar"><span className="doc-rel-path" title={rawRel}>{displayRel}</span>
     {editable && (doc.editing ? <><button className="button small secondary" disabled={doc.saving || !documentDirty(doc)} title="保存 (Ctrl+S)" onClick={() => save(doc.id)}>{doc.saving ? <LoaderCircle size={13} className="spin" /> : <Save size={13} />}保存</button><button className="button small quiet" onClick={() => dispatch({ type: 'edit', id: doc.id, editing: false })}>预览</button></> : <button className="button small secondary" onClick={() => dispatch({ type: 'edit', id: doc.id, editing: true })}><Pencil size={13} />编辑</button>)}
     <button className="icon-button" aria-label="重新读取文件" title="重新读取磁盘上的文件" disabled={doc.saving} onClick={() => reload(doc.id)}><RefreshCw size={13} /></button>
     {preview && <button className="icon-button" aria-label="打开文件位置" title="打开文件位置" onClick={() => void open('reveal')}><FolderOpen size={14} /></button>}{preview?.openable && <button className="button small quiet" onClick={() => void open('open')}>外部打开</button>}
