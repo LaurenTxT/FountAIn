@@ -12,21 +12,7 @@
 }
 
 .tarot-aura {
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  width: min(780px, 86%);
-  height: 320px;
-  transform: translate(-50%, -50%);
-  border-radius: 999px;
-  background: radial-gradient(
-    ellipse at center,
-    color-mix(in srgb, var(--aura-color, var(--accent)) 22%, transparent) 0%,
-    transparent 68%
-  );
-  filter: blur(28px);
-  pointer-events: none;
-  transition: background 0.5s ease;
+  display: none;
 }
 
 .tarot-viewport {

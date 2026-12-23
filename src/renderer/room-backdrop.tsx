@@ -197,16 +197,6 @@ export function RoomBackdrop() {
         if (rp.radius > rp.maxRadius) ripples.splice(i, 1);
       }
 
-      // Soft ambient fountain glow under pointer
-      if (pointerFade > 0.01 && !reducedMotion) {
-        const g = ctx.createRadialGradient(smoothX, smoothY, 0, smoothX, smoothY, 225);
-        g.addColorStop(0, isLight ? `rgba(123,111,214,${(0.13 * pointerFade).toFixed(3)})` : `rgba(163,91,219,${(0.16 * pointerFade).toFixed(3)})`);
-        g.addColorStop(0.55, isLight ? `rgba(60,102,217,${(0.05 * pointerFade).toFixed(3)})` : `rgba(60,102,217,${(0.07 * pointerFade).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(smoothX - 225, smoothY - 225, 450, 450);
-      }
-
       const stiffness = 0.095 * dt;
       const damping = Math.pow(0.83, dt);
       const hasRipples = ripples.length > 0;

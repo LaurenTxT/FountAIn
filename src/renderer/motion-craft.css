@@ -520,9 +520,7 @@
 
 /* Welcome Home Hero & Stage Cards */
 .studio-welcome {
-  background:
-    radial-gradient(680px 340px at 50% 18%, rgba(109, 124, 255, 0.11), transparent 72%),
-    var(--bg);
+  background: var(--bg) !important;
 }
 .welcome-greeting-title {
   letter-spacing: -0.02em;
