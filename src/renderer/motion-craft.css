@@ -322,8 +322,10 @@
 .room-thinking {
   position: relative;
   overflow: hidden;
+  padding: 9px 14px !important;
+  margin-top: 4px !important;
   border-radius: 12px !important;
-  border-color: color-mix(in srgb, var(--m, var(--accent)) 32%, rgba(255,255,255,0.08)) !important;
+  border: 1px solid color-mix(in srgb, var(--m, var(--accent)) 28%, rgba(255,255,255,0.08)) !important;
   background:
     radial-gradient(90% 140% at 0% 50%, color-mix(in srgb, var(--m, var(--accent)) 14%, transparent), transparent 65%),
     rgba(255, 255, 255, 0.03) !important;
