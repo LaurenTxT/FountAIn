@@ -45,6 +45,7 @@ export function SideThreadDrawer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fetchedEvents, setFetchedEvents] = useState<TimelineEvent[]>([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [box, setBox] = useState(() => ({
     w: Math.min(440, window.innerWidth - 36),
     h: Math.min(560, window.innerHeight - 96),
@@ -122,16 +123,65 @@ export function SideThreadDrawer({
     return () => { alive = false; };
   }, [sessionId, activeRun?.id, activeRunStatus, invoke]);
 
-  // Live streaming text for the latest assistant turn in this ephemeral session
-  const liveReply = useMemo(() => {
-    if (!activeRun) return '';
-    const merged = [...new Map([...fetchedEvents, ...snapshot.events].filter(e => e.runId === activeRun.id).map(e => [e.id, e])).values()];
-    const deltas = merged.filter(e => e.kind === 'delta').map(e => e.text).join('');
-    if (deltas) return deltas;
-    return merged.filter(e => e.kind === 'message' && (e.data as any)?.role !== 'user').at(-1)?.text ?? '';
+  const mergedEvents = useMemo(() => {
+    if (!activeRun) return [] as TimelineEvent[];
+    return [...new Map([...fetchedEvents, ...snapshot.events].filter(e => e.runId === activeRun.id).map(e => [e.id, e])).values()];
   }, [activeRun, fetchedEvents, snapshot.events]);
 
+  // Live streaming text for the latest assistant turn in this ephemeral session
+  const liveReply = useMemo(() => {
+    if (!mergedEvents.length) return '';
+    const deltas = mergedEvents.filter(e => e.kind === 'delta').map(e => e.text).join('');
+    if (deltas) return deltas;
+    return mergedEvents.filter(e => e.kind === 'message' && (e.data as any)?.role !== 'user').at(-1)?.text ?? '';
+  }, [mergedEvents]);
+
   const running = busy || activeRunStatus === 'running' || activeRunStatus === 'queued';
+
+  useEffect(() => {
+    if (!running) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [running]);
+
+  const activity = useMemo(() => {
+    if (!running) return undefined;
+    const steps: string[] = [];
+    let reasoning = '';
+    let lastEventAt: string | undefined;
+    let phaseLabel = activeRunStatus === 'queued' ? '排队中' : '思考中';
+    for (const ev of mergedEvents) {
+      if (ev.at) lastEventAt = ev.at;
+      if (ev.kind === 'tool' && (ev.data as any)?.type !== 'tool_result') {
+        const name = String((ev.data as any)?.name ?? (ev.data as any)?.tool ?? '').toLowerCase();
+        const label = /read|view|open|cat/.test(name)
+          ? '正在查阅文件'
+          : /grep|search|glob|find|list/.test(name)
+            ? '正在检索资料'
+            : /bash|shell|exec|command|terminal/.test(name)
+              ? '正在运行验证'
+              : '正在处理';
+        phaseLabel = label;
+        const inp = ((ev.data as any)?.input ?? {}) as Record<string, unknown>;
+        const target = String(inp.file_path ?? inp.path ?? inp.pattern ?? inp.query ?? '').split(/[\\/]/).pop() || '';
+        const stepText = target ? `${label} · ${target}` : label;
+        if (steps[steps.length - 1] !== stepText) steps.push(stepText);
+      } else if ((ev.kind === 'status' || (ev.kind as string) === 'reasoning') && ev.text?.trim()) {
+        reasoning = ev.text.trim().slice(-400);
+      }
+    }
+    const startMs = activeRun?.createdAt ? Date.parse(activeRun.createdAt) : nowMs;
+    const totalSec = Math.max(0, Math.floor((nowMs - (Number.isFinite(startMs) ? startMs : nowMs)) / 1000));
+    const lastMs = lastEventAt ? Date.parse(lastEventAt) : NaN;
+    const idleSec = Number.isFinite(lastMs) ? Math.max(0, Math.floor((nowMs - lastMs) / 1000)) : totalSec;
+    const tone = idleSec >= 90 ? 'stale' : lastEventAt && idleSec < 15 ? 'active' : 'wait';
+    const fmt = (s: number) => s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+    const heartbeat = lastEventAt
+      ? (idleSec < 5 ? '刚刚有动态' : `${fmt(idleSec)} 前有动态`)
+      : (idleSec >= 90 ? `已静默 ${fmt(idleSec)}` : '等待首包…');
+    return { phaseLabel, steps: steps.slice(-4), reasoning, totalText: fmt(totalSec), heartbeat, tone };
+  }, [running, activeRunStatus, activeRun?.createdAt, mergedEvents, nowMs]);
 
   // Surface run errors immediately instead of silently hanging
   useEffect(() => {
@@ -280,12 +330,38 @@ export function SideThreadDrawer({
 
       <div className="side-thread-body" ref={listRef}>
         {turns.map(t => (
-          <div key={t.id} className={`side-thread-msg is-${t.role}`}>
+          <div
+            key={t.id}
+            className={`side-thread-msg is-${t.role}`}
+            style={t.role === 'assistant' && member?.color ? ({ '--member-accent': member.color } as Record<string, string>) : undefined}
+          >
             {t.role === 'assistant' ? <Markdown text={t.text} /> : <span>{t.text}</span>}
           </div>
         ))}
-        {running && !liveReply && (
-          <div className="side-thread-thinking">正在思考…</div>
+        {running && !liveReply && activity && (
+          <div
+            className={`room-thinking tone-${activity.tone}`}
+            style={member?.color ? ({ '--member-accent': member.color } as Record<string, string>) : undefined}
+            aria-live="polite"
+          >
+            <div className="room-thinking-head">
+              <span className={`room-thinking-dot tone-${activity.tone}`} aria-hidden="true" />
+              <span className="room-thinking-phase">{activity.phaseLabel}</span>
+              <span className="room-thinking-elapsed">{activity.totalText}</span>
+              <span className="room-thinking-heartbeat">{activity.heartbeat}</span>
+            </div>
+            {activity.steps.length > 0 && (
+              <ul className="room-plan-list room-step-timeline">
+                {activity.steps.map((step, i) => (
+                  <li key={i} className={`room-plan-item ${i === activity.steps.length - 1 ? 'is-in_progress' : 'is-completed'}`}>
+                    <span className="room-plan-mark" aria-hidden="true">{i === activity.steps.length - 1 ? '●' : '✓'}</span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {activity.reasoning && <div className="room-thinking-body">{activity.reasoning}</div>}
+          </div>
         )}
         {error && <div className="side-thread-error">{error}</div>}
       </div>
