@@ -9,6 +9,7 @@ export interface VoiceTranscribeParams {
   mimeType?: string;
   language?: string;
   model?: string;
+  partial?: boolean;
 }
 
 export interface VoiceTranscribeResult {
@@ -61,12 +62,14 @@ for raw in sys.stdin:
         audio_path = req["path"]
         model_name = req.get("model") or "small"
         lang = req.get("language") or None
+        is_partial = bool(req.get("partial"))
         m = load_model(model_name)
         segments, info = m.transcribe(
             audio_path,
             language=lang,
-            beam_size=5,
-            vad_filter=True,
+            beam_size=1 if is_partial else 5,
+            condition_on_previous_text=not is_partial,
+            vad_filter=not is_partial,
             vad_parameters={"min_silence_duration_ms": 400},
         )
         text = "".join(seg.text for seg in segments).strip()
@@ -216,7 +219,7 @@ class WhisperWorker {
     this.pending.clear();
   }
 
-  async transcribeFile(filePath: string, model: string, language?: string) {
+  async transcribeFile(filePath: string, model: string, language?: string, partial?: boolean) {
     await this.ensure();
     if (!this.proc || this.proc.killed) {
       throw new Error('语音识别进程不可用，请重试。');
@@ -229,7 +232,7 @@ class WhisperWorker {
         reject(new Error('语音转写超时（首次使用会自动下载模型，请稍后重试）。'));
       }, REQUEST_TIMEOUT_MS);
       this.pending.set(id, { resolve, reject, timer });
-      const payload = JSON.stringify({ id, path: filePath, model, language }) + '\n';
+      const payload = JSON.stringify({ id, path: filePath, model, language, partial: Boolean(partial) }) + '\n';
       this.proc!.stdin.write(payload, err => {
         if (err) {
           clearTimeout(timer);
@@ -283,7 +286,7 @@ export async function transcribeVoiceAudio(params: VoiceTranscribeParams): Promi
   const started = Date.now();
   await fs.writeFile(tmpFile, buffer);
   try {
-    const out = await worker.transcribeFile(tmpFile, model, params.language);
+    const out = await worker.transcribeFile(tmpFile, model, params.language, params.partial);
     return {
       text: out.text,
       language: out.language,

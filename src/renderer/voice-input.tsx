@@ -40,10 +40,14 @@ function formatDuration(sec: number): string {
 export function VoiceInputButton({
   invoke,
   disabled,
+  onStart,
+  onPartial,
   onText,
 }: {
   invoke: Invoke;
   disabled?: boolean;
+  onStart?: () => void;
+  onPartial?: (text: string) => void;
   onText: (text: string) => void;
 }) {
   const [phase, setPhase] = useState<'idle' | 'recording' | 'transcribing'>('idle');
@@ -53,26 +57,65 @@ export function VoiceInputButton({
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
+  const liveTimerRef = useRef<number | null>(null);
+  const liveInFlightRef = useRef(false);
+  const lastLiveBytesRef = useRef(0);
+  const sessionIdRef = useRef(0);
+  const mimeRef = useRef('audio/webm');
 
   const stopStream = () => {
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
   };
 
-  const clearTimer = () => {
+  const clearTimers = () => {
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
+    }
+    if (liveTimerRef.current !== null) {
+      window.clearInterval(liveTimerRef.current);
+      liveTimerRef.current = null;
     }
   };
 
   useEffect(() => {
     return () => {
-      clearTimer();
+      sessionIdRef.current++;
+      clearTimers();
       try { recorderRef.current?.stop(); } catch {}
       stopStream();
     };
   }, []);
+
+  async function runPartial(sessionId: number) {
+    if (liveInFlightRef.current || !onPartial) return;
+    if (sessionIdRef.current !== sessionId) return;
+    const chunks = chunksRef.current;
+    if (!chunks.length) return;
+    const totalBytes = chunks.reduce((sum, b) => sum + b.size, 0);
+    if (totalBytes < 1200 || totalBytes === lastLiveBytesRef.current) return;
+    lastLiveBytesRef.current = totalBytes;
+    liveInFlightRef.current = true;
+    try {
+      const blob = new Blob(chunks, { type: mimeRef.current });
+      const buf = await blob.arrayBuffer();
+      if (sessionIdRef.current !== sessionId) return;
+      const audioBase64 = arrayBufferToBase64(buf);
+      const result = await invoke<VoiceTranscribeResponse>('voice.transcribe', {
+        audioBase64,
+        mimeType: mimeRef.current,
+        partial: true,
+      });
+      if (sessionIdRef.current !== sessionId) return;
+      const text = (result?.text ?? '').trim();
+      if (text) onPartial(text);
+    } catch {
+      // Ignore transient partial errors; final pass will handle reporting.
+    } finally {
+      liveInFlightRef.current = false;
+    }
+  }
 
   async function startRecording() {
     setError('');
@@ -86,7 +129,12 @@ export function VoiceInputButton({
       const mimeType = pickMimeType();
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       recorderRef.current = recorder;
+      mimeRef.current = recorder.mimeType || mimeType || 'audio/webm';
       chunksRef.current = [];
+      lastLiveBytesRef.current = 0;
+      liveInFlightRef.current = false;
+      const sessionId = ++sessionIdRef.current;
+      onStart?.();
 
       recorder.ondataavailable = ev => {
         if (ev.data && ev.data.size > 0) {
@@ -95,9 +143,9 @@ export function VoiceInputButton({
       };
 
       recorder.onstop = () => {
-        clearTimer();
+        clearTimers();
         stopStream();
-        const blobType = recorder.mimeType || mimeType || 'audio/webm';
+        const blobType = mimeRef.current;
         const blob = new Blob(chunksRef.current, { type: blobType });
         chunksRef.current = [];
         if (blob.size < 400) {
@@ -113,6 +161,7 @@ export function VoiceInputButton({
             const result = await invoke<VoiceTranscribeResponse>('voice.transcribe', {
               audioBase64,
               mimeType: blobType,
+              partial: false,
             });
             const text = (result?.text ?? '').trim();
             if (text) {
@@ -135,6 +184,11 @@ export function VoiceInputButton({
       timerRef.current = window.setInterval(() => {
         setSeconds(prev => prev + 1);
       }, 1000);
+      if (onPartial) {
+        liveTimerRef.current = window.setInterval(() => {
+          void runPartial(sessionId);
+        }, 900);
+      }
     } catch (err) {
       stopStream();
       setPhase('idle');
@@ -150,10 +204,11 @@ export function VoiceInputButton({
   }
 
   function stopRecording() {
+    sessionIdRef.current++;
+    clearTimers();
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
       recorderRef.current.stop();
     } else {
-      clearTimer();
       stopStream();
       setPhase('idle');
     }
@@ -169,10 +224,10 @@ export function VoiceInputButton({
 
   const label =
     phase === 'recording'
-      ? `停止录音并转写（${formatDuration(seconds)}）`
+      ? `正在实时听写（${formatDuration(seconds)}），点击停止`
       : phase === 'transcribing'
-        ? '正在本地转写语音…'
-        : error || '语音输入（本地 Whisper 离线转写）';
+        ? '正在精修最终文字…'
+        : error || '实时语音输入（本地 Whisper 边说边出字）';
 
   return (
     <button

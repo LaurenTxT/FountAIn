@@ -285,6 +285,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   const request = useRef(0), loadingRef = useRef(false);
   useEffect(()=>{if(personal){++request.current;setHistory(null);setArchiveId(undefined);setNewTopic(null);}},[expectedFolder]);
   const list = useRef<HTMLDivElement>(null), textarea = useRef<HTMLTextAreaElement>(null), pinned = useRef(true);
+  const voiceBaseDraft = useRef('');
   const anchor = useRef<{ height: number; top: number } | null>(null);
   // Reading position: arrivals while scrolled up are counted, and on return a divider marks where the user left off.
   const seenKey = `${SEEN_KEY}:${currentId}`;
@@ -1411,7 +1412,13 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         {historyOnly&&<p className="panel-muted" role="status">{surface?.readOnly?surface.hint:personal?.kind==='report'?'原成员已删除，汇报事实保留。':'这份话题只供阅读；继续工作请新开话题。'}</p>}
         <div className="composer-bottom">
           <AttachButton onPick={() => void attach.pick()} busy={attach.busy} disabled={!snapshot.backendReady||!composer.ready||historyOnly} />
-          <VoiceInputButton invoke={invoke} disabled={!snapshot.backendReady||!composer.ready||historyOnly||personalLoading||noTopic} onText={text => { setDraft(draft.trim() ? `${draft.replace(/\s+$/, '')} ${text}` : text); textarea.current?.focus(); }} />
+          <VoiceInputButton
+            invoke={invoke}
+            disabled={!snapshot.backendReady||!composer.ready||historyOnly||personalLoading||noTopic}
+            onStart={() => { voiceBaseDraft.current = draft.trim() ? `${draft.replace(/\s+$/, '')} ` : ''; textarea.current?.focus(); }}
+            onPartial={text => { setDraft(voiceBaseDraft.current + text); }}
+            onText={text => { setDraft(voiceBaseDraft.current + text); textarea.current?.focus(); }}
+          />
           {!project && !personal && <button type="button" className="composer-tool" aria-label="生成图片" disabled={!canGenerateImage||state.active||busy||sending||Boolean(compressing)||!snapshot.backendReady} title={state.active?'生成图片：先暂停讨论并等待当前发言结束':canGenerateImage?'生成图片：让 ChatGPT 生成或修改一张图片':'生成图片：需要连接支持绘图的 ChatGPT，并允许联网'} onClick={()=>setImageDialog({text:draft,draftVersion:composer.version,attachments:attach.items})}><ImagePlus size={16}/></button>}
           {personal?.composerControls?.(room)}
           {!personal&&<div className="composer-mode">
