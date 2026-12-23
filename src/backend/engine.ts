@@ -53,7 +53,7 @@ import {
 } from "../shared/executor-config";
 import { applyCostModeToConfig, isLargeEngineeringProject, classifyCostTier } from "../shared/cost-mode";
 import { createHash, randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -955,6 +955,12 @@ export class Engine {
       },
       working: (memberId) => workingRoomMember(this.store, roomId, memberId),
       taskStatus: (memberId) => roomTaskStatus(this.store, roomId, memberId),
+      notebook: () => {
+        if (!roomId.startsWith("project:")) return undefined;
+        const proj = this.store.get<Project>("projects", roomId.slice(8));
+        if (!proj || proj.kind || !proj.directory) return undefined;
+        return this.readProjectNotebook(proj);
+      },
       recordConsensus: (point) => {
         if (!roomId.startsWith("project:")) return;
         const proj = this.store.get<Project>("projects", roomId.slice(8));
@@ -4244,6 +4250,15 @@ export class Engine {
           String(params.sessionId),
           params.discardWorkspace !== false,
         );
+      case "project.notebook.read": {
+        const project = this.require<Project>("projects", String(params.projectId));
+        return this.readProjectNotebook(project);
+      }
+      case "project.notebook.write": {
+        const project = this.require<Project>("projects", String(params.projectId));
+        const content = typeof params.content === "string" ? params.content : "";
+        return this.writeProjectNotebook(project, content);
+      }
       case "project.update": {
         const project = this.require<Project>(
             "projects",
@@ -8832,6 +8847,35 @@ export class Engine {
       }
     }
   }
+  private resolveProjectNotebook(project: Project): { file: string; relativePath: string } {
+    if (!project.directory) throw new Error("该项目没有绑定本地目录，无法使用笔记本。");
+    const reviewDir = path.join(project.directory, "02_Reviews_and_Debug");
+    if (existsSync(reviewDir)) {
+      return { file: path.join(reviewDir, "NOTEBOOK.md"), relativePath: "02_Reviews_and_Debug/NOTEBOOK.md" };
+    }
+    return { file: path.join(project.directory, "NOTEBOOK.md"), relativePath: "NOTEBOOK.md" };
+  }
+
+  private readProjectNotebook(project: Project): { relativePath: string; content: string; updatedAt?: number } {
+    const { file, relativePath } = this.resolveProjectNotebook(project);
+    if (!existsSync(file)) return { relativePath, content: "" };
+    try {
+      const content = readFileSync(file, "utf8");
+      const updatedAt = statSync(file).mtimeMs;
+      return { relativePath, content, updatedAt };
+    } catch {
+      return { relativePath, content: "" };
+    }
+  }
+
+  private writeProjectNotebook(project: Project, content: string): { relativePath: string; updatedAt: number } {
+    const { file, relativePath } = this.resolveProjectNotebook(project);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, content, "utf8");
+    const updatedAt = Date.now();
+    return { relativePath, updatedAt };
+  }
+
   async close() {
     if (this.closing) return this.closing;
     this.alive = false;

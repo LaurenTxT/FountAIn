@@ -1,6 +1,7 @@
 import { MemberSelect } from './member-select';
 import {joinClauses,plainFlowError,readableContent} from '../shared/content-presentation';
-import { Crown, GitBranch, GitCompareArrows, History, LayoutList, ShieldCheck, Terminal, Wrench } from 'lucide-react';
+import { Crown, GitBranch, GitCompareArrows, History, LayoutList, NotebookPen, ShieldCheck, Terminal, Wrench } from 'lucide-react';
+import { ProjectNotebook } from './project-notebook';
 import { WorkspaceCodePanel } from './workspace-code-panel';
 import { HiveBoard } from './hive-board';
 import { AnimatedTabs } from './ui-studio/AnimatedTabs';
@@ -93,7 +94,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
   const [boardOpen,setBoardOpen]=useState(false);
   const toggleBoard=(open:boolean)=>{setBoardOpen(open);};
   const [includePreviousRecord,setIncludePreviousRecord]=useState(true),[addition,setAddition]=useState<{memberId:string;goal:string;task?:Task;proposal?:TaskAddition}|null>(null);
-  const [boardView,setBoardView]=useState<'work'|'plan'|'workshop'|'code'|'terminal'|'progress'>('work');
+  const [boardView,setBoardView]=useState<'work'|'notebook'|'plan'|'workshop'|'code'|'terminal'|'progress'>('work');
   const [archivedFlowIds, setArchivedFlowIds] = useState<string[]>(() => {
     try { const raw = localStorage.getItem('fountain.archivedPlanFlows'); return raw ? JSON.parse(raw) : []; } catch { return []; }
   });
@@ -903,6 +904,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         const liveSubagents = snapshot.runs.filter(r => r.projectId === project.id && ['running', 'queued'].includes(r.status)).length;
         return <aside className="project-side-rail" aria-label="工作区已收起">
           <button type="button" className="icon-button" aria-label="展开工作区" title="展开工作区 (Ctrl+B)" onClick={()=>toggleBoard(true)}><PanelRightOpen size={16}/></button>
+          <button type="button" className="icon-button" aria-label="打开项目笔记本" title="打开本项目共享笔记本（全员可见）" onClick={()=>{setBoardView('notebook');toggleBoard(true);}}><NotebookPen size={15}/></button>
           {liveSubagents > 0 && <button type="button" className="project-side-rail-live" title={`${liveSubagents} 个子 Agent 运行中，点击展开查看`} onClick={()=>{setBoardView('work');toggleBoard(true);}}><i aria-hidden="true" />{liveSubagents}</button>}
           <button type="button" className="icon-button" aria-label="挂新分叉子 Agent" title="挂新分叉子 Agent" onClick={()=>setBranchModal({ memberId: people.find(ready)?.id || people[0]?.id || '', name: `branch_${Date.now().toString(36).slice(-4)}`, goal: '' })}><GitBranch size={14}/></button>
           {data.overview.needsUser>0&&<span className="project-side-rail-count" title={`${data.overview.needsUser} 项待你决定`}>{data.overview.needsUser}</span>}
@@ -918,6 +920,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
             onChange={setBoardView}
             items={[
               { id: 'work', label: '工作', icon: <Sparkles size={13} /> },
+              { id: 'notebook', label: '笔记', icon: <NotebookPen size={13} />, title: '本项目共享笔记本（所有 AI 成员实时可见）' },
               { id: 'plan', label: `方案进度${waiting.length > 0 ? ` (${waiting.length})` : ''}`, icon: <LayoutList size={13} /> },
               { id: 'workshop', label: '工坊', icon: <GitCompareArrows size={13} />, title: 'SDD 双盲规范、并行盲写比稿与挂新分叉' },
               { id: 'code', label: '代码', icon: <GitBranch size={13} /> },
@@ -929,7 +932,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
             <button type="button" className="icon-button" aria-label="收起看板" title="收起右侧栏 (Ctrl+B)" onClick={()=>toggleBoard(false)}><PanelRightClose size={15}/></button>
           </span>
         </div>
-      {boardView==='progress'?<ProjectProgressView project={project} snapshot={snapshot} invoke={invoke}/>:boardView==='terminal'?<WorkspaceTerminalPanel project={project} roomId={roomId} roster={roster} invoke={invoke} focusTerminalId={focusTerminalId}/>:boardView==='code'?<WorkspaceCodePanel project={project} roomId={roomId} roster={roster} invoke={invoke} scriptsOpen={false} onToggleScripts={()=>setBoardView('terminal')} onOpenDocument={(rel, edit)=>setDocument({projectId:project.id,target:rel,edit})} checkpointTrigger={checkpointTrigger}/>:boardView==='workshop'?workshopPanel:boardView==='plan'?<div className="side-workspace" ref={nextStepBody}>
+      {boardView==='notebook'?<ProjectNotebook project={project} invoke={invoke}/>:boardView==='progress'?<ProjectProgressView project={project} snapshot={snapshot} invoke={invoke}/>:boardView==='terminal'?<WorkspaceTerminalPanel project={project} roomId={roomId} roster={roster} invoke={invoke} focusTerminalId={focusTerminalId}/>:boardView==='code'?<WorkspaceCodePanel project={project} roomId={roomId} roster={roster} invoke={invoke} scriptsOpen={false} onToggleScripts={()=>setBoardView('terminal')} onOpenDocument={(rel, edit)=>setDocument({projectId:project.id,target:rel,edit})} checkpointTrigger={checkpointTrigger}/>:boardView==='workshop'?workshopPanel:boardView==='plan'?<div className="side-workspace" ref={nextStepBody}>
         {hasUnarchivedFlow ? <>
           {!live && flow && <div className="dock-row" style={{ marginBottom: 8 }}>
             <CheckCircle2 size={14} />
