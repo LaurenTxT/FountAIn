@@ -22,17 +22,17 @@ function SummarizerSelect({ usable, member, onChange }: { usable: TeamMember[]; 
   return <label className="summarizer">由<MemberSelect aria-label="由谁来压缩" value={member?.id} onChange={event => onChange(event.target.value)}>{usable.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</MemberSelect>整理摘要</label>;
 }
 
-export function SummaryNote({ thread }: { thread: RoomThread }) {
+export function SummaryNote({ thread, compact = false }: { thread: RoomThread; compact?: boolean }) {
   const [selection, setSelection] = useState<{ threadId: string; kind: 'inherited' | 'summary' }>();
   const kind = selection?.threadId === thread.id ? selection.kind : undefined;
   const text = kind ? thread[kind]?.text : undefined;
   const inheritedLabel = thread.inherited ? `延续「${thread.inherited.title}」的摘要` : '';
   const inheritedShort = thread.inherited ? `延续「${thread.inherited.title}」` : '';
   const summaryLabel = thread.summary ? `已压缩 · ${thread.summary.byName ?? '成员'} · ${dateTime(thread.summary.at)} · 覆盖 ${thread.summary.count} 条` : '';
-  const summaryShort = thread.summary ? `摘要 · ${thread.summary.byName ?? 'AI'} (${thread.summary.count})` : '';
+  const summaryShort = thread.summary ? (compact ? `摘要 (${thread.summary.count})` : `摘要 · ${thread.summary.byName ?? 'AI'} (${thread.summary.count})`) : '';
   return <>
-    {thread.inherited && <button type="button" className="topic-summary inherited" aria-haspopup="dialog" title={inheritedLabel} onClick={() => setSelection({ threadId: thread.id, kind: 'inherited' })}><ChevronRight size={12} aria-hidden="true" /><span>{inheritedShort}</span></button>}
-    {thread.summary && <button type="button" className="topic-summary" aria-haspopup="dialog" title={summaryLabel} onClick={() => setSelection({ threadId: thread.id, kind: 'summary' })}><ChevronRight size={12} aria-hidden="true" /><span>{summaryShort}</span></button>}
+    {!compact && thread.inherited && <button type="button" className="topic-summary inherited" aria-haspopup="dialog" title={inheritedLabel} onClick={() => setSelection({ threadId: thread.id, kind: 'inherited' })}><ChevronRight size={12} aria-hidden="true" /><span>{inheritedShort}</span></button>}
+    {thread.summary && <button type="button" className={compact ? 'button small quiet topic-summary-compact' : 'topic-summary'} aria-haspopup="dialog" title={summaryLabel} onClick={() => setSelection({ threadId: thread.id, kind: 'summary' })}>{compact ? <Sparkles size={12} aria-hidden="true" /> : <ChevronRight size={12} aria-hidden="true" />}<span>{summaryShort}</span></button>}
     {text && <Modal title="上下文摘要" subtitle={kind === 'inherited' ? inheritedLabel : summaryLabel} onClose={() => setSelection(undefined)} className="topic-summary-modal">
       <div className="modal-body topic-summary-body" tabIndex={0} aria-label="摘要正文"><Markdown text={text} /></div>
     </Modal>}
