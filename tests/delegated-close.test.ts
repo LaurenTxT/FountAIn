@@ -1,6 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { detectDelegatedClose, nextMainObjective } from '../src/shared/discussion';
+import { appendAgreedPoint, detectDelegatedClose, isUserAgreement, nextMainObjective, summarizeAgreedSnippet } from '../src/shared/discussion';
+
+test('isUserAgreement and appendAgreedPoint capture affirmative consensus and reject negations', () => {
+  assert.equal(isUserAgreement('同意，就按这个方案来'), true);
+  assert.equal(isUserAgreement('@Claude 这个思路很好，就这么定'), true);
+  assert.equal(isUserAgreement('不同意这个方向，先不定'), false);
+  assert.equal(isUserAgreement('帮我看下第二章公式'), false);
+
+  const snippet = summarizeAgreedSnippet('**结论**：先梳理 `L1-L5` 题型，再做模拟卷。');
+  assert.equal(snippet, '结论 ：先梳理 L1-L5 题型，再做模拟卷。');
+
+  const p1 = { id: 'a1', text: snippet, sourceMessageId: 'm1', kind: 'user_agree' as const, at: '2026-12-23T05:20:00Z' };
+  const list1 = appendAgreedPoint(undefined, p1);
+  assert.equal(list1.length, 1);
+  // Deduplicates by sourceMessageId
+  const list2 = appendAgreedPoint(list1, { ...p1, id: 'a2' });
+  assert.equal(list2.length, 1);
+});
 
 test('nextMainObjective anchors substantive goal and preserves it across short acknowledgements', () => {
   const first = nextMainObjective(undefined, '告诉我 COS205 期末怎么复习，别直接帮我解题', 'm1', '2026-12-23T05:00:00Z');

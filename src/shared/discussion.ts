@@ -62,6 +62,49 @@ export interface MainObjective {
   setAt: string;
 }
 
+export interface AgreedPoint {
+  id: string;
+  text: string;
+  sourceMessageId?: string;
+  authorName?: string;
+  kind: 'user_agree' | 'user_react' | 'delegated_close' | 'minutes';
+  at: string;
+}
+
+const AGREE_POSITIVE_RE = /(?:^|[\s，,。!！])(?:同意|认同|赞成|采纳|拍板|就按这[个套样]|就这么定|就这么办|按你说的|按[他她TA]说的|这个(?:方向|方案|思路|点|建议)(?:不错|很好|可以|行|对)|没错|对[，,！!]|可以[，,。！!]?就(?:按|用|这样)|agreed|sounds good|lgtm)/i;
+const AGREE_NEGATIVE_RE = /(?:不同意|不认同|不太认同|不赞成|先不定|别按这|不要按|反对|否决|不太行|不行|算了)/i;
+
+/** Detect when the user explicitly affirms or adopts a member's point or proposal. */
+export function isUserAgreement(text: string): boolean {
+  const cleaned = text.replace(/[@＠][^\s@＠]+/g, '').trim();
+  if (!cleaned || cleaned.length > 300) return false;
+  if (AGREE_NEGATIVE_RE.test(cleaned)) return false;
+  return AGREE_POSITIVE_RE.test(cleaned);
+}
+
+/** Produce a compact, readable 1–2 sentence snippet for the agreed-points ledger. */
+export function summarizeAgreedSnippet(text: string, maxLen = 220): string {
+  const plain = text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`>#]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (plain.length <= maxLen) return plain;
+  return plain.slice(0, maxLen - 1).trimEnd() + '…';
+}
+
+/** Append an agreed point with deduplication and bounded retention (latest 24). */
+export function appendAgreedPoint(list: AgreedPoint[] | undefined, point: AgreedPoint, maxItems = 24): AgreedPoint[] {
+  const prev = list ?? [];
+  if (!point.text.trim()) return prev;
+  if (point.sourceMessageId && prev.some(p => p.sourceMessageId === point.sourceMessageId)) return prev;
+  if (prev.some(p => p.text === point.text)) return prev;
+  const next = [...prev, point];
+  return next.length > maxItems ? next.slice(next.length - maxItems) : next;
+}
+
 const SHORT_ACK_TOKEN = '(?:好[的呀啊]?|可以|行|嗯+|ok|okay|yes|继续|开始|同意|确认|没问题|收到|明白|对|是的|赞成)';
 const SHORT_ACK_RE = new RegExp(`^${SHORT_ACK_TOKEN}(?:[\\s,，、。!！]*${SHORT_ACK_TOKEN})*[!！。.~～]*$`, 'i');
 
@@ -87,6 +130,7 @@ export interface RoomDiscussion {
   seen: Record<string, number>; lastSpoke: Record<string, number>; priority: string[]; handoff?: string; handoffFromMessageId?: string;
   passed?: string[]; relevant?: string[];
   mainObjective?: MainObjective;
+  agreedPoints?: AgreedPoint[];
   meetingRound?:{messageId:string;pending:string[];mentionedOnly:boolean;handSelection?:boolean;waitAfterRound?:boolean;supplemented?:string[];handoffTargets?:string[];delegatedClose?:DelegatedClose};meetingCursor?:string;stoppedMembers?:string[];
   /** Isolate unsuccessful members across rounds. Only an explicit resume retries them. */
   skippedMembers?:Record<string,{reason:string;runId?:string;unknown?:boolean;limited?:boolean}>;

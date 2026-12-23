@@ -53,7 +53,7 @@ import {
 } from "../shared/executor-config";
 import { applyCostModeToConfig, isLargeEngineeringProject, classifyCostTier } from "../shared/cost-mode";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, realpathSync, unlinkSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -955,6 +955,31 @@ export class Engine {
       },
       working: (memberId) => workingRoomMember(this.store, roomId, memberId),
       taskStatus: (memberId) => roomTaskStatus(this.store, roomId, memberId),
+      recordConsensus: (point) => {
+        if (!roomId.startsWith("project:")) return;
+        const proj = this.store.get<Project>("projects", roomId.slice(8));
+        if (!proj || proj.kind || !proj.directory) return;
+        try {
+          const dir = path.join(proj.directory, "02_Reviews_and_Debug");
+          mkdirSync(dir, { recursive: true });
+          const file = path.join(dir, "CONSENSUS.md");
+          const kindLabel =
+            point.kind === "user_react"
+              ? "点赞认同"
+              : point.kind === "delegated_close"
+                ? "主理收口"
+                : point.kind === "minutes"
+                  ? "会议纪要"
+                  : "用户认同";
+          const stamp = point.at.slice(0, 16).replace("T", " ");
+          const line = `- [${stamp}] (${kindLabel}) ${point.text}\n`;
+          if (!existsSync(file)) {
+            writeFileSync(file, `# 讨论共识与已确认结论\n\n${line}`, "utf8");
+          } else {
+            appendFileSync(file, line, "utf8");
+          }
+        } catch {}
+      },
       read: (memberId, ids) => markRoomRead(this.store, roomId, memberId, ids),
       ...(roomId.startsWith("project:") ? {
         materialCatalog: (query?:string, exactSearch?:boolean) => this.canGatherMeetingMaterials(roomId.slice(8)) ?
@@ -5969,8 +5994,12 @@ export class Engine {
       message.status === "passed"
     )
       throw new Error("这条消息不能添加表情");
+    const hadThumbsUp = Boolean(message.reactions?.["👍"]?.includes("user"));
     const reactions = toggleReaction(message.reactions, emoji, "user");
     this.roomStore.put("room_messages", message.id, { ...message, reactions });
+    if (emoji === "👍" && !hadThumbsUp && reactions?.["👍"]?.includes("user")) {
+      this.discussion.recordAgreedMessage(message, "user_react");
+    }
     this.broadcast();
     return { reactions: reactions ?? {} };
   }
