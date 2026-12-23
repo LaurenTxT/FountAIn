@@ -17,6 +17,12 @@ interface Dot {
   phase: number;
   baseR: number;
 }
+interface WakeNode {
+  x: number; y: number;
+  age: number;
+  maxAge: number;
+  strength: number;
+}
 interface Ripple {
   x: number; y: number;
   radius: number;
@@ -54,6 +60,7 @@ export function RoomBackdrop() {
     let width = 0, height = 0, dpr = 1;
     let dots: Dot[] = [];
     const ripples: Ripple[] = [];
+    const wake: WakeNode[] = [];
     const pointer = { x: -9999, y: -9999, active: false };
 
     const rebuildGrid = () => {
@@ -113,7 +120,7 @@ export function RoomBackdrop() {
     };
     const onPointerDown = (e: PointerEvent) => {
       if (reducedMotion) return;
-      pushRipple(e.clientX, e.clientY, 1.35, 300, 4.0);
+      pushRipple(e.clientX, e.clientY, 1.85, 360, 4.5);
     };
     const onPointerLeave = () => { pointer.active = false; };
 
@@ -149,18 +156,41 @@ export function RoomBackdrop() {
       const isLight = document.documentElement.dataset.theme === 'light'
         || (!document.documentElement.dataset.theme && window.matchMedia?.('(prefers-color-scheme: light)').matches);
 
-      // Smooth pointer tracking so wake glides like silk
+      // Smooth pointer tracking + continuous silky fluid wake trail
       if (pointer.active && !reducedMotion) {
         if (smoothX < -1000) { smoothX = pointer.x; smoothY = pointer.y; }
-        const lerp = 1 - Math.pow(0.76, dt);
+        const prevX = smoothX, prevY = smoothY;
+        const lerp = 1 - Math.pow(0.74, dt);
         smoothX += (pointer.x - smoothX) * lerp;
         smoothY += (pointer.y - smoothY) * lerp;
-        pointerFade = Math.min(1, pointerFade + 0.12 * dt);
+        pointerFade = Math.min(1, pointerFade + 0.14 * dt);
+        const speed = Math.hypot(smoothX - prevX, smoothY - prevY) / Math.max(dt, 0.25);
+        if (speed > 0.35) {
+          const last = wake[wake.length - 1];
+          const gap = last ? Math.hypot(smoothX - last.x, smoothY - last.y) : 999;
+          if (gap >= 10) {
+            wake.push({
+              x: smoothX,
+              y: smoothY,
+              age: 0,
+              maxAge: 0.95,
+              strength: Math.min(1.15, 0.42 + speed * 0.045),
+            });
+            if (wake.length > 18) wake.shift();
+          }
+        }
       } else {
-        pointerFade = Math.max(0, pointerFade - 0.08 * dt);
+        pointerFade = Math.max(0, pointerFade - 0.07 * dt);
       }
 
-      // Advance expanding water ripples (delta-time normalized)
+      // Advance fluid wake nodes (smooth ramp-in & gentle expansion, zero pops)
+      const dtSec = dt * (16.667 / 1000);
+      for (let i = wake.length - 1; i >= 0; i--) {
+        wake[i].age += dtSec;
+        if (wake[i].age >= wake[i].maxAge) wake.splice(i, 1);
+      }
+
+      // Advance expanding click ripples (delta-time normalized)
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rp = ripples[i];
         rp.radius += rp.speed * dt;
@@ -169,17 +199,18 @@ export function RoomBackdrop() {
 
       // Soft ambient fountain glow under pointer
       if (pointerFade > 0.01 && !reducedMotion) {
-        const g = ctx.createRadialGradient(smoothX, smoothY, 0, smoothX, smoothY, 195);
-        g.addColorStop(0, isLight ? `rgba(123,111,214,${(0.10 * pointerFade).toFixed(3)})` : `rgba(163,91,219,${(0.12 * pointerFade).toFixed(3)})`);
-        g.addColorStop(0.55, isLight ? `rgba(60,102,217,${(0.04 * pointerFade).toFixed(3)})` : `rgba(60,102,217,${(0.05 * pointerFade).toFixed(3)})`);
+        const g = ctx.createRadialGradient(smoothX, smoothY, 0, smoothX, smoothY, 225);
+        g.addColorStop(0, isLight ? `rgba(123,111,214,${(0.13 * pointerFade).toFixed(3)})` : `rgba(163,91,219,${(0.16 * pointerFade).toFixed(3)})`);
+        g.addColorStop(0.55, isLight ? `rgba(60,102,217,${(0.05 * pointerFade).toFixed(3)})` : `rgba(60,102,217,${(0.07 * pointerFade).toFixed(3)})`);
         g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
-        ctx.fillRect(smoothX - 195, smoothY - 195, 390, 390);
+        ctx.fillRect(smoothX - 225, smoothY - 225, 450, 450);
       }
 
-      const stiffness = 0.085 * dt;
-      const damping = Math.pow(0.82, dt);
+      const stiffness = 0.095 * dt;
+      const damping = Math.pow(0.83, dt);
       const hasRipples = ripples.length > 0;
+      const hasWake = wake.length > 0;
       const hasPointer = pointerFade > 0.01 && !reducedMotion;
 
       // Batch calm dots by color (4 draw calls total -> locked 60/120 FPS!)
@@ -188,8 +219,8 @@ export function RoomBackdrop() {
 
       for (let i = 0; i < dots.length; i++) {
         const d = dots[i];
-        const waveX = reducedMotion ? 0 : Math.sin(t * 0.65 + d.phase + d.hy * 0.0055) * 6.5 + Math.cos(t * 0.38 - d.hx * 0.0045) * 3.2;
-        const waveY = reducedMotion ? 0 : Math.cos(t * 0.58 + d.phase + d.hx * 0.0055) * 6.5 + Math.sin(t * 0.42 + d.hy * 0.0038) * 3.2;
+        const waveX = reducedMotion ? 0 : Math.sin(t * 0.72 + d.phase + d.hy * 0.0055) * 7.5 + Math.cos(t * 0.42 - d.hx * 0.0045) * 3.8;
+        const waveY = reducedMotion ? 0 : Math.cos(t * 0.64 + d.phase + d.hx * 0.0055) * 7.5 + Math.sin(t * 0.46 + d.hy * 0.0038) * 3.8;
         const wx = d.hx + waveX;
         const wy = d.hy + waveY;
         let tx = wx;
@@ -200,13 +231,35 @@ export function RoomBackdrop() {
           const dx = wx - smoothX;
           const dy = wy - smoothY;
           const d2 = dx * dx + dy * dy;
-          if (d2 > 0.01 && d2 < 24025) { // 155^2
+          if (d2 > 0.01 && d2 < 38025) { // 195^2
             const dist = Math.sqrt(d2);
-            const pull = (1 - dist / 155) * pointerFade;
-            const push = pull * pull * 16;
+            const pull = (1 - dist / 195) * pointerFade;
+            const push = pull * pull * 26;
             tx += (dx / dist) * push;
             ty += (dy / dist) * push;
-            energy = pull;
+            energy = pull * 1.15;
+          }
+        }
+
+        if (hasWake) {
+          for (let w = 0; w < wake.length; w++) {
+            const wn = wake[w];
+            const progress = wn.age / wn.maxAge;
+            const envelope = Math.sin(Math.min(1, progress / 0.18) * (Math.PI * 0.5)) * (1 - progress) * (1 - progress);
+            if (envelope < 0.01) continue;
+            const radius = 58 + progress * 115;
+            const dx = wx - wn.x;
+            const dy = wy - wn.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 > 0.01 && d2 < radius * radius) {
+              const dist = Math.sqrt(d2);
+              const falloff = Math.cos((dist / radius) * (Math.PI * 0.5));
+              const amp = falloff * falloff * envelope * wn.strength;
+              const push = amp * 17;
+              tx += (dx / dist) * push;
+              ty += (dy / dist) * push;
+              if (amp * 1.05 > energy) energy = amp * 1.05;
+            }
           }
         }
 
@@ -217,16 +270,16 @@ export function RoomBackdrop() {
             const dy = wy - rp.y;
             const dist = Math.hypot(dx, dy);
             const ringDelta = dist - rp.radius;
-            const bandWidth = 56;
+            const bandWidth = 60;
             if (Math.abs(ringDelta) < bandWidth && dist > 0.1) {
-              const rampIn = Math.min(1, rp.radius / 28);
+              const rampIn = Math.min(1, rp.radius / 26);
               const fade = (1 - rp.radius / rp.maxRadius) * rampIn;
               const crest = Math.cos((ringDelta / bandWidth) * (Math.PI * 0.5));
               const amp = crest * crest * fade * rp.strength;
-              const push = amp * 16;
+              const push = amp * 26;
               tx += (dx / dist) * push;
               ty += (dy / dist) * push;
-              if (amp * 1.1 > energy) energy = amp * 1.1;
+              if (amp * 1.25 > energy) energy = amp * 1.25;
             }
           }
         }
@@ -236,10 +289,11 @@ export function RoomBackdrop() {
         d.x += d.vx * dt;
         d.y += d.vy * dt;
 
-        if (energy > 0.04) {
-          const r = d.baseR + energy * 2.4;
-          const a = (isLight ? 0.28 : 0.32) + Math.min(0.60, energy * 0.60);
-          const glowAlpha = Math.max(0, Math.min(1, (energy - 0.12) / 0.32)) * a * 0.22;
+        if (energy > 0.03) {
+          const clamped = Math.min(1.35, energy);
+          const r = d.baseR + clamped * 3.1;
+          const a = (isLight ? 0.30 : 0.34) + Math.min(0.64, clamped * 0.62);
+          const glowAlpha = Math.max(0, Math.min(1, (clamped - 0.10) / 0.30)) * a * 0.32;
           energized.push({ x: d.x, y: d.y, r, a, c: d.colorIdx, glowAlpha });
         } else {
           buckets[d.colorIdx].push(d);
@@ -265,7 +319,7 @@ export function RoomBackdrop() {
         const [cr, cg, cb] = PALETTE[e.c];
         if (e.glowAlpha > 0.005) {
           ctx.beginPath();
-          ctx.arc(e.x, e.y, e.r * 2.1, 0, TAU);
+          ctx.arc(e.x, e.y, e.r * 2.35, 0, TAU);
           ctx.fillStyle = `rgba(${cr},${cg},${cb},${e.glowAlpha.toFixed(3)})`;
           ctx.fill();
         }
