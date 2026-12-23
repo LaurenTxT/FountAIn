@@ -246,7 +246,7 @@ const INVOKE_DOMAINS: Record<string, "rooms" | "members" | "work" | "automation"
   member: "members", catalog: "members", provider: "members", executor: "members", team: "members", persona: "members", profile: "members", network: "members",
   project: "work", session: "work", run: "work", approval: "work", all: "work", workspace: "work", artifact: "work", collaboration: "work",
   automation: "automation",
-  snapshot: "data", settings: "data", backup: "data", diagnostics: "data", internal: "data", qq: "data",
+  snapshot: "data", settings: "data", backup: "data", diagnostics: "data", internal: "data", qq: "data", voice: "data",
 };
 const ROOM_BUSY_SKIP =
   "聊天室还在讨论、已被你暂停或有结果待核对，本次自动发言已跳过。";

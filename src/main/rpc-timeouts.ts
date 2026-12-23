@@ -6,7 +6,7 @@ const CONNECTION_CHECKS=new Set(['provider.probe','member.use']);
 
 export function rpcTimeout(method:string){
   if(method.startsWith('backup.'))return 10*60_000;
-  if(method==='room.end')return 180_000;
+  if(method==='room.end'||method==='voice.transcribe')return 180_000;
   if(method==='catalog.install')return 20*60_000;
   if(['catalog.use','catalog.latest'].includes(method))return 180_000;
   if(method==='member.install')return 16*60_000;
