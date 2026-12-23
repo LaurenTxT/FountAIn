@@ -34,18 +34,18 @@ def load_model(name):
     if model is not None and loaded_spec == name:
         return model
     from faster_whisper import WhisperModel
-    try:
-        m = WhisperModel(name, device="cuda", compute_type="float16")
-        model = m
-        loaded_spec = name
-        active_device = "cuda"
-        return m
-    except Exception:
-        m = WhisperModel(name, device="cpu", compute_type="int8")
-        model = m
-        loaded_spec = name
-        active_device = "cpu"
-        return m
+    last_err = None
+    for offline in (True, False):
+        for dev, ctype in (("cuda", "float16"), ("cpu", "int8")):
+            try:
+                m = WhisperModel(name, device=dev, compute_type=ctype, local_files_only=offline)
+                model = m
+                loaded_spec = name
+                active_device = dev
+                return m
+            except Exception as exc:
+                last_err = exc
+    raise last_err if last_err is not None else RuntimeError("failed to load whisper model")
 
 sys.stdout.write(json.dumps({"ready": True}) + "\\n")
 sys.stdout.flush()
@@ -113,9 +113,17 @@ class WhisperWorker {
       return this.readyPromise;
     }
     const python = process.env.FOUNTAIN_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+    const cleanEnv = { ...process.env };
+    for (const key of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) {
+      const val = cleanEnv[key];
+      if (val && !/^https?:\/\/[^/\s]+/i.test(val) && !/^socks[45]h?:\/\/[^/\s]+/i.test(val)) {
+        delete cleanEnv[key];
+      }
+    }
     const proc = spawn(python, ['-u', '-c', WORKER_SCRIPT], {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
+      env: cleanEnv,
     });
     this.proc = proc;
 
