@@ -1,11 +1,11 @@
 .embedded-reader { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
-.embedded-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--ink-2); flex-shrink: 0; }
-.embedded-toolbar .icon-button { width: 25px; height: 25px; }
+.embedded-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 7px 12px 2px; border-bottom: none; font-size: 11px; color: var(--ink-2); flex-shrink: 0; background: transparent; }
+.embedded-toolbar .icon-button { width: 26px; height: 26px; }
 .embedded-toolbar small { font-size: 10px; color: var(--ink-3); }
-.embedded-zoom { font-size: 10px; min-width: 38px; text-align: center; }
-.embedded-toolbar input.embedded-page-input { width: 48px; min-width: 0; padding: 3px; font-size: 11px; text-align: center; }
-.embedded-pages { flex: 1; min-height: 0; min-width: 0; overflow: auto; padding: 16px; background: var(--sunken); display: flex; flex-direction: column; }
-.embedded-pages > canvas { display: block; margin: auto; flex-shrink: 0; background: white; box-shadow: 0 4px 20px #0006; border-radius: 4px; }
+.embedded-zoom { font-size: 11px; min-width: 42px; text-align: center; color: var(--ink-3); }
+.embedded-toolbar input.embedded-page-input { width: 44px; min-width: 0; padding: 3px 4px; font-size: 11px; text-align: center; border-radius: 6px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.09); }
+.embedded-pages { flex: 1; min-height: 0; min-width: 0; overflow: auto; padding: 14px 20px 20px; background: transparent; display: flex; flex-direction: column; }
+.embedded-pages > canvas { display: block; margin: auto; flex-shrink: 0; background: white; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.52); border-radius: 6px; }
 .embedded-pages > canvas[hidden] { display: none; }
 .embedded-notice { padding: 8px 10px; margin: 0; color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
 .embedded-password { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }

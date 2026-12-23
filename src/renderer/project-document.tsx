@@ -121,7 +121,7 @@ export function ProjectDocument({ selection, invoke, onClose }: { selection: Doc
 function DocumentWorkspace({ selection, invoke, onClose }: { selection: DocumentSelection; invoke: Invoke; onClose: () => void }) {
   const [state, dispatch] = useReducer(documentWorkspaceReducer, undefined, initialDocumentWorkspace);
   const stateRef = useRef(state); stateRef.current = state;
-  const [expanded, setExpanded] = useState(false), [treeOpen, setTreeOpen] = useState(true), [treeWidth, setTreeWidth] = useState(180), [sizes, setSizes] = useState<Record<number, number>>({});
+  const [expanded, setExpanded] = useState(false), [treeOpen, setTreeOpen] = useState(false), [treeWidth, setTreeWidth] = useState(180), [sizes, setSizes] = useState<Record<number, number>>({});
   const [terminal, setTerminal] = useState<{ id: string; directory: string }>();
   const [terminalOpen, setTerminalOpen] = useState(false), [terminalBusy, setTerminalBusy] = useState(false), [terminalError, setTerminalError] = useState(''), [terminalHeight, setTerminalHeight] = useState(260);
   const terminalRequests = useRef(false);
