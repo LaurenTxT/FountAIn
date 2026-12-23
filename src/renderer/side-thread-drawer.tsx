@@ -256,7 +256,6 @@ export function SideThreadDrawer({
       </div>
 
       <div className="side-thread-quote">
-        <small>{target.excerpt ? '聚焦选中片段' : `针对 ${target.message.authorName || target.message.author} 的回复`}</small>
         <p>{focusPreview.slice(0, 140)}{focusPreview.length > 140 ? '…' : ''}</p>
       </div>
 
@@ -283,7 +282,6 @@ export function SideThreadDrawer({
           type="text"
           value={draft}
           onChange={e => setDraft(e.target.value)}
-          placeholder="针对这个点直接追问…"
           disabled={running}
           autoFocus
         />
