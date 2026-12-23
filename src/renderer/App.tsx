@@ -2,6 +2,7 @@ import { sharedUsageFor } from '../shared/desktop-hud';
 import { useHudSnapshot } from './use-hud-snapshot';
 import {applySnapshotPatch,acceptSnapshot} from '../shared/snapshot-sync';
 import { ProjectRoom } from './project-room';
+import { Toaster, toast as sonnerToast } from 'sonner';
 import {MemberReports} from './member-reports';
 import type {ReportEntry} from './report-switcher';
 import {MemberDesk} from './member-desk';
@@ -130,7 +131,9 @@ export default function App() {
   }, [theme]);
 
   const notify = useCallback((text: string, error = false) => {
-    setToast({ id: ++toastCounter.current, text, error });
+    if (error) sonnerToast.error(text, { duration: 5000 });
+    else sonnerToast.success(text, { duration: 3200 });
+    setToast(null);
   }, []);
   const refresh = useCallback(async () => {
     if (!window.fountain) throw new Error('请在 FountAIn 桌面应用中打开工作台。');
@@ -555,6 +558,7 @@ export default function App() {
       {view==='roundtable'?<ErrorBoundary area="圆桌" resetKey={snapshot.roundtable?.currentTopicId}><RoundtableView snapshot={snapshot} invoke={invoke} request={roundtableRequest} onHandled={()=>setRoundtableRequest(undefined)} onProject={id=>{setProjectId(id);setView('project');setSessionId('');}}/></ErrorBoundary>:view==='reports'&&project?<ErrorBoundary area="个人汇报" resetKey={project.id+reportMemberId}><MemberReports key={project.id+':'+reportMemberId} project={project} memberId={reportMemberId} snapshot={snapshot} invoke={invoke} reports={reportEntries} onOpenReport={openReport} onMeeting={()=>setView('project')} onDesk={team.get(reportMemberId)?()=>openDesk(reportMemberId):undefined}/></ErrorBoundary>:view==='desk'?<ErrorBoundary area="个人工位" resetKey={deskMemberId}><MemberDesk key={deskMemberId} memberId={deskMemberId} snapshot={snapshot} invoke={invoke} onSettings={()=>openSettings('members',deskMemberId)}/></ErrorBoundary>:view === 'project' && project ? <ErrorBoundary area="项目会议室" resetKey={project.id}><ProjectRoom onOpenAttention={openAttention} key={project.id} snapshot={snapshot} project={project} invoke={invoke} reports={reportEntries} onOpenReport={openReport}onRoundtable={source=>{setRoundtableRequest('topicId' in source?{topicId:source.topicId,nonce:Date.now()}:{projectId:project.id,source,nonce:Date.now()});setView('roundtable');setSessionId('');}} onOpenSession={(id,repair) => {if(repair){setProjectId(repair.targetProjectId);setReportMemberId(repair.memberId);setView('reports');setSessionId('');return;}const target=snapshot.sessions.find(s=>s.id===id);if(target)openRecordedSession(target);}} /></ErrorBoundary>
         : view === 'room' ? <ErrorBoundary area="聊天室" resetKey={snapshot.room.currentThreadId}><RoomView snapshot={snapshot} invoke={invoke} focus={roomFocus} onOpenSession={(target, id) => { const recorded=snapshot.sessions.find(s=>s.id===id);if(recorded)openRecordedSession(recorded); }} /></ErrorBoundary> : <ErrorBoundary area="主页" resetKey={projectId}><Welcome project={project} snapshot={snapshot} team={team} moods={moods} invoke={invoke} onSettingsTab={(tab, focus) => openSettings(tab, null, focus ?? null)} onProject={() => setModal('project')} onCard={openMemberCard} onCollaboration={() => openCollaboration()} /></ErrorBoundary>}
     </div>
+    <Toaster theme="system" position="bottom-right" richColors closeButton toastOptions={{ style: { backdropFilter: 'blur(18px)', borderRadius: '14px' } }} />
     {toast && <div className={`toast ${toast.error ? 'error' : ''}`} role={toast.error ? 'alert' : 'status'} key={toast.id}>{toast.error ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}<span>{toast.text}</span><IconButton label="关闭提示" onClick={() => setToast(null)}><X size={14} /></IconButton></div>}
     {hierarchy&&<ProjectHierarchyModal key={hierarchy.mode+hierarchy.target.id} {...hierarchy} snapshot={snapshot} invoke={invoke} onClose={()=>setHierarchy(undefined)} onCreate={createdProject} onSaved={async()=>{await refresh();notify('项目归属与修改范围已保存。');}}/>}
     {modal && <ErrorBoundary area={modal === 'settings' ? '设置' : modal === 'project' ? '添加项目' : modal === 'session' ? '新建会话' : modal === 'invite' ? '请大家一起来' : '协作'} onDismiss={() => setModal(null)}>

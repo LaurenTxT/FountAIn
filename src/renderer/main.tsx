@@ -3,9 +3,12 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { DesktopHud } from './desktop-hud';
 import { ErrorBoundary, reportRenderError } from './ErrorBoundary';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 import './team.css';
 import './project-room.css';
+import './ui-studio/ui-studio.css';
 import './motion-craft.css';
 
 // Errors outside rendering (event handlers, timers, promises) never reach a boundary; record them too.

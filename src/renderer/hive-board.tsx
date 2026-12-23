@@ -1,5 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Crown, Plus } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Crown, GripVertical, Plus } from 'lucide-react';
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { SpotlightCard } from './ui-studio/SpotlightCard';
+import { ActivityChart } from './ui-studio/ActivityChart';
+import { RippleButton } from './ui-studio/RippleButton';
 import type { Round, Task } from '../shared/project-flow';
 import type { Run, Session, TimelineEvent } from '../shared/types';
 import { Avatar, type TeamMember } from './members';
@@ -516,10 +522,48 @@ export function HiveBoard({
     return { subagents, activeCount, doneCount, total: mine.length, state, badge, progress };
   };
 
+  const [cardOrder, setCardOrder] = useState<string[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('fountain.hiveCardOrder') || '[]');
+      return Array.isArray(saved) ? saved.map(String) : [];
+    } catch {
+      return [];
+    }
+  });
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
   const centerData = buildMemberCardData(center);
-  const allCards = people.map((member) => ({ member, data: buildMemberCardData(member), isLead: member.id === center.id }));
+  const rawCards = people.map((member) => ({ member, data: buildMemberCardData(member), isLead: member.id === center.id }));
+  const allCards = useMemo(() => {
+    if (!cardOrder.length) return rawCards;
+    return [...rawCards].sort((a, b) => {
+      const ia = cardOrder.indexOf(a.member.id);
+      const ib = cardOrder.indexOf(b.member.id);
+      if (ia === -1 && ib === -1) return 0;
+      if (ia === -1) return 1;
+      if (ib === -1) return -1;
+      return ia - ib;
+    });
+  }, [rawCards, cardOrder]);
   const totalRunning = allCards.reduce((s, c) => s + c.data.activeCount, 0);
   const progressPct = totalTasks > 0 ? Math.round((totalDone / totalTasks) * 100) : 0;
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const ids = allCards.map(c => c.member.id);
+    const oldIdx = ids.indexOf(String(active.id));
+    const newIdx = ids.indexOf(String(over.id));
+    if (oldIdx < 0 || newIdx < 0) return;
+    const next = arrayMove(ids, oldIdx, newIdx);
+    setCardOrder(next);
+    try { localStorage.setItem('fountain.hiveCardOrder', JSON.stringify(next)); } catch {}
+  };
+
+  const chartData = allCards.map(c => ({
+    label: c.member.name,
+    value: Math.max(c.data.doneCount + c.data.activeCount, Math.round(c.data.progress * 100)),
+  }));
 
   return (
     <div className="collab-canvas" role="region" aria-label="成员与子 Agent 协作画布">
@@ -536,10 +580,12 @@ export function HiveBoard({
         </div>
       </div>
 
-      {/* Top Coordinator Card (orchestration overview) */}
-      <div
+      {/* Top Coordinator Card (React Bits / Aceternity SpotlightCard) */}
+      <SpotlightCard
         className={`collab-card is-coordinator state-${centerData.state} ${selectedMemberId === center.id ? 'selected' : ''}`}
         style={{ '--card-color': center.color || 'var(--accent)' } as CSSProperties}
+        accentColor={center.color || '#6d7cff'}
+        tilt={false}
         onClick={() => onSelectMember(center.id)}
       >
         <div className="collab-card-top">
@@ -561,7 +607,7 @@ export function HiveBoard({
             <div className="collab-progress-fill" style={{ width: `${progressPct}%` }} />
           </div>
         )}
-      </div>
+      </SpotlightCard>
 
       {/* Tree Connector (Full-bright per-member colored wires + calm shuttling light particles) */}
       <div className="collab-tree-connector" aria-hidden="true">
@@ -574,76 +620,127 @@ export function HiveBoard({
         />
       </div>
 
-      {/* 2-Column Member & Subagent Cards Grid (All members including Coordinator!) */}
-      <div className="collab-grid">
-        {allCards.map(({ member, data, isLead }, idx) => (
-          <>
-            {idx === 2 && (
-              <div key="mid-conn" className="collab-mid-connector" aria-hidden="true">
-                <GlowingConnectorCanvas
-                  mode="mid"
-                  leftColor={allCards[2]?.member.color || '#38bdf8'}
-                  rightColor={allCards[3]?.member.color || '#6366f1'}
-                  leftActive={allCards[2]?.data.state === 'active'}
-                  rightActive={allCards[3]?.data.state === 'active'}
-                />
-              </div>
-            )}
-            <div
-              key={member.id}
-              className={`collab-card state-${data.state} ${selectedMemberId === member.id ? 'selected' : ''}`}
-              style={{ '--card-color': member.color || 'var(--accent)' } as CSSProperties}
-              onClick={() => onSelectMember(member.id)}
-            >
-              <ParticleProgressCanvas color={member.color || '#818cf8'} progress={data.progress} active={data.state === 'active'} />
-              <div className="collab-card-top">
-                <div className="collab-card-id">
-                  <Avatar member={member} size={28} ring={false} mood={data.state === 'active' ? 'working' : undefined} />
-                  <div className="collab-name-col">
-                    <strong>
-                      {member.name}
-                      {isLead && <Crown size={11} className="collab-mini-crown" />}
-                    </strong>
+      {/* 2-Column Sortable Spotlight Member Cards Grid (@dnd-kit + SpotlightCard) */}
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={allCards.map(c => c.member.id)} strategy={rectSortingStrategy}>
+          <div className="collab-grid">
+            {allCards.map(({ member, data, isLead }, idx) => (
+              <Fragment key={member.id}>
+                {idx === 2 && (
+                  <div className="collab-mid-connector" aria-hidden="true">
+                    <GlowingConnectorCanvas
+                      mode="mid"
+                      leftColor={allCards[2]?.member.color || '#38bdf8'}
+                      rightColor={allCards[3]?.member.color || '#6366f1'}
+                      leftActive={allCards[2]?.data.state === 'active'}
+                      rightActive={allCards[3]?.data.state === 'active'}
+                    />
                   </div>
-                </div>
-                <div className="collab-card-actions">
-                  <span className={`collab-badge state-${data.state}`}>{data.badge}</span>
-                  {onSpawnBranch && (
-                    <button
-                      type="button"
-                      className="collab-card-spawn"
-                      title={`给 ${member.name} 派生子 Agent`}
-                      aria-label={`给 ${member.name} 派生子 Agent`}
-                      onClick={(e) => { e.stopPropagation(); onSpawnBranch(member.id); }}
-                    >
-                      <Plus size={12} />
-                    </button>
-                  )}
-                </div>
-              </div>
+                )}
+                <SortableHiveCard
+                  id={member.id}
+                  member={member}
+                  data={data}
+                  isLead={isLead}
+                  selected={selectedMemberId === member.id}
+                  onSelect={() => onSelectMember(member.id)}
+                  onSpawnBranch={onSpawnBranch ? () => onSpawnBranch(member.id) : undefined}
+                />
+              </Fragment>
+            ))}
 
-              {data.subagents.length > 0 && (
-                <div className="collab-subagents">
-                  {data.subagents.slice(0, 3).map((sub, i) => (
-                    <div key={sub.id} className={`collab-sub-row tone-${sub.tone}`}>
-                      <i className="collab-sub-dot" aria-hidden="true" />
-                      <span className="collab-sub-title">{data.subagents.length > 1 ? `子 Agent #${i + 1} · ` : ''}{sub.title}</span>
-                      <span className="collab-sub-act">{sub.action}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+            {onSpawnBranch && (
+              <RippleButton type="button" className="collab-card collab-add-branch is-full-row" onClick={() => onSpawnBranch()}>
+                <span className="collab-add-ico"><Plus size={15} /></span>
+                <strong>挂新分叉子 Agent</strong>
+              </RippleButton>
+            )}
+          </div>
+        </SortableContext>
+      </DndContext>
+
+      {chartData.some(d => d.value > 0) && (
+        <ActivityChart data={chartData} color={center.color || '#6d7cff'} title="成员实时推进度" />
+      )}
+    </div>
+  );
+}
+
+function SortableHiveCard({
+  id,
+  member,
+  data,
+  isLead,
+  selected,
+  onSelect,
+  onSpawnBranch,
+}: {
+  id: string;
+  member: TeamMember;
+  data: { subagents: { id: string; title: string; action: string; tone: string }[]; state: string; badge: string; progress: number };
+  isLead: boolean;
+  selected: boolean;
+  onSelect: () => void;
+  onSpawnBranch?: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const dragStyle: CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.65 : 1,
+    zIndex: isDragging ? 20 : undefined,
+    '--card-color': member.color || 'var(--accent)',
+  } as CSSProperties;
+
+  return (
+    <div ref={setNodeRef} style={dragStyle}>
+      <SpotlightCard
+        className={`collab-card state-${data.state} ${selected ? 'selected' : ''}`}
+        accentColor={member.color || '#6d7cff'}
+        onClick={onSelect}
+      >
+        <ParticleProgressCanvas color={member.color || '#818cf8'} progress={data.progress} active={data.state === 'active'} />
+        <div className="collab-card-top">
+          <div className="collab-card-id">
+            <span className="collab-drag-handle" {...attributes} {...listeners} title="拖拽调整卡片顺序" onClick={e => e.stopPropagation()}>
+              <GripVertical size={12} />
+            </span>
+            <Avatar member={member} size={28} ring={false} mood={data.state === 'active' ? 'working' : undefined} />
+            <div className="collab-name-col">
+              <strong>
+                {member.name}
+                {isLead && <Crown size={11} className="collab-mini-crown" />}
+              </strong>
             </div>
-          </>
-        ))}
+          </div>
+          <div className="collab-card-actions">
+            <span className={`collab-badge state-${data.state}`}>{data.badge}</span>
+            {onSpawnBranch && (
+              <button
+                type="button"
+                className="collab-card-spawn"
+                title={`给 ${member.name} 派生子 Agent`}
+                aria-label={`给 ${member.name} 派生子 Agent`}
+                onClick={(e) => { e.stopPropagation(); onSpawnBranch(); }}
+              >
+                <Plus size={12} />
+              </button>
+            )}
+          </div>
+        </div>
 
-        {onSpawnBranch && (
-          <button type="button" className="collab-card collab-add-branch is-full-row" onClick={() => onSpawnBranch()}>
-            <span className="collab-add-ico"><Plus size={15} /></span>
-            <strong>挂新分叉子 Agent</strong>
-          </button>
+        {data.subagents.length > 0 && (
+          <div className="collab-subagents">
+            {data.subagents.slice(0, 3).map((sub, i) => (
+              <div key={sub.id} className={`collab-sub-row tone-${sub.tone}`}>
+                <i className="collab-sub-dot" aria-hidden="true" />
+                <span className="collab-sub-title">{data.subagents.length > 1 ? `子 Agent #${i + 1} · ` : ''}{sub.title}</span>
+                <span className="collab-sub-act">{sub.action}</span>
+              </div>
+            ))}
+          </div>
         )}
-      </div>
+      </SpotlightCard>
     </div>
   );
 }

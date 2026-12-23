@@ -5,8 +5,8 @@
 
 :root {
   color-scheme: light;
-  --font: "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
-  --mono: "Cascadia Code", "JetBrains Mono", Consolas, "Microsoft YaHei UI", monospace;
+  --font: "Inter Variable", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono Variable", "Cascadia Code", "JetBrains Mono", Consolas, "Microsoft YaHei UI", monospace;
 
   --bg: #f8f9fc;
   --bg-deep: #f1f3f8;

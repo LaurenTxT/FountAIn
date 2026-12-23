@@ -1,0 +1,164 @@
+/* ─── UI Studio Interactive Components (Spotlight, Ripple, Motion Tabs, Recharts, Embla) ─── */
+
+.ui-spotlight-card {
+  position: relative;
+  overflow: hidden;
+  --spot-x: 50%;
+  --spot-y: 50%;
+  --spot-opacity: 0;
+  --spot-color: var(--card-color, var(--m, var(--accent, #6d7cff)));
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+  transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.22s ease;
+  will-change: transform;
+}
+
+.ui-spotlight-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--spot-opacity);
+  background: radial-gradient(
+    260px circle at var(--spot-x) var(--spot-y),
+    color-mix(in srgb, var(--spot-color) 18%, transparent),
+    transparent 68%
+  );
+  transition: opacity 0.28s ease;
+  z-index: 1;
+}
+
+.ui-spotlight-card > *:not(.ui-spotlight-glow) {
+  position: relative;
+  z-index: 2;
+}
+
+/* Water-Ripple Button (Cult UI + Animate UI) */
+.ui-ripple-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.ui-ripple-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  z-index: 0;
+}
+
+.ui-ripple-wave {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.14) 55%, transparent 72%);
+  transform: scale(0);
+  opacity: 0.9;
+  animation: ui-ripple-expand 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes ui-ripple-expand {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* Motion layoutId Gliding Tabs (Motion Primitives + shadcn/ui) */
+.ui-animated-tabs {
+  position: relative;
+}
+
+.ui-animated-tab {
+  position: relative;
+  background: transparent !important;
+  box-shadow: none !important;
+  z-index: 1;
+}
+
+.ui-animated-tab-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  z-index: 0;
+}
+
+:root[data-theme="light"] .ui-animated-tab-pill {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+.ui-animated-tab-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Recharts Activity Sparkline */
+.ui-activity-chart {
+  padding: 10px 12px 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  background: rgba(18, 21, 30, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.ui-activity-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--ink-3);
+  margin-bottom: 4px;
+}
+.ui-activity-chart-head strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.ui-activity-chart-body {
+  width: 100%;
+  height: 42px;
+}
+
+.collab-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-3);
+  opacity: 0.32;
+  cursor: grab;
+  margin-right: -2px;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+.collab-card:hover .collab-drag-handle { opacity: 0.8; color: var(--ink-2); }
+.collab-drag-handle:active { cursor: grabbing; }
+
+/* Embla Carousel */
+.ui-embla-wrap {
+  position: relative;
+  width: 100%;
+}
+.ui-embla-viewport {
+  overflow: hidden;
+  width: 100%;
+}
+.ui-embla-container {
+  display: flex;
+  gap: 10px;
+}
+.ui-embla-slide {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.ui-embla-nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 6px;
+}

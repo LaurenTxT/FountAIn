@@ -3,6 +3,7 @@ import {joinClauses,plainFlowError,readableContent} from '../shared/content-pres
 import { GitBranch, GitCompareArrows, History, LayoutList, Terminal, Wrench } from 'lucide-react';
 import { WorkspaceCodePanel } from './workspace-code-panel';
 import { HiveBoard } from './hive-board';
+import { AnimatedTabs } from './ui-studio/AnimatedTabs';
 import { WorkspaceTerminalPanel } from './workspace-terminal-panel';
 import { FanoutModal } from './fanout-modal';
 import './workspace-tools.css';
@@ -912,14 +913,21 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
       {activeDocument?<ProjectDocument selection={activeDocument} invoke={invoke} onClose={()=>setDocument(undefined)}/>:!boardOpen?<aside className="project-side-rail" aria-label="看板已收起"><button type="button" className="icon-button" aria-label="展开看板" title="展开看板" onClick={()=>toggleBoard(true)}><PanelRightOpen size={16}/></button><button type="button" className="project-side-rail-label" onClick={()=>toggleBoard(true)}>看板</button>{data.overview.needsUser>0&&<span className="project-side-rail-count" title={`${data.overview.needsUser} 项待你决定`}>{data.overview.needsUser}</span>}</aside>:
       <div className="project-side">
         <div className="project-side-bar">
-          <div className="segmented side-segmented-icons" role="tablist" aria-label="项目工作台视图">
-            <button type="button" role="tab" aria-selected={boardView==='work'} className={boardView==='work'?'selected':''} onClick={()=>setBoardView('work')}><Sparkles size={13}/><span>工作</span></button>
-            <button type="button" role="tab" aria-selected={boardView==='plan'} className={boardView==='plan'?'selected':''} onClick={()=>setBoardView('plan')}><LayoutList size={13}/><span>方案进度{waiting.length > 0 ? ` (${waiting.length})` : ''}</span></button>
-            <button type="button" role="tab" aria-selected={boardView==='workshop'} className={boardView==='workshop'?'selected':''} onClick={()=>setBoardView('workshop')} title="SDD 双盲规范、并行盲写比稿与挂新分叉"><GitCompareArrows size={13}/><span>工坊</span></button>
-            <button type="button" role="tab" aria-selected={boardView==='code'} className={boardView==='code'?'selected':''} onClick={()=>setBoardView('code')}><GitBranch size={13}/><span>代码</span></button>
-            <button type="button" role="tab" aria-selected={boardView==='terminal'} className={boardView==='terminal'?'selected':''} onClick={()=>setBoardView('terminal')} title="交互终端与成员 CLI (Ctrl+J)"><Terminal size={13}/><span>终端</span></button>
-            <button type="button" role="tab" aria-selected={boardView==='progress'} className={boardView==='progress'?'selected':''} onClick={()=>setBoardView('progress')}><History size={13}/><span>历史</span></button>
-          </div>
+          <AnimatedTabs
+            layoutId={`workbench-tabs-${project.id}`}
+            className="side-segmented-icons"
+            ariaLabel="项目工作台视图"
+            value={boardView}
+            onChange={setBoardView}
+            items={[
+              { id: 'work', label: '工作', icon: <Sparkles size={13} /> },
+              { id: 'plan', label: `方案进度${waiting.length > 0 ? ` (${waiting.length})` : ''}`, icon: <LayoutList size={13} /> },
+              { id: 'workshop', label: '工坊', icon: <GitCompareArrows size={13} />, title: 'SDD 双盲规范、并行盲写比稿与挂新分叉' },
+              { id: 'code', label: '代码', icon: <GitBranch size={13} /> },
+              { id: 'terminal', label: '终端', icon: <Terminal size={13} />, title: '交互终端与成员 CLI (Ctrl+J)' },
+              { id: 'progress', label: '历史', icon: <History size={13} /> },
+            ]}
+          />
           <span className="project-side-tools">
             <button type="button" className="icon-button" aria-label="收起看板" title="收起右侧栏 (Ctrl+B)" onClick={()=>toggleBoard(false)}><PanelRightClose size={15}/></button>
           </span>

@@ -24,6 +24,8 @@ import { ContextMenu, type MenuItem, type MenuState } from './interactions';
 import { MemoryProposalDialog } from './memory';
 import { AttachButton, AttachmentList, AttachmentTray, useAttachments } from './attachments';
 import { VoiceInputButton } from './voice-input';
+import { AnimatedTabs } from './ui-studio/AnimatedTabs';
+import { RippleButton } from './ui-studio/RippleButton';
 import { Briefcase } from 'lucide-react';
 import { ImagePlus } from 'lucide-react';
 import { GeneratedImages, ImageGenerationDialog } from './generated-images';
@@ -1425,10 +1427,17 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           {!project && !personal && <button type="button" className="composer-tool" aria-label="生成图片" disabled={!canGenerateImage||state.active||busy||sending||Boolean(compressing)||!snapshot.backendReady} title={state.active?'生成图片：先暂停讨论并等待当前发言结束':canGenerateImage?'生成图片：让 ChatGPT 生成或修改一张图片':'生成图片：需要连接支持绘图的 ChatGPT，并允许联网'} onClick={()=>setImageDialog({text:draft,draftVersion:composer.version,attachments:attach.items})}><ImagePlus size={16}/></button>}
           {personal?.composerControls?.(room)}
           {!personal&&<div className="composer-mode">
-            <div className="segmented" role="radiogroup" aria-label="聊天方式">
-              <button type="button" role="radio" aria-checked={mode === 'chat'} className={mode === 'chat' ? 'selected' : ''} disabled={state.active} onClick={() => setMode('chat')} title={global || project ? '自由聊想法，转开会前由你审核' : '大家自由接话'}>闲聊</button>
-              <button type="button" role="radio" aria-checked={mode === 'meeting'} className={mode === 'meeting' ? 'selected' : ''} disabled={state.active} onClick={() => setMode('meeting')} title="每人回答一次后等你；点纪要结束">开会</button>
-            </div>
+            <AnimatedTabs
+              layoutId={`room-mode-${roomId}`}
+              role="radiogroup"
+              ariaLabel="聊天方式"
+              value={mode}
+              onChange={setMode}
+              items={[
+                { id: 'chat', label: '闲聊', disabled: state.active, title: global || project ? '自由聊想法（工作优先级低，不主动乱改文件）' : '大家自由接话' },
+                { id: 'meeting', label: '开会', disabled: state.active, title: '工作执行最高优先级：优先改代码、跑实验、出结果' },
+              ]}
+            />
             {mode === 'chat' && <button type="button" className="composer-pace-pill" onClick={() => choosePace(paceMs === 0 ? 6000 : paceMs === 6000 ? 12000 : 0)} title="点击切换闲聊阅读缓冲节奏（快 → 6s → 12s）；打字时 AI 自动让行">{paceMs === 0 ? '节奏 · 快' : `节奏 · ${paceMs / 1000}s`}</button>}
             {mode === 'meeting' && <>
               <label className="room-hand-option" title="一轮回答后举手，每人最多补充一次"><input type="checkbox" checked={handRaise&&participants.length>1} disabled={participants.length<2||state.active||discussion?.phase==='awaiting-host'} onChange={e => {setHandRaise(e.target.checked);if(e.target.checked)setHostPick(!project);}} />{project?'AI 补充':'举手'}</label>
@@ -1439,7 +1448,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           {!personal&&(discussion&&discussion.phase!=='idle'?discussion.style!=='chat':mode==='meeting')&&<button type="button" className={`button small ${discussion?.phase==='waiting_user'&&!discussion.questions.some(q=>q.to==='user'&&pendingDiscussionQuestion(q))?'primary':'secondary'} composer-minutes`} aria-label="整理会议纪要" title="整理会议纪要并结束本轮会议" disabled={!snapshot.backendReady||stopping||minutesBusy||historyOnly||Boolean(ownerQuestions.length||discussion?.interruption)||!hasMeetingRemarks(discussion,messages)||discussion?.phase==='summarizing'||!minutesMembers.length} onClick={()=>void openMinutes()}><FileStack size={14}/>纪要</button>}
           {(stopping||surface?.active||state.active||compressing||state.generatingImage||discussion&&['talking','raising','awaiting-host','closing','summarizing'].includes(discussion.phase))&&<button type="button" className="button small stop-button" aria-label="中止当前对话" disabled={!snapshot.backendReady||stopping} onClick={()=>{setStopping(true);void invoke('room.stop').catch(()=>{}).finally(()=>setStopping(false));}}><StopCircle size={14}/>中止</button>}
           {!workRequestMode && midTurnMode && activeSpeaker && <button type="button" className="button small secondary room-midturn-immediate" disabled={(!draft.trim() && !attach.items.length) || sending || busy || !snapshot.backendReady || !composer.ready} onClick={() => void sendMidTurn('immediate')} title={`不等待输出结束，立刻插队/联同当前内容发给 ${activeSpeaker.name} 处理（Ctrl+Enter）`}>立即发给 {activeSpeaker.name}</button>}
-          <button type="button" className="send-button room-send" aria-label={workRequestMode ? '发送任务要求' : midTurnMode && activeSpeaker ? `排队等 ${activeSpeaker.name} 说完再发` : personal?personal.kind==='desk'?'发送到工位':'发送到汇报':mode === 'meeting' && !(discussion && discussion.phase !== 'idle') ? '开始会议' : '发送到聊天室'} title={midTurnMode && activeSpeaker ? `等 ${activeSpeaker.name} 说完后自动一对一发送（Enter）` : undefined} disabled={Boolean(workRequestBlock) || (!draft.trim() && !attach.items.length) || sending || busy || Boolean(ownerQuestions.length||discussion?.interruption) || (!midTurnMode && state.active && state.mode !== 'discuss') || Boolean(compressing) || (!midTurnMode && !usable.length && !discussion && !relayDraft)  || !snapshot.backendReady || historyOnly || personalLoading || noTopic || !composer.ready} onClick={() => void send()}>{sending ? <LoaderCircle size={15} className="spin" /> : <Send size={15} />}</button>
+          <RippleButton type="button" className="send-button room-send" aria-label={workRequestMode ? '发送任务要求' : midTurnMode && activeSpeaker ? `排队等 ${activeSpeaker.name} 说完再发` : personal?personal.kind==='desk'?'发送到工位':'发送到汇报':mode === 'meeting' && !(discussion && discussion.phase !== 'idle') ? '开始会议' : '发送到聊天室'} title={midTurnMode && activeSpeaker ? `等 ${activeSpeaker.name} 说完后自动一对一发送（Enter）` : undefined} disabled={Boolean(workRequestBlock) || (!draft.trim() && !attach.items.length) || sending || busy || Boolean(ownerQuestions.length||discussion?.interruption) || (!midTurnMode && state.active && state.mode !== 'discuss') || Boolean(compressing) || (!midTurnMode && !usable.length && !discussion && !relayDraft)  || !snapshot.backendReady || historyOnly || personalLoading || noTopic || !composer.ready} onClick={() => void send()}>{sending ? <LoaderCircle size={15} className="spin" /> : <Send size={15} />}</RippleButton>
         </div>
       </div>
     </div>; })()}

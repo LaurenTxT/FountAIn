@@ -1,5 +1,6 @@
 import { MemberSelect } from './member-select';
 import { useState } from 'react';
+import { ImageCarousel } from './ui-studio/ImageCarousel';
 import { Download, FolderOpen, ImagePlus, LoaderCircle } from 'lucide-react';
 import type { Attachment, GeneratedImage, Snapshot } from '../shared/types';
 import { IMAGE_SEND_MAX } from '../shared/attachments';
@@ -12,10 +13,16 @@ export function GeneratedImages({ images, invoke, onEdit }: { images?: Generated
   const [preview,setPreview]=useState<GeneratedImage>(),[saved,setSaved]=useState<string>();
   if(!images?.length)return null;
   const save=(image:GeneratedImage)=>void invoke<{saved:boolean}>('attachment.save',{id:image.id,name:image.name}).then(result=>{if(result.saved)setSaved(image.id);}).catch(()=>{});
-  return <div className="generated-images" aria-label="生成的图片">{images.map(image=><div className="generated-image" key={image.id}>
-    <button type="button" className="generated-image-preview" aria-label="查看生成图片大图" onClick={()=>setPreview(image)}><img src={attachmentUrl(image)} alt="生成的图片" loading="lazy" /></button>
-    <div className="generated-image-actions"><button type="button" className="link-button" onClick={()=>save(image)}><Download size={13}/>{saved===image.id?'已保存':'保存图片'}</button><button type="button" className="link-button" onClick={()=>void invoke('attachment.reveal',{id:image.id,name:image.name}).catch(()=>{})}><FolderOpen size={13}/>查看位置</button>{onEdit&&<button type="button" className="link-button" onClick={()=>onEdit(image)}><ImagePlus size={13}/>修改这张图</button>}</div>
-  </div>)}{preview&&<Modal title="图片预览" onClose={()=>setPreview(undefined)} className="generated-image-modal"><div className="generated-image-full"><img src={attachmentUrl(preview)} alt="生成的图片大图"/></div><footer className="modal-footer"><button type="button" className="primary-button" onClick={()=>save(preview)}><Download size={14}/>保存图片</button></footer></Modal>}</div>;
+  const cards = images.map(image => (
+    <div className="generated-image" key={image.id}>
+      <button type="button" className="generated-image-preview" aria-label="查看生成图片大图" onClick={()=>setPreview(image)}><img src={attachmentUrl(image)} alt="生成的图片" loading="lazy" /></button>
+      <div className="generated-image-actions"><button type="button" className="link-button" onClick={()=>save(image)}><Download size={13}/>{saved===image.id?'已保存':'保存图片'}</button><button type="button" className="link-button" onClick={()=>void invoke('attachment.reveal',{id:image.id,name:image.name}).catch(()=>{})}><FolderOpen size={13}/>查看位置</button>{onEdit&&<button type="button" className="link-button" onClick={()=>onEdit(image)}><ImagePlus size={13}/>修改这张图</button>}</div>
+    </div>
+  ));
+  return <div className="generated-images" aria-label="生成的图片">
+    {cards.length >= 3 ? <ImageCarousel slides={cards} /> : cards}
+    {preview&&<Modal title="图片预览" onClose={()=>setPreview(undefined)} className="generated-image-modal"><div className="generated-image-full"><img src={attachmentUrl(preview)} alt="生成的图片大图"/></div><footer className="modal-footer"><button type="button" className="primary-button" onClick={()=>save(preview)}><Download size={14}/>保存图片</button></footer></Modal>}
+  </div>;
 }
 
 /** The explicit button is the permission to generate; ordinary/automatic room speech stays text-only. */
