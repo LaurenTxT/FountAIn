@@ -480,11 +480,11 @@ select option {
 }
 
 
-/* Tinted Inline Code Chips & Math Formula Highlights (Antigravity Editorial Style) */
+/* Tinted Inline Code Chips & Math Formula Highlights (Per-AI Signature Color) */
 .markdown :not(pre) > code {
-  color: #93b8f9 !important;
-  background: rgba(147, 184, 249, 0.09) !important;
-  border: 1px solid rgba(147, 184, 249, 0.16) !important;
+  color: color-mix(in srgb, var(--member-accent, #6ea2f8) 72%, #ffffff) !important;
+  background: color-mix(in srgb, var(--member-accent, #6ea2f8) 12%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--member-accent, #6ea2f8) 24%, transparent) !important;
   border-radius: 6px !important;
   padding: 1px 6px !important;
   margin: 0 1.5px;
@@ -495,9 +495,9 @@ select option {
 }
 
 .markdown .md-math:not(.md-math-display) {
-  color: #c4b5fd !important;
-  background: rgba(167, 139, 250, 0.09) !important;
-  border: 1px solid rgba(167, 139, 250, 0.16) !important;
+  color: color-mix(in srgb, var(--member-accent, #a78bfa) 76%, #ffffff) !important;
+  background: color-mix(in srgb, var(--member-accent, #a78bfa) 12%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--member-accent, #a78bfa) 24%, transparent) !important;
   border-radius: 6px !important;
   padding: 1px 6px !important;
   margin: 0 1.5px;
@@ -507,9 +507,9 @@ select option {
 
 .markdown .md-math-display {
   display: block;
-  color: #d8ccff !important;
-  background: rgba(167, 139, 250, 0.06) !important;
-  border: 1px solid rgba(167, 139, 250, 0.14) !important;
+  color: color-mix(in srgb, var(--member-accent, #a78bfa) 80%, #ffffff) !important;
+  background: color-mix(in srgb, var(--member-accent, #a78bfa) 8%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--member-accent, #a78bfa) 18%, transparent) !important;
   border-radius: 10px !important;
   padding: 10px 16px !important;
   margin: 10px 0 !important;
@@ -517,15 +517,15 @@ select option {
 }
 
 :root[data-theme="light"] .markdown :not(pre) > code {
-  color: #1d4ed8 !important;
-  background: rgba(37, 99, 235, 0.08) !important;
-  border-color: rgba(37, 99, 235, 0.18) !important;
+  color: color-mix(in srgb, var(--member-accent, #1d4ed8) 82%, #000000) !important;
+  background: color-mix(in srgb, var(--member-accent, #2563eb) 9%, transparent) !important;
+  border-color: color-mix(in srgb, var(--member-accent, #2563eb) 22%, transparent) !important;
 }
 :root[data-theme="light"] .markdown .md-math:not(.md-math-display),
 :root[data-theme="light"] .markdown .md-math-display {
-  color: #6d28d9 !important;
-  background: rgba(124, 58, 237, 0.07) !important;
-  border-color: rgba(124, 58, 237, 0.18) !important;
+  color: color-mix(in srgb, var(--member-accent, #6d28d9) 82%, #000000) !important;
+  background: color-mix(in srgb, var(--member-accent, #7c3aed) 8%, transparent) !important;
+  border-color: color-mix(in srgb, var(--member-accent, #7c3aed) 20%, transparent) !important;
 }
 
 
