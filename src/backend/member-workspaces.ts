@@ -404,6 +404,17 @@ export class MemberWorkspaces {
       case 'room.send':return this.send(roomId,p);
       case 'room.archive':return this.newTopic(roomId,p);
       case 'room.select':return this.select(roomId,String(p.threadId));
+      case 'room.readAll': {
+        if(room.kind!=='desk')throw new Error('只能在个人工位标记全部已读');
+        this.store.transaction(()=>{
+          for(const thread of this.store.roomThreads(roomId)){
+            const messages=this.ordered(thread.id,roomId);
+            if(messages.length)this.store.put('personal_read',`${roomId}:${thread.id}`,{fingerprint:this.token(thread.id,roomId,messages)});
+          }
+        });
+        this.host.changed();
+        return {read:true};
+      }
       case 'room.read':{const token=String(p.readToken??''),known=this.store.get<{roomId:RoomId;threadId:string}>('personal_read_tokens',`${roomId}:${token}`);if(!known||known.threadId!==this.current(room)?.id)throw new Error('阅读位置不属于当前话题');this.store.put('personal_read',`${roomId}:${known.threadId}`,{fingerprint:token});this.host.changed();return {read:true};}
       case 'room.stop':{const compression=this.compressions.get(roomId),key=room.kind==='desk'?this.current(room)?.id:roomId;if(key)this.generations.set(key,(this.generations.get(key)??0)+1);for(const run of this.roomRuns(room).filter(active))await this.host.stop(run.id);if(compression?.threadId===key)this.bump(roomId);this.host.changed();return {stopped:true};}
       case 'room.rename':{if(room.kind!=='desk')throw new Error('个人汇报使用固定对话');const thread=this.scopedThread(room,String(p.threadId)),title=String(p.title??'').trim().slice(0,80);if(!title)throw new Error('话题名称不能为空');this.store.put('room_threads',thread.id,{...thread,title,autoTitle:false});const topic=this.store.get<DeskTopic>('desk_topics',thread.id);if(topic){const session=this.store.get<Session>('sessions',topic.sessionId);if(session)this.store.put('sessions',session.id,{...session,title,autoTitle:false});}this.host.changed();return {title};}

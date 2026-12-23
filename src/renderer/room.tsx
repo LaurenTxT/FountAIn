@@ -1075,11 +1075,11 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         model = routed.model;
         effort = routed.effort;
       }
-      if (model) {
+      {
         const modeTag = costLabels[profile?.costMode ?? 'normal'] ?? '全勤';
         map[member.id] = {
-          short: shorten(model),
-          full: `${modeTag} · ${model}${effort ? ` · ${effort}` : ''}`,
+          short: model ? shorten(model) : '默认',
+          full: `${modeTag} · ${model ?? '执行器默认模型'}${effort ? ` · ${effort}` : ''}`,
         };
       }
     }

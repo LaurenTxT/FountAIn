@@ -397,12 +397,13 @@ export default function App() {
           const id = member.id;
           const status = memberStatus(id);
           const running = allRunning.some(run=>memberOfSession.get(run.sessionId)===id);
-          const deskNews = snapshot.rooms?.some(r=>r.roomId===`desk:${id}`&&(r.unread||r.pending));
+          const deskStatus = snapshot.rooms?.find(r=>r.roomId===`desk:${id}`);
+          const deskNews = [deskStatus?.unread && '未读', deskStatus?.pending && '待处理'].filter(Boolean).join('、');
           const deskOpen = view==='desk' && deskMemberId===id;
           return <div className={`roster-with-desk member-${id} ${deskOpen?'selected':''}`} key={id}><button type="button" className={`roster-row member-${id} mood-${status.mood} ${memberCard?.memberId === id ? 'open' : ''}`} key={id} aria-haspopup="dialog" onClick={event => openMemberCard(id, event.currentTarget)}>
             <Avatar member={member} size={32} mood={status.mood} />
             <span className="roster-text"><span className="roster-name"><strong>{member.name}</strong><QuotaBadge provider={member.executor} quota={snapshot.quotas?.[member.executor]} shared={sharedUsageFor(hudUsage, member.id, snapshot.settings.claudeAuthMode === 'api')}/></span><small title={status.text}>{status.text}</small></span>
-          </button><span className="roster-actions">{running&&<button type="button" className="icon-button roster-member-stop" aria-label={'中止 '+member.name} title={'中止 '+member.name+' 当前所有运行'} disabled={memberStopping||!snapshot.backendReady} onClick={()=>void prepareMemberStop(id)}><StopCircle size={14}/></button>}<button type="button" className={`icon-button roster-desk ${deskNews?'has-news':''}`} aria-label={member.name+' 的工位'} aria-current={deskOpen?'page':undefined} title={member.name+' 的工位：单独聊天'} onClick={()=>openDesk(id)}><Laptop size={15}/>{deskNews&&<span className="unread-dot" aria-label="工位有新结果或待回应"/>}</button></span></div>;
+          </button><span className="roster-actions">{running&&<button type="button" className="icon-button roster-member-stop" aria-label={'中止 '+member.name} title={'中止 '+member.name+' 当前所有运行'} disabled={memberStopping||!snapshot.backendReady} onClick={()=>void prepareMemberStop(id)}><StopCircle size={14}/></button>}<button type="button" className={`icon-button roster-desk ${deskNews?'has-news':''}`} aria-label={member.name+' 的工位'} aria-current={deskOpen?'page':undefined} title={member.name+' 的工位'+(deskNews?' · '+deskNews:'')} onClick={()=>openDesk(id)}><Laptop size={15}/>{deskStatus?.unread&&<span className="unread-dot" aria-label="工位有未读消息"/>}{deskStatus?.pending&&<span className="desk-pending-dot" aria-label="工位有待处理事项">!</span>}</button></span></div>;
         })}
         {(() => {
           const upgrades = team.members
