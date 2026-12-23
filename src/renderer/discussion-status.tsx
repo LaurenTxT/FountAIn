@@ -64,7 +64,7 @@ export function RoomPresence({ discussion: d, state, invited, ready, locked, bus
           const skipped=on?d?.skippedMembers?.[member.id]:undefined;
           const awaiting=d?.phase==='awaiting-host',pick=(awaiting||d?.phase==='raising'&&d.hostPick&&d.handRound?.status==='collecting')&&raised&&!skipped&&Boolean(onHost);
           const tag = skipped ? '已跳过' : speaking ? '发言中' : ballot?.status === 'done' ? (ballot.want ? `举手 ${ballot.want}/3` : '不补充') : ballot ? BALLOT[ballot.status] : undefined;
-          const modelInfo = on && ok ? modelLabels?.[member.id] : undefined;
+          const modelInfo = on ? modelLabels?.[member.id] : undefined;
           const baseTitle = skipped?.reason || ballot?.why || ballot?.error || (!ok ? `${member.product} 还没准备好` : locked ? on ? '正在发言中，稍后可调整' : '发言进行中，稍后可以邀请' : on ? '点一下请 TA 离开' : '点一下邀请 TA 加入当前讨论');
           const chipTitle = `${pick?ballot?.why:onConfigure&&on?'调整 '+member.name+' 的项目配置':baseTitle}${modelInfo ? `\n当前模型：${modelInfo.full}` : ''}`;
           return <span key={member.id} className="guest-chip-group"><button type="button" className={`guest-chip member-${member.id} ${on ? 'on' : ''} ${locked ? 'locked' : ''} ${speaking ? 'speaking' : ''} ${ok ? '' : 'unready'}`}

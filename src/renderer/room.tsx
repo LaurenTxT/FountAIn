@@ -1081,7 +1081,9 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       }
       if (!model) {
         const candidates = snapshot.runs.filter(run =>
-          sessions.get(run.sessionId)?.memberId === member.id &&
+          (sessions.get(run.sessionId)?.memberId === member.id ||
+            (!sessions.get(run.sessionId)?.memberId && run.provider === member.executor &&
+              team.members.filter(item => item.executor === member.executor).length === 1)) &&
           run.effectiveConfig?.modelStatus === 'reported' && run.effectiveConfig.model);
         candidates.sort((a, b) => Number(b.projectId === gitProjectId) - Number(a.projectId === gitProjectId) || b.updatedAt.localeCompare(a.updatedAt));
         model = candidates[0]?.effectiveConfig?.model;
