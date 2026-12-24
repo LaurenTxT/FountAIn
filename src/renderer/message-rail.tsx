@@ -38,6 +38,7 @@ export function MessageScrollRail({
 }) {
   const [activeIdx, setActiveIdx] = useState(0);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [manualOffset, setManualOffset] = useState<number | null>(null);
   const dragging = useRef(false);
   const railRef = useRef<HTMLDivElement>(null);
 
@@ -93,7 +94,7 @@ export function MessageScrollRail({
       });
       if (bestId) {
         const idx = items.findIndex(item => item.id === bestId);
-        if (idx !== -1) setActiveIdx(idx);
+        if (idx !== -1) { setActiveIdx(idx); setManualOffset(null); }
       }
     };
     const onScroll = () => {
@@ -125,13 +126,17 @@ export function MessageScrollRail({
   const windowH = Math.min(VIEW_HEIGHT, Math.max(44, totalH + 16));
   const needsScroll = totalH > windowH - 12;
 
-  // Keep the active segment smoothly centered inside the bounded fade window
+  // Keep the active segment smoothly centered inside the bounded fade window,
+  // unless the user independently scrolled the rail with the mouse wheel.
   const rawOffset = windowH / 2 - (clampedActive + 0.5) * STEP_PX;
   const minOffset = windowH - totalH - 8;
   const maxOffset = 8;
-  const translateY = needsScroll
+  const autoTranslateY = needsScroll
     ? Math.max(minOffset, Math.min(maxOffset, rawOffset))
     : (windowH - totalH) / 2;
+  const translateY = needsScroll && manualOffset !== null
+    ? Math.max(minOffset, Math.min(maxOffset, manualOffset))
+    : autoTranslateY;
 
   const scrubAt = (clientY: number) => {
     const rail = railRef.current;
@@ -151,6 +156,15 @@ export function MessageScrollRail({
       className="message-scroll-rail"
       style={{ height: `${windowH}px` }}
       aria-label="对话分段导航"
+      onWheel={e => {
+        if (!needsScroll) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setManualOffset(prev => {
+          const base = prev ?? autoTranslateY;
+          return Math.max(minOffset, Math.min(maxOffset, base - e.deltaY * 0.65));
+        });
+      }}
       onPointerDown={e => {
         if (e.button !== 0) return;
         dragging.current = true;
