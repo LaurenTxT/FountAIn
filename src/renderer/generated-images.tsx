@@ -126,16 +126,16 @@ export function GeneratedImages({ images, allImages, invoke, onEdit, onAsk }: { 
             </button>
           )}
         </div>
-        <footer className="modal-footer">
+        <footer className="modal-footer" style={{ gap: 18 }}>
           {onAsk && (
-            <button type="button" className="secondary-button" onClick={() => { setPreviewIdx(null); onAsk(preview); }}>
+            <button type="button" className="secondary-button" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => { setPreviewIdx(null); onAsk(preview); }}>
               <GitBranch size={14} />分支追问
             </button>
           )}
-          <button type="button" className="secondary-button" onClick={() => copyImg(preview)}>
+          <button type="button" className="secondary-button" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => copyImg(preview)}>
             {copiedId === preview.id ? <Check size={14} /> : <Copy size={14} />}{copiedId === preview.id ? '已复制' : '复制图片'}
           </button>
-          <button type="button" className="primary-button" onClick={() => save(preview)}>
+          <button type="button" className="primary-button" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => save(preview)}>
             <Download size={14} />{saved === preview.id ? '已保存' : '保存图片'}
           </button>
         </footer>
