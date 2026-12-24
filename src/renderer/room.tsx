@@ -1318,14 +1318,14 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           ? (targets: string[], key: string) => {
               const matched = targets.map(matchGeneratedImage).filter((img): img is NonNullable<RoomMessage['generatedImages']>[number] => Boolean(img));
               if (matched.length !== targets.length) return null;
-              return <GeneratedImages key={key} images={matched} invoke={invoke} onEdit={editGeneratedImage} />;
+              return <GeneratedImages key={key} images={matched} allImages={message.generatedImages} invoke={invoke} onEdit={editGeneratedImage} />;
             }
           : undefined;
         const renderInlineImage = message.generatedImages?.length
           ? (target: string, _label: string, key: string) => {
               const found = matchGeneratedImage(target);
               if (!found) return null;
-              return <GeneratedImages key={key} images={[found]} invoke={invoke} onEdit={editGeneratedImage} />;
+              return <GeneratedImages key={key} images={[found]} allImages={message.generatedImages} invoke={invoke} onEdit={editGeneratedImage} />;
             }
           : undefined;
         const reactable = !archived && snapshot.backendReady && ['done', 'failed', 'stopped'].includes(message.status ?? 'done');
@@ -1447,7 +1447,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             })()}
             {folded && <button type="button" className="link-button room-fold-button" aria-expanded={!folded} onClick={() => setExpanded(previous => { const next = new Set(previous); if (next.has(message.id)) next.delete(message.id); else next.add(message.id); return next; })}>展开全文</button>}
             {message.imageGeneration&&message.status==='speaking'&&!message.generatedImages?.length&&<small className="room-reply-note">正在生成图片，可以随时停止。</small>}
-            <GeneratedImages images={message.generatedImages?.filter(img => !inlineImageIds.has(img.id))} invoke={invoke} onEdit={editGeneratedImage}/>
+            <GeneratedImages images={message.generatedImages?.filter(img => !inlineImageIds.has(img.id))} allImages={message.generatedImages} invoke={invoke} onEdit={editGeneratedImage}/>
             {message.status === 'failed' && message.error && text && <small className="room-error">{message.error}</small>}
             {message.status !== 'speaking' && (() => {
               const gitFiles = msgGitChanges.get(message.id);

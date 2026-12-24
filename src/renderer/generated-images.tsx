@@ -1,7 +1,7 @@
 import { MemberSelect } from './member-select';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ImageCarousel } from './ui-studio/ImageCarousel';
-import { Download, FolderOpen, ImagePlus, LoaderCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, FolderOpen, ImagePlus, LoaderCircle } from 'lucide-react';
 import type { Attachment, GeneratedImage, Snapshot } from '../shared/types';
 import { IMAGE_SEND_MAX } from '../shared/attachments';
 import { AttachButton, AttachmentTray, attachmentUrl, useAttachments } from './attachments';
@@ -9,19 +9,61 @@ import { Modal } from './modals';
 import { useTeam } from './members';
 import type { Invoke } from './ui';
 
-export function GeneratedImages({ images, invoke, onEdit }: { images?: GeneratedImage[]; invoke: Invoke; onEdit?: (image:GeneratedImage)=>void }) {
-  const [preview,setPreview]=useState<GeneratedImage>(),[saved,setSaved]=useState<string>();
+export function GeneratedImages({ images, allImages, invoke, onEdit }: { images?: GeneratedImage[]; allImages?: GeneratedImage[]; invoke: Invoke; onEdit?: (image:GeneratedImage)=>void }) {
+  const gallery = allImages?.length ? allImages : (images ?? []);
+  const [previewIdx, setPreviewIdx] = useState<number | null>(null);
+  const [saved, setSaved] = useState<string>();
+  const preview = previewIdx !== null ? gallery[previewIdx] : undefined;
+  const hasMultiple = gallery.length > 1;
+  useEffect(() => {
+    if (previewIdx === null || !hasMultiple) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); setPreviewIdx(i => i === null ? null : (i - 1 + gallery.length) % gallery.length); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); setPreviewIdx(i => i === null ? null : (i + 1) % gallery.length); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [previewIdx, hasMultiple, gallery.length]);
   if(!images?.length)return null;
+  const openPreview = (image: GeneratedImage) => {
+    const idx = gallery.findIndex(g => g.id === image.id);
+    setPreviewIdx(idx >= 0 ? idx : 0);
+  };
   const save=(image:GeneratedImage)=>void invoke<{saved:boolean}>('attachment.save',{id:image.id,name:image.name}).then(result=>{if(result.saved)setSaved(image.id);}).catch(()=>{});
   const cards = images.map(image => (
     <div className="generated-image" key={image.id}>
-      <button type="button" className="generated-image-preview" aria-label="查看生成图片大图" onClick={()=>setPreview(image)}><img src={attachmentUrl(image)} alt="生成的图片" loading="lazy" /></button>
+      <button type="button" className="generated-image-preview" aria-label="查看生成图片大图" onClick={()=>openPreview(image)}><img src={attachmentUrl(image)} alt="生成的图片" loading="lazy" /></button>
       <div className="generated-image-actions"><button type="button" className="link-button" onClick={()=>save(image)}><Download size={13}/>{saved===image.id?'已保存':'保存图片'}</button><button type="button" className="link-button" onClick={()=>void invoke('attachment.reveal',{id:image.id,name:image.name}).catch(()=>{})}><FolderOpen size={13}/>查看位置</button>{onEdit&&<button type="button" className="link-button" onClick={()=>onEdit(image)}><ImagePlus size={13}/>修改这张图</button>}</div>
     </div>
   ));
   return <div className="generated-images" aria-label="生成的图片">
     {cards.length >= 3 ? <ImageCarousel slides={cards} /> : cards}
-    {preview&&<Modal title="图片预览" onClose={()=>setPreview(undefined)} className="generated-image-modal"><div className="generated-image-full"><img src={attachmentUrl(preview)} alt="生成的图片大图"/></div><footer className="modal-footer"><button type="button" className="primary-button" onClick={()=>save(preview)}><Download size={14}/>保存图片</button></footer></Modal>}
+    {preview && previewIdx !== null && (
+      <Modal
+        title={hasMultiple ? `图片预览（${previewIdx + 1} / ${gallery.length}）` : '图片预览'}
+        onClose={() => setPreviewIdx(null)}
+        className="generated-image-modal"
+      >
+        <div className="generated-image-full">
+          <img src={attachmentUrl(preview)} alt="生成的图片大图" />
+        </div>
+        <footer className="modal-footer" style={hasMultiple ? { justifyContent: 'space-between' } : undefined}>
+          {hasMultiple && (
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <button type="button" className="secondary-button" aria-label="上一张" onClick={() => setPreviewIdx((previewIdx - 1 + gallery.length) % gallery.length)}>
+                <ChevronLeft size={14} />上一张
+              </button>
+              <button type="button" className="secondary-button" aria-label="下一张" onClick={() => setPreviewIdx((previewIdx + 1) % gallery.length)}>
+                下一张<ChevronRight size={14} />
+              </button>
+            </div>
+          )}
+          <button type="button" className="primary-button" onClick={() => save(preview)}>
+            <Download size={14} />{saved === preview.id ? '已保存' : '保存图片'}
+          </button>
+        </footer>
+      </Modal>
+    )}
   </div>;
 }
 
