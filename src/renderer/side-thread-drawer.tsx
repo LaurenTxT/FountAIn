@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GitBranch, Send, CornerUpLeft, StopCircle, Trash2, X } from 'lucide-react';
-import type { RoomMessage, Snapshot, TimelineEvent } from '../shared/types';
+import type { GeneratedImage, RoomMessage, Snapshot, TimelineEvent } from '../shared/types';
+import { attachmentUrl } from './attachments';
 import type { Invoke } from './ui';
 import { Avatar, type TeamMember } from './members';
 import { Markdown } from './Markdown';
@@ -9,6 +10,7 @@ import { Markdown } from './Markdown';
 export interface SideThreadTarget {
   message: RoomMessage;
   excerpt?: string;
+  image?: GeneratedImage;
 }
 
 interface Turn {
@@ -329,7 +331,12 @@ export function SideThreadDrawer({
           `\n【用户追问】\n${q}`,
         ].filter(Boolean).join('\n');
       }
-      await invoke('session.send', { sessionId: sid, text: prompt, intent: 'message' });
+      await invoke('session.send', {
+        sessionId: sid,
+        text: prompt,
+        intent: 'message',
+        ...(target.image && !turns.length ? { attachments: [target.image] } : {}),
+      });
     } catch (e) {
       setError((e as Error).message || '发送失败');
     } finally {
@@ -420,6 +427,13 @@ export function SideThreadDrawer({
       </div>
 
       <div className="side-thread-quote">
+        {target.image && (
+          <img
+            src={attachmentUrl(target.image)}
+            alt={target.image.name}
+            style={{ maxWidth: '100%', maxHeight: 140, borderRadius: 8, marginBottom: 6, display: 'block', objectFit: 'contain' }}
+          />
+        )}
         <p>{focusPreview.slice(0, 140)}{focusPreview.length > 140 ? '…' : ''}</p>
       </div>
 

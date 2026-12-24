@@ -1,7 +1,7 @@
 import { MemberSelect } from './member-select';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { ImageCarousel } from './ui-studio/ImageCarousel';
-import { Check, ChevronLeft, ChevronRight, Copy, Download, FolderOpen, ImagePlus, LoaderCircle } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy, Download, FolderOpen, GitBranch, ImagePlus, LoaderCircle } from 'lucide-react';
 import type { Attachment, GeneratedImage, Snapshot } from '../shared/types';
 import { IMAGE_SEND_MAX } from '../shared/attachments';
 import { AttachButton, AttachmentTray, attachmentUrl, useAttachments } from './attachments';
@@ -34,7 +34,7 @@ async function copyImageToClipboard(url: string): Promise<boolean> {
   }
 }
 
-export function GeneratedImages({ images, allImages, invoke, onEdit }: { images?: GeneratedImage[]; allImages?: GeneratedImage[]; invoke: Invoke; onEdit?: (image:GeneratedImage)=>void }) {
+export function GeneratedImages({ images, allImages, invoke, onEdit, onAsk }: { images?: GeneratedImage[]; allImages?: GeneratedImage[]; invoke: Invoke; onEdit?: (image:GeneratedImage)=>void; onAsk?: (image:GeneratedImage)=>void }) {
   const gallery = allImages?.length ? allImages : (images ?? []);
   const [previewIdx, setPreviewIdx] = useState<number | null>(null);
   const [saved, setSaved] = useState<string>();
@@ -72,6 +72,7 @@ export function GeneratedImages({ images, allImages, invoke, onEdit }: { images?
       x: e.clientX,
       y: e.clientY,
       items: [
+        ...(onAsk ? [{ label: '分支追问这张图', icon: <GitBranch size={14} />, onSelect: () => { setPreviewIdx(null); onAsk(image); } }] : []),
         { label: '复制图片', icon: <Copy size={14} />, onSelect: () => copyImg(image) },
         { label: '保存图片', icon: <Download size={14} />, onSelect: () => save(image) },
         { label: '查看位置', icon: <FolderOpen size={14} />, onSelect: () => void invoke('attachment.reveal', { id: image.id, name: image.name }).catch(() => {}) },
@@ -81,7 +82,7 @@ export function GeneratedImages({ images, allImages, invoke, onEdit }: { images?
   const cards = images.map(image => (
     <div className="generated-image" key={image.id}>
       <button type="button" className="generated-image-preview" aria-label="查看生成图片大图" onClick={()=>openPreview(image)} onContextMenu={e => openImageMenu(e, image)}><img src={attachmentUrl(image)} alt="生成的图片" loading="lazy" /></button>
-      <div className="generated-image-actions"><button type="button" className="link-button" onClick={()=>copyImg(image)}>{copiedId===image.id?<Check size={13}/>:<Copy size={13}/>}{copiedId===image.id?'已复制':'复制图片'}</button><button type="button" className="link-button" onClick={()=>save(image)}><Download size={13}/>{saved===image.id?'已保存':'保存图片'}</button><button type="button" className="link-button" onClick={()=>void invoke('attachment.reveal',{id:image.id,name:image.name}).catch(()=>{})}><FolderOpen size={13}/>查看位置</button>{onEdit&&<button type="button" className="link-button" onClick={()=>onEdit(image)}><ImagePlus size={13}/>修改这张图</button>}</div>
+      <div className="generated-image-actions">{onAsk&&<button type="button" className="link-button" onClick={()=>onAsk(image)}><GitBranch size={13}/>分支追问</button>}<button type="button" className="link-button" onClick={()=>copyImg(image)}>{copiedId===image.id?<Check size={13}/>:<Copy size={13}/>}{copiedId===image.id?'已复制':'复制图片'}</button><button type="button" className="link-button" onClick={()=>save(image)}><Download size={13}/>{saved===image.id?'已保存':'保存图片'}</button><button type="button" className="link-button" onClick={()=>void invoke('attachment.reveal',{id:image.id,name:image.name}).catch(()=>{})}><FolderOpen size={13}/>查看位置</button>{onEdit&&<button type="button" className="link-button" onClick={()=>onEdit(image)}><ImagePlus size={13}/>修改这张图</button>}</div>
     </div>
   ));
   return <div className="generated-images" aria-label="生成的图片">
@@ -126,6 +127,11 @@ export function GeneratedImages({ images, allImages, invoke, onEdit }: { images?
           )}
         </div>
         <footer className="modal-footer">
+          {onAsk && (
+            <button type="button" className="secondary-button" onClick={() => { setPreviewIdx(null); onAsk(preview); }}>
+              <GitBranch size={14} />分支追问
+            </button>
+          )}
           <button type="button" className="secondary-button" onClick={() => copyImg(preview)}>
             {copiedId === preview.id ? <Check size={14} /> : <Copy size={14} />}{copiedId === preview.id ? '已复制' : '复制图片'}
           </button>
