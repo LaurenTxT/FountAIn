@@ -6380,9 +6380,11 @@ export class Engine {
       throw new Error("只能撤回当前话题里的消息");
     if (message.author !== "user" || message.system)
       throw new Error("只能撤回自己发送的消息");
-    if (this.roomStore.roomState().active) {
+    if (this.roomStore.roomState().active || this.roomRunning) {
       await this.roomStop();
+      if (this.roomRunning) await this.roomRunning.catch(() => {});
     }
+    this.roomStopping = false;
     const all = this.roomStore.allRoomMessages(thread.id);
     const idx = all.findIndex((item) => item.id === messageId);
     this.roomStore.delete("room_messages", messageId);
@@ -6393,7 +6395,22 @@ export class Engine {
         }
       }
     }
-    this.roomStore.put("room", "state", this.roomStore.roomState());
+    const curState = this.roomStore.roomState();
+    const cleanedDiscussion = curState.discussion
+      ? {
+          ...curState.discussion,
+          unknownRunId: undefined,
+          unknownRunIds: undefined,
+          stoppedMembers: [],
+          reason: undefined,
+        }
+      : undefined;
+    this.roomStore.put("room", "state", {
+      ...curState,
+      active: false,
+      speaking: undefined,
+      ...(cleanedDiscussion ? { discussion: cleanedDiscussion } : {}),
+    });
     this.broadcast();
     return { recalled: true, text: message.text, attachments: message.attachments ?? [] };
   }
