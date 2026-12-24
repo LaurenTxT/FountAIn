@@ -302,14 +302,6 @@
   width: max-content !important;
   flex-wrap: nowrap !important;
 }
-.room-line:not(.mine) .room-message-actions .reaction-picker {
-  left: 0 !important;
-  right: auto !important;
-}
-.room-line.mine .room-message-actions .reaction-picker {
-  right: 0 !important;
-  left: auto !important;
-}
 
 .room-message.speaking .room-bubble {
   border: none !important;
