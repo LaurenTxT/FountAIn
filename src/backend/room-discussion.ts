@@ -860,7 +860,10 @@ ${JSON.stringify(context)}`;
     const remaining = d.questions.filter(q => this.blockingQuestion(d,q) && !reply.answers?.includes(q.id) && !(d.style === 'chat' && caughtUp && q.to === author));
     const newBlocking=reply.questions?.filter(q=>!d.skippedMembers?.[q.to]&&!this.store.roomState().restingMemberIds?.includes(q.to));
     if (remaining.length + (newBlocking?.length ?? 0) > 64) throw new Error('还有太多问题没回答，请先说明这次最需要讨论什么。');
-    if (reply.action === 'ask_user' && !reply.questions?.some(q => q.to === 'user')) throw new DiscussionFormatError('等待用户时必须给出待回答问题。', true);
+    if (reply.action === 'ask_user' && !reply.questions?.some(q => q.to === 'user')) {
+      if (reply.body?.trim()) { reply.action = 'speak'; }
+      else throw new DiscussionFormatError('等待用户时必须给出待回答问题。', true);
+    }
     if (reply.action === 'propose' && (d.phase !== 'talking' || !caughtUp ||
       !this.casual(d) && (remaining.length || newBlocking?.length || reply.next || reply.reviewQuestions || d.reviewRequired.some(id => id !== author&&!d.skippedMembers?.[id])))) { reply.action = 'speak'; warn('仍有消息或问题待核对，收尾提议已作为普通发言保留'); }
     if (reply.action === 'accept' || reply.action === 'reject') {
