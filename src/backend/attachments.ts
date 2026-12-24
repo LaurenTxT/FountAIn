@@ -102,6 +102,51 @@ export function describeAttachments(attachments: StoredAttachment[], options: { 
       }
       continue;
     }
+function listZipEntries(filePath: string, maxEntries = 80): { total: number; lines: string[] } | undefined {
+  try {
+    const buf = readFileSync(filePath);
+    // Find End of Central Directory (EOCD) signature 0x06054b50 near end of file
+    let eocd = -1;
+    const minOff = Math.max(0, buf.length - 65557);
+    for (let i = buf.length - 22; i >= minOff; i--) {
+      if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return undefined;
+    const cdSize = buf.readUInt32LE(eocd + 12);
+    const cdOffset = buf.readUInt32LE(eocd + 16);
+    const cdEnd = Math.min(buf.length, cdOffset + cdSize);
+    const lines: string[] = [];
+    let total = 0;
+    let off = cdOffset;
+    while (off + 46 <= cdEnd && buf.readUInt32LE(off) === 0x02014b50) {
+      const uncompSize = buf.readUInt32LE(off + 24);
+      const nameLen = buf.readUInt16LE(off + 28);
+      const extraLen = buf.readUInt16LE(off + 30);
+      const commentLen = buf.readUInt16LE(off + 32);
+      const name = buf.subarray(off + 46, off + 46 + nameLen).toString('utf8');
+      total++;
+      if (lines.length < maxEntries) {
+        lines.push(name.endsWith('/') ? `- ${name}` : `- ${name} (${sizeText(uncompSize)})`);
+      }
+      off += 46 + nameLen + extraLen + commentLen;
+    }
+    return total > 0 ? { total, lines } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+    if (/\.zip$/i.test(item.name)) {
+      const zip = listZipEntries(item.path);
+      if (zip) {
+        const more = zip.total > zip.lines.length ? `\n- …（共 ${zip.total} 项）` : '';
+        lines.push(`- ${item.name}（ZIP 压缩包，${sizeText(item.size)}，含 ${zip.total} 项，目录清单在下方）${where}`);
+        blocks.push(`#### ${item.name}（压缩包目录）\n${zip.lines.join('\n')}${more}`);
+      } else {
+        lines.push(`- ${item.name}（ZIP 压缩包，${sizeText(item.size)}）${where}`);
+      }
+      continue;
+    }
     const text = item.kind === 'text' && inlined + item.size <= TEXT_INLINE_TOTAL ? readInlineText(item) : undefined;
     if (text !== undefined) {
       inlined += item.size;
