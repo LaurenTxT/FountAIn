@@ -7204,6 +7204,9 @@ export class Engine {
       purpose: "room-summary" as const,
       roomId: this.roomId,
       roomThreadId: threadId,
+      ...(member.executor === "dsh"
+        ? { model: "deepseek-v4-pro", effort: undefined }
+        : {}),
     };
     this.store.put("sessions", session.id, session);
     this.setRoomState({ compressing: member.id, compressingAuto: auto || undefined });
