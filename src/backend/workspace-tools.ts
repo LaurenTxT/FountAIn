@@ -59,11 +59,15 @@ function runGit(
   args: string[],
   timeout = 20_000,
 ): Promise<{ stdout: string; stderr: string; code: number }> {
+  const cleanEnv = { ...process.env };
+  for (const key of Object.keys(cleanEnv)) {
+    if (/^GIT_(?:CONFIG_|DIR$|WORK_TREE$|INDEX_FILE$)/i.test(key)) delete cleanEnv[key];
+  }
   return new Promise((resolve) => {
     execFile(
       'git',
       args,
-      { cwd, windowsHide: true, maxBuffer: 16 * 1024 * 1024, timeout },
+      { cwd, env: cleanEnv, windowsHide: true, maxBuffer: 16 * 1024 * 1024, timeout },
       (error, stdout, stderr) => {
         const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0;
         resolve({ stdout: String(stdout ?? ''), stderr: String(stderr ?? ''), code });
