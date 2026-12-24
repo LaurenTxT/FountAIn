@@ -1839,7 +1839,9 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       <button
         type="button"
         className="side-thread-sel-pill"
-        style={{ left: selectionAsk.x, top: selectionAsk.y }}
+        aria-label="分支追问选中内容"
+        title="分支追问选中内容"
+        style={{ left: selectionAsk.x, top: selectionAsk.y, padding: '6px', width: 28, height: 28, display: 'grid', placeItems: 'center' }}
         onMouseDown={e => e.preventDefault()}
         onClick={() => {
           openSideThread({ message: selectionAsk.message, excerpt: selectionAsk.excerpt });
@@ -1847,7 +1849,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           window.getSelection()?.removeAllRanges();
         }}
       >
-        分支追问选中内容
+        <GitBranch size={14} />
       </button>
     )}
     {sideThreads.map((st, idx) => (
