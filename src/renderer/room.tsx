@@ -1281,7 +1281,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                     return <button key={b.key} type="button" className="room-branch-pill" title={b.excerpt ? `继续追问：${b.excerpt}` : '打开已保存的分支追问'} onClick={() => setSideThread({ message, excerpt: b.excerpt })}>
                       <GitBranch size={11} />
                       <span>{label}</span>
-                      <em>{Math.ceil(b.turnCount / 2)}</em>
+                      
                     </button>;
                   })}
                 </div>;
@@ -1521,7 +1521,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                   return <button key={b.key} type="button" className="room-branch-pill" title={b.excerpt ? `继续追问：${b.excerpt}` : '打开已保存的分支追问'} onClick={() => setSideThread({ message, excerpt: b.excerpt })}>
                     <GitBranch size={11} />
                     <span>{label}</span>
-                    <em>{Math.ceil(b.turnCount / 2)}</em>
+                    
                   </button>;
                 })}
               </div>;
