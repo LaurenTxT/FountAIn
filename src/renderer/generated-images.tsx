@@ -1,18 +1,45 @@
 import { MemberSelect } from './member-select';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { ImageCarousel } from './ui-studio/ImageCarousel';
-import { ChevronLeft, ChevronRight, Download, FolderOpen, ImagePlus, LoaderCircle } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy, Download, FolderOpen, ImagePlus, LoaderCircle } from 'lucide-react';
 import type { Attachment, GeneratedImage, Snapshot } from '../shared/types';
 import { IMAGE_SEND_MAX } from '../shared/attachments';
 import { AttachButton, AttachmentTray, attachmentUrl, useAttachments } from './attachments';
+import { ContextMenu, type MenuState } from './interactions';
 import { Modal } from './modals';
 import { useTeam } from './members';
 import type { Invoke } from './ui';
+
+async function copyImageToClipboard(url: string): Promise<boolean> {
+  try {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('load failed'));
+      img.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || img.width;
+    canvas.height = img.naturalHeight || img.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    ctx.drawImage(img, 0, 0);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) return false;
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function GeneratedImages({ images, allImages, invoke, onEdit }: { images?: GeneratedImage[]; allImages?: GeneratedImage[]; invoke: Invoke; onEdit?: (image:GeneratedImage)=>void }) {
   const gallery = allImages?.length ? allImages : (images ?? []);
   const [previewIdx, setPreviewIdx] = useState<number | null>(null);
   const [saved, setSaved] = useState<string>();
+  const [copiedId, setCopiedId] = useState<string>();
+  const [menu, setMenu] = useState<MenuState | null>(null);
   const preview = previewIdx !== null ? gallery[previewIdx] : undefined;
   const hasMultiple = gallery.length > 1;
   useEffect(() => {
@@ -30,10 +57,31 @@ export function GeneratedImages({ images, allImages, invoke, onEdit }: { images?
     setPreviewIdx(idx >= 0 ? idx : 0);
   };
   const save=(image:GeneratedImage)=>void invoke<{saved:boolean}>('attachment.save',{id:image.id,name:image.name}).then(result=>{if(result.saved)setSaved(image.id);}).catch(()=>{});
+  const copyImg = (image: GeneratedImage) => {
+    void copyImageToClipboard(attachmentUrl(image)).then(ok => {
+      if (ok) {
+        setCopiedId(image.id);
+        window.setTimeout(() => setCopiedId(cur => cur === image.id ? undefined : cur), 1500);
+      }
+    });
+  };
+  const openImageMenu = (e: MouseEvent, image: GeneratedImage) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: [
+        { label: '复制图片', icon: <Copy size={14} />, onSelect: () => copyImg(image) },
+        { label: '保存图片', icon: <Download size={14} />, onSelect: () => save(image) },
+        { label: '查看位置', icon: <FolderOpen size={14} />, onSelect: () => void invoke('attachment.reveal', { id: image.id, name: image.name }).catch(() => {}) },
+      ],
+    });
+  };
   const cards = images.map(image => (
     <div className="generated-image" key={image.id}>
-      <button type="button" className="generated-image-preview" aria-label="查看生成图片大图" onClick={()=>openPreview(image)}><img src={attachmentUrl(image)} alt="生成的图片" loading="lazy" /></button>
-      <div className="generated-image-actions"><button type="button" className="link-button" onClick={()=>save(image)}><Download size={13}/>{saved===image.id?'已保存':'保存图片'}</button><button type="button" className="link-button" onClick={()=>void invoke('attachment.reveal',{id:image.id,name:image.name}).catch(()=>{})}><FolderOpen size={13}/>查看位置</button>{onEdit&&<button type="button" className="link-button" onClick={()=>onEdit(image)}><ImagePlus size={13}/>修改这张图</button>}</div>
+      <button type="button" className="generated-image-preview" aria-label="查看生成图片大图" onClick={()=>openPreview(image)} onContextMenu={e => openImageMenu(e, image)}><img src={attachmentUrl(image)} alt="生成的图片" loading="lazy" /></button>
+      <div className="generated-image-actions"><button type="button" className="link-button" onClick={()=>copyImg(image)}>{copiedId===image.id?<Check size={13}/>:<Copy size={13}/>}{copiedId===image.id?'已复制':'复制图片'}</button><button type="button" className="link-button" onClick={()=>save(image)}><Download size={13}/>{saved===image.id?'已保存':'保存图片'}</button><button type="button" className="link-button" onClick={()=>void invoke('attachment.reveal',{id:image.id,name:image.name}).catch(()=>{})}><FolderOpen size={13}/>查看位置</button>{onEdit&&<button type="button" className="link-button" onClick={()=>onEdit(image)}><ImagePlus size={13}/>修改这张图</button>}</div>
     </div>
   ));
   return <div className="generated-images" aria-label="生成的图片">
@@ -60,7 +108,7 @@ export function GeneratedImages({ images, allImages, invoke, onEdit }: { images?
               <ChevronLeft size={20} />
             </button>
           )}
-          <img src={attachmentUrl(preview)} alt="生成的图片大图" style={hasMultiple ? { maxWidth: 'calc(100% - 96px)' } : undefined} />
+          <img src={attachmentUrl(preview)} alt="生成的图片大图" onContextMenu={e => openImageMenu(e, preview)} style={hasMultiple ? { maxWidth: 'calc(100% - 96px)' } : undefined} />
           {hasMultiple && (
             <button
               type="button"
@@ -78,12 +126,16 @@ export function GeneratedImages({ images, allImages, invoke, onEdit }: { images?
           )}
         </div>
         <footer className="modal-footer">
+          <button type="button" className="secondary-button" onClick={() => copyImg(preview)}>
+            {copiedId === preview.id ? <Check size={14} /> : <Copy size={14} />}{copiedId === preview.id ? '已复制' : '复制图片'}
+          </button>
           <button type="button" className="primary-button" onClick={() => save(preview)}>
             <Download size={14} />{saved === preview.id ? '已保存' : '保存图片'}
           </button>
         </footer>
       </Modal>
     )}
+    <ContextMenu menu={menu} onClose={() => setMenu(null)} />
   </div>;
 }
 
