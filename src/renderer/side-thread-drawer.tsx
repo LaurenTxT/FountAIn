@@ -350,7 +350,7 @@ export function SideThreadDrawer({
   const lastAssistantText = [...turns].reverse().find(t => t.role === 'assistant')?.text;
   const focusPreview = (target.excerpt || target.message.text)
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/[*_`#>~]+/g, '')
+    .replace(/[*_`#>~$]+/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 

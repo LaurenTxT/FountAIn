@@ -1262,7 +1262,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               {quoteId && <div className="room-user-quote">{message.ownerInterruption?'引用':'回复'} {quoted ? (() => {
                 const clean = quoted.text
                   .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-                  .replace(/[*_`#>~]+/g, '')
+                  .replace(/[*_`#>~$]+/g, '')
                   .replace(/\s+/g, ' ')
                   .trim();
                 return `${name(quoted)}：${clean.slice(0, 72)}${clean.length > 72 ? '…' : ''}`;
