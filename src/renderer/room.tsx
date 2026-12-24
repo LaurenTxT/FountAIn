@@ -612,11 +612,11 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     document.addEventListener('mouseup', onMouseUp);
     return () => document.removeEventListener('mouseup', onMouseUp);
   }, [messages]);
-  const [msgGitChanges, setMsgGitChanges] = useState<Map<string, { target: string; detail: string; added: number; deleted: number }[]>>(() => {
+  const [msgGitChanges, setMsgGitChanges] = useState<Map<string, { target: string; detail: string; added: number; deleted: number; created?: boolean }[]>>(() => {
     try {
       const raw = localStorage.getItem('fountain.msgGitChanges');
       if (raw) {
-        const parsed = (JSON.parse(raw) as [string, { target: string; detail: string; added: number; deleted: number }[]][])
+        const parsed = (JSON.parse(raw) as [string, { target: string; detail: string; added: number; deleted: number; created?: boolean }[]][])
           .filter(([, list]) => Array.isArray(list) && list.length > 0 && list.length <= 120);
         return new Map(parsed);
       }
@@ -661,7 +661,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           setMsgGitChanges(prev => {
             const next = new Map(prev);
             for (const [id, before] of baselines.entries()) {
-              const changed: { target: string; detail: string; added: number; deleted: number }[] = [];
+              const changed: { target: string; detail: string; added: number; deleted: number; created?: boolean }[] = [];
               if (res.isRepo) {
                 for (const f of res.files ?? []) {
                   const a = f.added ?? 0;
@@ -673,6 +673,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                       detail: f.path,
                       added: b ? Math.max(0, a - b.added) : a,
                       deleted: b ? Math.max(0, d - b.deleted) : d,
+                      created: !b,
                     });
                   }
                 }
@@ -688,6 +689,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                       detail: f.path,
                       added: delta > 0 ? delta : 0,
                       deleted: delta < 0 ? -delta : 0,
+                      created: !b,
                     });
                   }
                 }
@@ -1473,7 +1475,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             {message.status === 'failed' && message.error && text && <small className="room-error">{message.error}</small>}
             {message.status !== 'speaking' && (() => {
               const gitFiles = msgGitChanges.get(message.id);
-              let files: { target: string; detail?: string; added: number; deleted: number }[] = [];
+              let files: { target: string; detail?: string; added: number; deleted: number; created?: boolean }[] = [];
               if (gitFiles && gitFiles.length > 0) {
                 files = gitFiles;
               } else {
@@ -1498,7 +1500,13 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                 <details className="ag-msg-changes">
                   <summary className="ag-msg-changes-bar">
                     <span className="ag-msg-changes-left">
-                      <span>{files.length} {files.length === 1 ? 'file' : 'files'} changed</span>
+                      <span>{(() => {
+                        const createdCount = files.filter(f => f.created).length;
+                        const changedCount = files.length - createdCount;
+                        if (createdCount === files.length) return `${createdCount} ${createdCount === 1 ? 'file' : 'files'} created`;
+                        if (createdCount === 0) return `${changedCount} ${changedCount === 1 ? 'file' : 'files'} changed`;
+                        return `${createdCount} created, ${changedCount} changed`;
+                      })()}</span>
                       {hasLineCounts && <em className="add">+{totalAdd}</em>}
                       {hasLineCounts && <em className="del">-{totalDel}</em>}
                       <span className="ag-msg-changes-chev" aria-hidden="true">›</span>
