@@ -1394,7 +1394,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               const totalSec = elapsedSec(run?.createdAt ?? message.at);
               const idleSec = activity?.lastEventAt ? elapsedSec(activity.lastEventAt) : totalSec;
               const tone = activity?.waitingApproval ? 'warn' : idleSec >= 90 ? 'stale' : activity?.lastEventAt && idleSec < 15 ? 'active' : 'wait';
-              const heartbeat = activity?.waitingApproval ? '请查看「待你处理」' : activity?.lastEventAt ? (idleSec < 5 ? '刚刚有动态' : `${formatSeconds(idleSec)} 前有动态`) : (idleSec >= 90 ? `已静默 ${formatSeconds(idleSec)}，可能较慢或卡住` : '等待首包…');
+              const heartbeat = activity?.waitingApproval ? '请查看「待你处理」' : activity?.lastEventAt ? (idleSec < 5 ? '刚刚有动态' : `${formatSeconds(idleSec)} 前有动态`) : (idleSec >= 90 ? `已静默 ${formatSeconds(idleSec)}，可能较慢或卡住` : '');
               const donePlan = activity?.plan.filter(s => s.status === 'completed').length ?? 0;
               return <div className={`room-thinking tone-${tone}`} aria-live="polite">
                 <div className="room-thinking-head">
@@ -1402,7 +1402,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                   <span className="room-thinking-phase">{activity?.phaseLabel ?? '思考中'}</span>
                   <span className="room-thinking-elapsed">{formatSeconds(totalSec)}</span>
                   {activity?.plan.length ? <span className="room-plan-count">{donePlan}/{activity.plan.length}</span> : null}
-                  <span className="room-thinking-heartbeat">{heartbeat}</span>
+                  {heartbeat ? <span className="room-thinking-heartbeat">{heartbeat}</span> : null}
                 </div>
                 {activity?.plan.length ? <ul className="room-plan-list">{activity.plan.map((step, i) => <li key={i} className={`room-plan-item is-${step.status}`}><span className="room-plan-mark" aria-hidden="true">{step.status === 'completed' ? '✓' : step.status === 'in_progress' ? '●' : '○'}</span><span>{step.text}</span></li>)}</ul> : null}
                 {!activity?.plan.length && activity?.steps.length ? <ul className="room-plan-list room-step-timeline">{activity.steps.map((step, i) => {

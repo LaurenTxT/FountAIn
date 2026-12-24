@@ -254,7 +254,7 @@ export function SideThreadDrawer({
     const fmt = (s: number) => s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
     const heartbeat = lastEventAt
       ? (idleSec < 5 ? '刚刚有动态' : `${fmt(idleSec)} 前有动态`)
-      : (idleSec >= 90 ? `已静默 ${fmt(idleSec)}` : '等待首包…');
+      : (idleSec >= 90 ? `已静默 ${fmt(idleSec)}` : '');
     return { phaseLabel, steps: steps.slice(-4), reasoning, totalText: fmt(totalSec), heartbeat, tone };
   }, [running, activeRunStatus, activeRun?.createdAt, mergedEvents, nowMs]);
 
@@ -436,7 +436,7 @@ export function SideThreadDrawer({
               <span className={`room-thinking-dot tone-${activity.tone}`} aria-hidden="true" />
               <span className="room-thinking-phase">{activity.phaseLabel}</span>
               <span className="room-thinking-elapsed">{activity.totalText}</span>
-              <span className="room-thinking-heartbeat">{activity.heartbeat}</span>
+              {activity.heartbeat ? <span className="room-thinking-heartbeat">{activity.heartbeat}</span> : null}
             </div>
             {activity.steps.length > 0 && (
               <ul className="room-plan-list room-step-timeline">
