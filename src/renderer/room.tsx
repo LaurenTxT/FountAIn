@@ -1646,7 +1646,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         })}
       </div>}
       <div className={`composer room-input ${attach.dragging ? 'dragging' : ''}`}>
-        {attach.dragging && <div className="drop-hint">松开即可附上文件</div>}
+
         <AttachmentTray items={attach.items} onRemove={attach.remove} />
         {composer.error&&<p role="status" className="composer-draft-error">{composer.error} <button type="button" className="link-button" onClick={composer.retry}>重试保存草稿</button></p>}
         {discussion?.handRound&&(discussion.phase==='awaiting-host'||discussion.phase==='raising'&&discussion.hostPick&&discussion.handRound.status==='collecting')&&<section className="room-host-choice" aria-label="举手点名">
@@ -1804,7 +1804,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             onDragLeave={event=>{event.stopPropagation();questionAttach.dropTarget.onDragLeave(event);}}
             onDragOver={event=>{event.stopPropagation();questionAttach.dropTarget.onDragOver(event);}}
             onDrop={event=>{if(questionBusy||questionAttach.busy){event.preventDefault();event.stopPropagation();return;}questionAttach.dropTarget.onDrop(event);}}>
-            {questionAttach.dragging&&<p className="panel-muted">松开即可附到这条回答中</p>}
+
             <label className="field oq-field">
               <span>{questionDialog.questionId ? '你的回答' : '你的问题'}</span>
               <textarea ref={questionTextarea} onPaste={questionAttach.onPaste} className="oq-textarea" rows={4} autoFocus maxLength={12000} disabled={questionBusy||questionAttach.busy} placeholder={questionDialog.questionId ? '写下你的决定或补充… Enter 提交，Shift + Enter 换行' : '写下你要打断提出的问题… Enter 发送，Shift + Enter 换行'} value={questionDialog.text} onChange={e=>setQuestionDialog({...questionDialog,text:e.target.value})} onKeyDown={event => { if (isSendKey(event)) { event.preventDefault(); void submitQuestion(); } }} />
