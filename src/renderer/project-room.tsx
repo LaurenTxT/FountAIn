@@ -945,8 +945,8 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         </> : picking ? (
           <div className="plan-progress-items" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{items}</div>
         ) : (
-          <div className="dock-row" style={{ padding: '16px 14px', justifyContent: 'space-between' }}>
-            <p style={{ margin: 0, color: 'var(--ink-2)' }}>当前没有进行中的方案。</p>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '48px 16px', color: 'var(--ink-3)' }}>
+            <span style={{ fontSize: 13 }}>暂无方案</span>
             <button type="button" className="button small primary" disabled={busy || !canStartPlanning} onClick={() => setPicking(true)}>立项 / 起草方案</button>
           </div>
         )}
