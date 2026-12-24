@@ -90,7 +90,6 @@ export function RoomPresence({ discussion: d, state, invited, ready, locked, bus
           >
             {phaseLabel(d)}
           </span>
-          {d.callUsage?.unknown ? <small className="room-presence-usage"><span className="room-presence-unknown">结果未知 {d.callUsage.unknown}</span></small> : null}
           {!state.active && ['paused', 'blocked', 'budget'].includes(d.phase) && <button type="button" className="button small primary" disabled={busy||Boolean(questions.length&&!d.interruption)} onClick={onResume}>{d.unknownRunId || d.unknownRunIds?.length ? '核对后继续' : '继续讨论'}</button>}
           {!state.active && ['waiting_user','idle'].includes(d.phase) && Object.keys(d.skippedMembers??{}).length>0 && <button type="button" className="button small secondary" disabled={busy||Boolean(questions.length&&!d.interruption)} onClick={onResume}>{d.unknownRunId||d.unknownRunIds?.length?'核对后重新加入异常成员':'重新加入异常成员'}</button>}
         </>}
