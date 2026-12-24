@@ -465,7 +465,8 @@ function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
 
 const INLINE = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|(?<![A-Za-z0-9ΣΩΓΔε∅Ø)\]}])\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
 type DocumentLink = (target: string) => void;
-export function inline(text: string, key = 'i', onDocument?: DocumentLink): ReactNode[] {
+type ImageRenderer = (target: string, label: string, key: string) => ReactNode | null | undefined;
+export function inline(text: string, key = 'i', onDocument?: DocumentLink, renderImage?: ImageRenderer): ReactNode[] {
   // A fresh pattern per call: nested emphasis recurses, and a shared global regex would lose its place.
   const pattern = new RegExp(INLINE.source, 'g');
   const nodes: ReactNode[] = []; let last = 0; let match: RegExpExecArray | null; let count = 0;
@@ -484,7 +485,9 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink): Reac
       const target = match[10];
       const local = projectFileLink(target);
       const label = match[9]?.trim() || target.split(/[\\/]/).pop() || '图片';
-      nodes.push(onDocument && local
+      const custom = renderImage?.(target, label, id);
+      if (custom) nodes.push(custom);
+      else nodes.push(onDocument && local
         ? <button type="button" className="md-image-chip md-document-link" key={id} title={local} onClick={() => onDocument(target)}>🖼️ {label}</button>
         : <span className="md-image-chip" key={id} title={target}>🖼️ {label}</span>);
     }
@@ -520,8 +523,8 @@ function CodeBlock({ lang, text }: { lang: string; text: string }) {
   </div>;
 }
 
-export function Markdown({ text, className = '', onDocument }: { text: string; className?: string; onDocument?: DocumentLink }) {
-  const renderInline = (value: string, key: string) => inline(value, key, onDocument);
+export function Markdown({ text, className = '', onDocument, renderImage }: { text: string; className?: string; onDocument?: DocumentLink; renderImage?: ImageRenderer }) {
+  const renderInline = (value: string, key: string) => inline(value, key, onDocument, renderImage);
   const blocks = parseBlocks(text);
   return <div className={`markdown ${className}`}>{blocks.map((block, index) => {
     const key = `b${index}`;

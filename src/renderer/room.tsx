@@ -1296,6 +1296,31 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           </div>;
         }
         const member = team.get(message.author);
+        const inlineImageIds = new Set<string>();
+        const matchGeneratedImage = (target: string) => {
+          const cleanTarget = target.replace(/^<|>$/g, '').replace(/[?#].*$/, '');
+          const base = (cleanTarget.split(/[\\/]/).pop() ?? '').toLowerCase();
+          if (!base) return undefined;
+          return message.generatedImages?.find(img => img.name.toLowerCase() === base || cleanTarget.toLowerCase().endsWith('/' + img.name.toLowerCase()));
+        };
+        if (text && message.generatedImages?.length) {
+          const imgRe = /!\[[^\]]*\]\(([^)\s]+)\)/g;
+          let im: RegExpExecArray | null;
+          while ((im = imgRe.exec(text))) {
+            const found = matchGeneratedImage(im[1]);
+            if (found) inlineImageIds.add(found.id);
+          }
+        }
+        const editGeneratedImage = !archived && !state.active && canGenerateImage
+          ? (image: NonNullable<RoomMessage['generatedImages']>[number]) => setImageDialog({ text: draft, draftVersion: composer.version, attachments: [image] })
+          : undefined;
+        const renderInlineImage = message.generatedImages?.length
+          ? (target: string, _label: string, key: string) => {
+              const found = matchGeneratedImage(target);
+              if (!found) return null;
+              return <GeneratedImages key={key} images={[found]} invoke={invoke} onEdit={editGeneratedImage} />;
+            }
+          : undefined;
         const reactable = !archived && snapshot.backendReady && ['done', 'failed', 'stopped'].includes(message.status ?? 'done');
         const long = message.status !== 'speaking' && isLong(text), folded = long && expanded.has(message.id);
         const canReply = !archived && message.status === 'done';
@@ -1378,7 +1403,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             {(text || message.status !== 'speaking' || !(runTraces.get(message.id)?.length)) && (() => {
               const split = text ? splitSearchReceipts(text) : { body: '', receipts: [] };
               return <div className={`room-bubble ${message.status === 'speaking' && !text ? 'thinking' : ''} ${folded ? 'folded' : ''}`} onContextMenu={message.status === 'speaking' ? undefined : event => openMessageMenu(event, messageMenu(message, canReply))}>{text ? <>
-                {split.body && <Markdown text={split.body} onDocument={onDocument} />}
+                {split.body && <Markdown text={split.body} onDocument={onDocument} renderImage={renderInlineImage} />}
                 {split.receipts.map((rec, ri) => (
                   <details key={ri} className="ag-search-receipt">
                     <summary>
@@ -1415,7 +1440,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             })()}
             {folded && <button type="button" className="link-button room-fold-button" aria-expanded={!folded} onClick={() => setExpanded(previous => { const next = new Set(previous); if (next.has(message.id)) next.delete(message.id); else next.add(message.id); return next; })}>展开全文</button>}
             {message.imageGeneration&&message.status==='speaking'&&!message.generatedImages?.length&&<small className="room-reply-note">正在生成图片，可以随时停止。</small>}
-            <GeneratedImages images={message.generatedImages} invoke={invoke} onEdit={!archived&&!state.active&&canGenerateImage?image=>setImageDialog({text:draft,draftVersion:composer.version,attachments:[image]}):undefined}/>
+            <GeneratedImages images={message.generatedImages?.filter(img => !inlineImageIds.has(img.id))} invoke={invoke} onEdit={editGeneratedImage}/>
             {message.status === 'failed' && message.error && text && <small className="room-error">{message.error}</small>}
             {message.status !== 'speaking' && (() => {
               const gitFiles = msgGitChanges.get(message.id);
