@@ -1299,7 +1299,9 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         const member = team.get(message.author);
         const inlineImageIds = new Set<string>();
         const matchGeneratedImage = (target: string) => {
-          const cleanTarget = target.replace(/^<|>$/g, '').replace(/[?#].*$/, '');
+          const raw = target.replace(/^<|>$/g, '').replace(/[?#].*$/, '');
+          let cleanTarget = raw;
+          try { cleanTarget = decodeURIComponent(raw); } catch { /* keep raw */ }
           const base = (cleanTarget.split(/[\\/]/).pop() ?? '').toLowerCase();
           if (!base) return undefined;
           return message.generatedImages?.find(img => img.name.toLowerCase() === base || cleanTarget.toLowerCase().endsWith('/' + img.name.toLowerCase()));
