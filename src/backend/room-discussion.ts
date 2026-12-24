@@ -1543,14 +1543,52 @@ ${JSON.stringify(payload)}`;
       const savedMsg = this.store.get<RoomMessage>('room_messages', r.messageId);
       if (savedMsg) this.store.put('room_messages', r.messageId, { ...savedMsg, discussionRevision: nextRevision });
     }
-    // If a delegated close lead was waiting for everyone to finish, hand back to them.
+    // Collect explicit @mentions / next handoffs from parallel replies (excluding members in the same batch)
+    const teamMembers = this.store.members();
+    const handoffTargets: string[] = [];
+    for (const r of finishedReplies) {
+      const mentionedIds = roomMentions(r.body, teamMembers).ids;
+      for (const tid of [...mentionedIds, ...(r.next ? [r.next] : [])]) {
+        if (
+          tid &&
+          !batchSet.has(tid) &&
+          latest.members.includes(tid) &&
+          !latest.stoppedMembers?.includes(tid) &&
+          !latest.skippedMembers?.[tid] &&
+          !this.host.working?.(tid) &&
+          this.host.quotaPreference?.(tid) !== 0 &&
+          !handoffTargets.includes(tid)
+        ) {
+          handoffTargets.push(tid);
+        }
+      }
+    }
     const nextPriority = [...latest.priority];
+    let updatedMeetingRound = latest.meetingRound;
     if (latest.meetingRound?.delegatedClose && !latest.meetingRound.pending.length) {
       const leadId = latest.meetingRound.delegatedClose.leadId;
-      if (!batchSet.has(leadId) && !nextPriority.includes(leadId)) nextPriority.push(leadId);
+      if (!batchSet.has(leadId) && !handoffTargets.includes(leadId)) handoffTargets.unshift(leadId);
+    }
+    if (handoffTargets.length) {
+      if (updatedMeetingRound) {
+        const alreadyCalled = new Set(updatedMeetingRound.handoffTargets ?? []);
+        const toAdd = handoffTargets.filter(tid => !updatedMeetingRound!.pending.includes(tid) && !alreadyCalled.has(tid));
+        if (toAdd.length) {
+          toAdd.forEach(tid => alreadyCalled.add(tid));
+          updatedMeetingRound = {
+            ...updatedMeetingRound,
+            pending: [...toAdd, ...updatedMeetingRound.pending],
+            handoffTargets: [...alreadyCalled],
+          };
+        }
+      } else {
+        for (const tid of handoffTargets) {
+          if (!nextPriority.includes(tid)) nextPriority.push(tid);
+        }
+      }
     }
     this.save(
-      { ...latest, revision: nextRevision, seen, priority: nextPriority },
+      { ...latest, revision: nextRevision, seen, priority: nextPriority, ...(updatedMeetingRound ? { meetingRound: updatedMeetingRound } : {}) },
       undefined,
       { speaking: undefined, speakingIds: undefined },
     );
