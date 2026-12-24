@@ -44,7 +44,7 @@ export function GeneratedImages({ images, allImages, invoke, onEdit }: { images?
         onClose={() => setPreviewIdx(null)}
         className="generated-image-modal"
       >
-        <div className="generated-image-full" style={{ position: 'relative' }}>
+        <div className="generated-image-full" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
           {hasMultiple && (
             <button
               type="button"
@@ -52,16 +52,15 @@ export function GeneratedImages({ images, allImages, invoke, onEdit }: { images?
               title="上一张 (←)"
               onClick={() => setPreviewIdx((previewIdx - 1 + gallery.length) % gallery.length)}
               style={{
-                position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', zIndex: 2,
-                width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center',
-                background: 'rgba(15, 16, 22, 0.72)', border: '1px solid rgba(255, 255, 255, 0.14)',
-                color: '#f3f4f6', cursor: 'pointer', backdropFilter: 'blur(6px)',
+                flexShrink: 0, width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center',
+                background: 'rgba(255, 255, 255, 0.06)', border: '1px solid rgba(255, 255, 255, 0.12)',
+                color: '#f3f4f6', cursor: 'pointer',
               }}
             >
               <ChevronLeft size={20} />
             </button>
           )}
-          <img src={attachmentUrl(preview)} alt="生成的图片大图" />
+          <img src={attachmentUrl(preview)} alt="生成的图片大图" style={hasMultiple ? { maxWidth: 'calc(100% - 96px)' } : undefined} />
           {hasMultiple && (
             <button
               type="button"
@@ -69,10 +68,9 @@ export function GeneratedImages({ images, allImages, invoke, onEdit }: { images?
               title="下一张 (→)"
               onClick={() => setPreviewIdx((previewIdx + 1) % gallery.length)}
               style={{
-                position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', zIndex: 2,
-                width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center',
-                background: 'rgba(15, 16, 22, 0.72)', border: '1px solid rgba(255, 255, 255, 0.14)',
-                color: '#f3f4f6', cursor: 'pointer', backdropFilter: 'blur(6px)',
+                flexShrink: 0, width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center',
+                background: 'rgba(255, 255, 255, 0.06)', border: '1px solid rgba(255, 255, 255, 0.12)',
+                color: '#f3f4f6', cursor: 'pointer',
               }}
             >
               <ChevronRight size={20} />
