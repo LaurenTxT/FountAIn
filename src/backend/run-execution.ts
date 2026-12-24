@@ -220,17 +220,16 @@ export async function executeRun(host: RunExecutionHost, active: RunExecutionAct
       });
     }, budget);
     active.deadline.unref();
-    host.emit(
-      ctx,
-      "status",
-      ctx.session.writeMode
-        ? ctx.session.workspaceKind === "original"
+    if (ctx.session.writeMode)
+      host.emit(
+        ctx,
+        "status",
+        ctx.session.workspaceKind === "original"
           ? "在本话题的工作文件夹直接工作；不需要写回副本"
-          : "从独立任务副本开始执行；修改记录用于核对与回退"
-        : "只读会话；文件修改需另开允许写入的任务",
-      undefined,
-      "derived",
-    );
+          : "从独立任务副本开始执行；修改记录用于核对与回退",
+        undefined,
+        "derived",
+      );
     if (ctx.session.autoApprove)
       host.emit(
         ctx,
