@@ -485,7 +485,6 @@ export function WorkspaceTerminalPanel({
         <div className="wt-term-empty">
           <Terminal size={24} />
           <strong>内置交互终端（ConPTY）</strong>
-          <small>支持在应用内直接运行 Claude、Codex、DeepSeek、Gemini 完整彩色交互界面，自动复用 FountAIn 登录状态。</small>
           <div className="wt-term-empty-actions">
             <button type="button" className="button small primary" onClick={() => setPlusOpen(true)}>
               <Plus size={13} /> 选择成员模型终端
