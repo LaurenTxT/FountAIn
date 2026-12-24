@@ -335,7 +335,7 @@ const UNICODE_SUP: Record<string, string> = {
   '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9',
   '⁺': '+', '⁻': '-', '⁼': '=', '⁽': '(', '⁾': ')', 'ⁿ': 'n', 'ⁱ': 'i',
 };
-const UNICODE_SUBSUP_RE = /([₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓᵢⱼₖₘₙ]+)|([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ]+)/g;
+const UNICODE_SUBSUP_RE = /([₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓᵢⱼₖₘₙ]+)|([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ]+)|(?<=[A-Za-z0-9)\]}ΣΩα-ωΑ-Ω])\^(?:\{([^{}]+)\}|([A-Za-z0-9*+]+))/g;
 
 function renderUnicodeSubSup(text: string, keyPrefix: string): ReactNode {
   if (!UNICODE_SUBSUP_RE.test(text)) return text;
@@ -352,6 +352,8 @@ function renderUnicodeSubSup(text: string, keyPrefix: string): ReactNode {
     } else if (m[2]) {
       const normal = [...m[2]].map(ch => UNICODE_SUP[ch] ?? ch).join('');
       out.push(<sup key={`${keyPrefix}-sup-${k++}`}>{normal}</sup>);
+    } else if (m[3] || m[4]) {
+      out.push(<sup key={`${keyPrefix}-sup-${k++}`}>{m[3] ?? m[4]}</sup>);
     }
     last = re.lastIndex;
   }
