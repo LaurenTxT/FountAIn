@@ -82,7 +82,7 @@ export function GeneratedImages({ images, allImages, invoke, onEdit, onAsk }: { 
   const cards = images.map(image => (
     <div className="generated-image" key={image.id}>
       <button type="button" className="generated-image-preview" aria-label="查看生成图片大图" onClick={()=>openPreview(image)} onContextMenu={e => openImageMenu(e, image)}><img src={attachmentUrl(image)} alt="生成的图片" loading="lazy" /></button>
-      <div className="generated-image-actions">{onAsk&&<button type="button" className="link-button" onClick={()=>onAsk(image)}><GitBranch size={13}/>分支追问</button>}<button type="button" className="link-button" onClick={()=>copyImg(image)}>{copiedId===image.id?<Check size={13}/>:<Copy size={13}/>}{copiedId===image.id?'已复制':'复制图片'}</button><button type="button" className="link-button" onClick={()=>save(image)}><Download size={13}/>{saved===image.id?'已保存':'保存图片'}</button><button type="button" className="link-button" onClick={()=>void invoke('attachment.reveal',{id:image.id,name:image.name}).catch(()=>{})}><FolderOpen size={13}/>查看位置</button>{onEdit&&<button type="button" className="link-button" onClick={()=>onEdit(image)}><ImagePlus size={13}/>修改这张图</button>}</div>
+      <div className="generated-image-actions"><button type="button" className="link-button" onClick={()=>save(image)}><Download size={13}/>{saved===image.id?'已保存':'保存图片'}</button><button type="button" className="link-button" onClick={()=>void invoke('attachment.reveal',{id:image.id,name:image.name}).catch(()=>{})}><FolderOpen size={13}/>查看位置</button>{onEdit&&<button type="button" className="link-button" onClick={()=>onEdit(image)}><ImagePlus size={13}/>修改这张图</button>}</div>
     </div>
   ));
   return <div className="generated-images" aria-label="生成的图片">
