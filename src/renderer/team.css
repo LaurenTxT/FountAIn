@@ -2290,6 +2290,9 @@ button.md-image-chip:hover {
   flex-direction: column;
   gap: 10px;
 }
+.side-thread-body > * {
+  flex-shrink: 0;
+}
 .side-thread-empty {
   margin: auto 0;
   text-align: center;
