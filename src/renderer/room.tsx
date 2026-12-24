@@ -1477,6 +1477,23 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                 </details>
               );
             })()}
+            {!archived && (() => {
+              void sideThreadTick;
+              const branches = listMessageSideThreads(roomId.startsWith('project:') ? roomId.slice(8) : undefined, message.id);
+              if (!branches.length) return null;
+              return <div className="room-branch-list">
+                {branches.map(b => {
+                  const label = b.excerpt
+                    ? `${b.excerpt.replace(/\s+/g, ' ').slice(0, 18)}${b.excerpt.length > 18 ? '…' : ''}`
+                    : '分支追问';
+                  return <button key={b.key} type="button" className="room-branch-pill" title={b.excerpt ? `继续追问：${b.excerpt}` : '打开已保存的分支追问'} onClick={() => setSideThread({ message, excerpt: b.excerpt })}>
+                    <GitBranch size={11} />
+                    <span>{label}</span>
+                    <em>{Math.ceil(b.turnCount / 2)}</em>
+                  </button>;
+                })}
+              </div>;
+            })()}
             <div className="room-message-actions">
               <Reactions message={message} name={authorName} userAvatar={profile.avatar} onToggle={reactable ? emoji => void react(message, emoji) : undefined} />
               {message.status !== 'speaking' && <span className="room-tools">{text && <button type="button" className="icon-button room-action-ico" aria-label="复制文字" title="复制文字" onClick={() => void copyText(text)}><Copy size={13} /></button>}{canReply && <button type="button" className="icon-button room-action-ico" aria-label={`回复 ${name(message)} 的消息`} title="回复这条" onClick={() => replyToMessage(message)}><Reply size={14} /></button>}{moreButton(message, canReply)}</span>}
