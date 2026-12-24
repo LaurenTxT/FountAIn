@@ -19,9 +19,8 @@ export function ImageCarousel({
         gap: 12,
         overflowX: 'auto',
         overflowY: 'hidden',
-        paddingBottom: 8,
+        paddingBottom: 10,
         alignItems: 'flex-start',
-        scrollbarWidth: 'thin',
       }}
     >
       {slides.map((slide, i) => (
