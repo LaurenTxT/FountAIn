@@ -238,7 +238,7 @@
 .reaction-add { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px dashed var(--line); border-radius: 999px; background: transparent; color: var(--ink-3); cursor: pointer; opacity: 0; transition: opacity .15s, color .15s; }
 .room-line:hover .reaction-add, .reaction-add:focus-visible, .reaction-add[aria-expanded="true"], .room-reactions:has(.reaction-chip) .reaction-add { opacity: 1; }
 .reaction-add:hover { color: var(--ink); border-style: solid; }
-.reaction-picker { position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 5; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-2, 0 6px 20px rgb(0 0 0 / .12)); animation: reaction-pop .18s var(--ease) both; }
+.reaction-picker { position: absolute; left: 0; top: calc(100% + 6px); bottom: auto; z-index: 20; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-2, 0 6px 20px rgb(0 0 0 / .24)); animation: reaction-pop .18s var(--ease) both; }
 .reaction-picker button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; font-size: var(--fs-lg); cursor: pointer; transition: transform .15s var(--ease), background .15s; }
 .reaction-picker button:hover, .reaction-picker button:focus-visible { background: var(--surface-2); transform: scale(1.18); }
 @keyframes reaction-pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
