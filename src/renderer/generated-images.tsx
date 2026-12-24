@@ -169,6 +169,6 @@ export function ImageGenerationDialog({snapshot,invoke,text,attachments,onClose,
       {invalid&&<p className="room-error" role="alert">请移除非图片附件或超过 5 MB 的图片。</p>}
       {!available&&<p role="alert">请先连接支持绘图的新版 ChatGPT。</p>}
     </div>
-    <footer className="modal-footer"><button type="button" className="secondary-button" onClick={onClose} disabled={sending}>取消</button><button type="button" className="primary-button" onClick={()=>void generate()} disabled={!available||!memberId||!description.trim()||invalid||attach.busy||sending||snapshot.room.state.active}>{sending?<LoaderCircle size={15} className="spin"/>:<ImagePlus size={15}/>}开始生成</button></footer>
+    <footer className="modal-footer" style={{ gap: 16 }}><button type="button" className="secondary-button" onClick={onClose} disabled={sending}>取消</button><button type="button" className="primary-button" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={()=>void generate()} disabled={!available||!memberId||!description.trim()||invalid||attach.busy||sending||snapshot.room.state.active}>{sending?<LoaderCircle size={15} className="spin"/>:<ImagePlus size={15}/>}开始生成</button></footer>
   </Modal>;
 }
