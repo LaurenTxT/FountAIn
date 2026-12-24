@@ -73,7 +73,7 @@ function AttentionRow({ item, onOpen, onIgnore, ignoring }: { item: AttentionIte
   const team = useTeam(), member = item.memberId ? team.get(item.memberId) : undefined;
   return <div className={`attention-item member-${member?.id ?? 'none'}`}>
     {member ? <Avatar member={member} size={28} ring={false} /> : <span className="attention-item-icon">{kindOf(item.kind).icon}</span>}
-    <span className="attention-item-text"><strong>{item.title}</strong>{item.detail && <small>{item.detail}</small>}</span>
+    <span className="attention-item-text"><strong>{item.title}</strong></span>
     <span className="attention-item-side"><time dateTime={item.at} title={dateTime(item.at)}>{today(item.at) ? time(item.at) : dateTime(item.at)}</time>
       <button type="button" className="button small secondary" onClick={onOpen}>{item.action.label}</button>
       {onIgnore&&<button type="button" className="button small quiet" disabled={ignoring} title="仅隐藏这条提醒，原记录和任务状态保留" onClick={onIgnore}>忽略</button>}</span>
