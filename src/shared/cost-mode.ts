@@ -330,9 +330,10 @@ export function applyCostModeToConfig(
     return { ...config, model: explicit.model, effort: nextEffort };
   }
 
-  if (member.costMode !== 'economy') return config;
-  // A model the user picked on purpose (session / project / member level) is never downgraded.
-  if (config.modelSource === 'session' || config.modelSource === 'project' || config.modelSource === 'member') return config;
+  if (member.costMode !== 'economy' || config.modelSource === 'session' || config.modelSource === 'project' || config.modelSource === 'member') {
+    const safeEffort = pickSupportedEffort(config.effort, config.model, modelOptions);
+    return safeEffort === config.effort ? config : { ...config, effort: safeEffort };
+  }
 
   const nextModel = resolveTierModel(member.executor, ctx.tier, config.model, {
     economyModel: member.economyModel,

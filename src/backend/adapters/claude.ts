@@ -386,7 +386,7 @@ export class ClaudeAdapter implements Adapter {
       const command = resolveCli('claude', context.settings, env);
       const checked = await this.check(command, env, context.cwd);
       const selected = checked.models.find(model => model.id === context.settings.models.claude || model.aliases?.includes(context.settings.models.claude ?? '')) ?? (!context.settings.models.claude ? checked.models.find(model => model.isDefault) : undefined);
-      if(context.settings.efforts.claude&&!selected?.efforts.includes(context.settings.efforts.claude))throw new Error('Claude 未报告这个模型支持所选思考程度，请刷新配置或跟随官方默认；任务尚未发送。');
+      if(context.settings.efforts.claude&&!selected?.efforts.includes(context.settings.efforts.claude))context.settings={...context.settings,efforts:{...context.settings.efforts,claude:undefined}};
       context.recordTiming?.('preflight');
       if (this.stopped) { context.markDelivery('withdrawn'); return { stopped: true }; }
       context.emit('status', context.settings.claudeAuthMode==='api'?'已确认 API Key 认证，按 API 用量计费。':'已确认 claude.ai 订阅认证。', { auth: context.settings.claudeAuthMode==='api'?'api':'subscription' }, 'derived');
