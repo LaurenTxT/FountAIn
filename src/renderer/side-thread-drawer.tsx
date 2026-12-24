@@ -293,6 +293,11 @@ export function SideThreadDrawer({
     setTurns(prev => [...prev, { id: `u-${Date.now()}`, role: 'user', text: q }]);
     try {
       let sid = sessionIdRef.current;
+      if (sid && !snapshot.sessions.some(s => s.id === sid)) {
+        sid = null;
+        sessionIdRef.current = null;
+        setSessionId(null);
+      }
       let prompt = q;
       if (!sid) {
         const pid = projectId || snapshot.projects[0]?.id;
@@ -308,6 +313,7 @@ export function SideThreadDrawer({
         sessionIdRef.current = sid;
         setSessionId(sid);
 
+        const priorBranch = turns.slice(-6).map(t => `${t.role === 'user' ? '用户' : member.name}：${t.text.slice(0, 400)}`).join('\n');
         const contextLines = recentMessages
           .slice(-6)
           .filter(m => m.text.trim())
@@ -319,6 +325,7 @@ export function SideThreadDrawer({
           contextLines ? `\n【最近上下文摘要】\n${contextLines}` : '',
           `\n【被追问的完整回复（${target.message.authorName || target.message.author}）】\n${target.message.text.slice(0, 3000)}`,
           target.excerpt ? `\n【用户特别划选聚焦的片段】\n${target.excerpt}` : '',
+          priorBranch ? `\n【本分支此前追问记录】\n${priorBranch}` : '',
           `\n【用户追问】\n${q}`,
         ].filter(Boolean).join('\n');
       }
@@ -426,7 +433,7 @@ export function SideThreadDrawer({
             {t.role === 'assistant' ? <Markdown text={t.text} /> : <span>{t.text}</span>}
           </div>
         ))}
-        {running && !liveReply && activity && (
+        {running && (turns.at(-1)?.role === 'user' || !liveReply) && activity && (
           <div
             className={`room-thinking tone-${activity.tone}`}
             style={member?.color ? ({ '--member-accent': member.color } as Record<string, string>) : undefined}
