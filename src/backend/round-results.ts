@@ -127,9 +127,41 @@ export class RoundResultReader {
         throw error;
       }
     }
-    const relativePath = scopePath(path.isAbsolute(link) ? path.relative(project.directory, link) || '.' : link.replace(/^\.[/\\]/, '') || '.');
+    let relativePath = scopePath(path.isAbsolute(link) ? path.relative(project.directory, link) || '.' : link.replace(/^\.[/\\]/, '') || '.');
     const root = await fs.realpath(project.directory);
-    const target = resolveSafePath(root, relativePath);
+    let target = resolveSafePath(root, relativePath);
+    try {
+      await fs.access(target);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT' && relativePath !== '.') {
+        const suffix = relativePath.replaceAll('\\', '/').toLowerCase();
+        const queue: Array<{ dir: string; rel: string; depth: number }> = [{ dir: root, rel: '', depth: 0 }];
+        const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '__pycache__', '.venv', 'venv']);
+        let matched: string | undefined;
+        while (queue.length && !matched) {
+          const cur = queue.shift()!;
+          if (cur.depth > 5) continue;
+          let entries;
+          try { entries = await fs.readdir(cur.dir, { withFileTypes: true }); } catch { continue; }
+          for (const entry of entries) {
+            if (entry.name.startsWith('.') || SKIP_DIRS.has(entry.name)) continue;
+            const childRel = cur.rel ? `${cur.rel}/${entry.name}` : entry.name;
+            const lower = childRel.toLowerCase();
+            if (lower === suffix || lower.endsWith(`/${suffix}`)) {
+              matched = childRel;
+              break;
+            }
+            if (entry.isDirectory() && cur.depth < 5) {
+              queue.push({ dir: path.join(cur.dir, entry.name), rel: childRel, depth: cur.depth + 1 });
+            }
+          }
+        }
+        if (matched) {
+          relativePath = scopePath(matched);
+          target = resolveSafePath(root, relativePath);
+        }
+      }
+    }
     try {
       const realTarget = await fs.realpath(target);
       if ([relativePath, path.relative(root, realTarget)].some(name =>
