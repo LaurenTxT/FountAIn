@@ -1047,7 +1047,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     for (const member of team.members) {
       const profile = snapshot.members.find(m => m.id === member.id);
       const info = snapshot.providers.find(p => p.id === member.executor);
-      const isSpeaking = state.active && state.speaking === member.id;
+      const isSpeaking = state.active && (state.speaking === member.id || Boolean(state.speakingIds?.includes(member.id)));
       let model: string | undefined;
       let effort: string | undefined;
       let historical = false;
@@ -1099,7 +1099,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       }
     }
     return map;
-  }, [team.members, snapshot.members, snapshot.providers, snapshot.settings, snapshot.executors, snapshot.projects, snapshot.sessions, snapshot.runs, gitProjectId, messages, state.active, state.speaking, discussion?.style, mode]);
+  }, [team.members, snapshot.members, snapshot.providers, snapshot.settings, snapshot.executors, snapshot.projects, snapshot.sessions, snapshot.runs, gitProjectId, messages, state.active, state.speaking, state.speakingIds, discussion?.style, mode]);
   const showStage = stageOn && Boolean(spotlight);
   const handleRoomDragOver = (event: React.DragEvent) => {
     if (Array.from(event.dataTransfer?.types ?? []).includes('application/x-fountain-project-file')) {
@@ -1229,7 +1229,8 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         <h2>大家都在，聊点什么？</h2>
         <div className="room-suggestions">{SUGGESTIONS.map(text => <button type="button" key={text} disabled={busy || state.active} onClick={() => { if (text.startsWith('开个会')) { setMode('meeting'); setDraft(text.replace(/^开个会：/, '')); textarea.current?.focus(); } else void send(text); }}>{text}</button>)}</div>
       </div>}
-      {messages.map((message, index) => <Fragment key={message.id}>{index === dividerIndex && <div className="room-new-divider" role="separator"><span>以下是新消息</span></div>}{(() => {
+      {(() => {
+        const renderSingleMessage = (message: RoomMessage, index: number) => <Fragment key={message.id}>{index === dividerIndex && <div className="room-new-divider" role="separator"><span>以下是新消息</span></div>}{(() => {
         if (message.contextOnly) return null;
         if (message.system || message.author === 'system') {
           if (message.link) return <RoomNote key={message.id} message={message} snapshot={snapshot} invoke={invoke} archived={archived} onOpen={(projectId, sessionId) => onOpenSession?.(projectId, sessionId)} />;
@@ -1552,7 +1553,29 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           </div>;
         })}
         </Fragment>;
-      })()}</Fragment>)}
+      })()}</Fragment>;
+        const rendered: ReactNode[] = [];
+        for (let i = 0; i < messages.length; i++) {
+          const pgid = messages[i].parallelGroupId;
+          if (pgid) {
+            const group: { msg: RoomMessage; idx: number }[] = [{ msg: messages[i], idx: i }];
+            while (i + 1 < messages.length && messages[i + 1].parallelGroupId === pgid) {
+              i++;
+              group.push({ msg: messages[i], idx: i });
+            }
+            if (group.length >= 2) {
+              rendered.push(
+                <div key={`pg-${pgid}`} className="room-parallel-row">
+                  {group.map(g => renderSingleMessage(g.msg, g.idx))}
+                </div>
+              );
+              continue;
+            }
+          }
+          rendered.push(renderSingleMessage(messages[i], i));
+        }
+        return rendered;
+      })()}
       {!archived && !personal && !surface?.readOnly && pendingOwnerQuestions(discussion)
         .filter(q => !messages.some(m => m.id === q.messageId))
         .map(q => {

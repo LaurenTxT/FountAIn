@@ -1034,6 +1034,25 @@ ${JSON.stringify(payload)}`;
       if (this.atBudget(d,d.phase==='closing'?0:poll&&d.budgetKind!=='speech' ? d.members.filter(member=>quotas[member]>0&&!d!.meetingRound?.supplemented?.includes(member)).length + 1 : 1)) {
         this.save({ ...d, phase: 'budget', reason: poll ? '这次设置的剩余调用次数不够大家举手并发言，已暂停。增加次数后可继续。' : '本次设置的调用次数或时长已用完，讨论已暂停。核对进展后可继续。' }); return;
       }
+      if (!priorityTarget && !poll && d.phase === 'talking') {
+        const rawBatch = d.priority.length >= 2
+          ? d.priority
+          : (d.style !== 'chat' && d.meetingRound && d.meetingRound.pending.length >= 2 ? d.meetingRound.pending : []);
+        const resting = this.store.roomState().restingMemberIds ?? [];
+        const batch = [...new Set(rawBatch)].filter(mid =>
+          d!.members.includes(mid) &&
+          !d!.skippedMembers?.[mid] &&
+          !d!.stoppedMembers?.includes(mid) &&
+          !resting.includes(mid) &&
+          !this.host.working?.(mid) &&
+          (quotas[mid] ?? 0) > 0 &&
+          this.store.members().some(m => m.id === mid),
+        );
+        if (batch.length >= 2 && !this.atBudget(d, batch.length)) {
+          await this.runParallelBatch(id, d, batch);
+          continue;
+        }
+      }
       const pollRevision = d.revision;
       let selected = priorityTarget ?? (poll ? await this.raiseHands(d) : nextDiscussionSpeaker(d,this.store.members(),this.host.random,quotas));
       if (!selected) continue;
@@ -1391,5 +1410,149 @@ ${JSON.stringify(payload)}`;
       }
       this.save({...latest,agreedPoints:nextAgreed,phase:'idle',endedBy:minutes.source==='user'?'user':'members',endedAt:new Date().toISOString(),meetingMinutes:{...latest.meetingMinutes!,status:'done'},reason:'会议纪要已整理，等待你的下一句话。'},{...message,text:minutesBody,status:'done'});
     }catch(error){const reason=(error as Error).message;this.save({...latest,phase:result.limited?'paused':'blocked',reason,meetingMinutes:{...latest.meetingMinutes!,status:'failed',error:reason}},{...message,text:'',status:result.status==='stopped'?'stopped':'failed',error:reason});}
+  }
+  private async runParallelBatch(id: string, initial: RoomDiscussion, batch: string[]) {
+    const parallelGroupId = randomUUID();
+    const revision = initial.revision;
+    const batchSet = new Set(batch);
+    const handoffReplyId = initial.handoff && batchSet.has(initial.handoff) && initial.handoffFromMessageId ? initial.handoffFromMessageId : undefined;
+    const updatedLastSpoke = { ...initial.lastSpoke };
+    batch.forEach((mid, i) => { updatedLastSpoke[mid] = initial.calls + i; });
+    const nextMeetingRound = initial.meetingRound
+      ? { ...initial.meetingRound, pending: initial.meetingRound.pending.filter(mid => !batchSet.has(mid)) }
+      : undefined;
+    const started: RoomDiscussion = {
+      ...initial,
+      calls: initial.calls + batch.length,
+      speechCalls: (initial.speechCalls ?? 0) + batch.length,
+      lastSpoke: updatedLastSpoke,
+      priority: initial.priority.filter(mid => !batchSet.has(mid)),
+      handoff: undefined,
+      handoffFromMessageId: undefined,
+      ...(nextMeetingRound ? { meetingRound: nextMeetingRound } : {}),
+    };
+    const activeSpeaking = new Set(batch);
+    const items = batch.map(author => {
+      const member = this.store.members().find(m => m.id === author)!;
+      const turn = randomUUID();
+      const view = this.context(started, author);
+      const prompt = this.prompt(started, member, turn, view);
+      const message: RoomMessage = {
+        ...this.message(started, author, '', 'speaking'),
+        inReplyTo: handoffReplyId ?? started.latestUserId,
+        discussionTurn: turn,
+        parallelGroupId,
+      };
+      this.store.put('room_messages', message.id, message);
+      return { author, member, turn, view, prompt, message };
+    });
+    this.save(started, undefined, { active: true, speaking: batch[0], speakingIds: [...batch] });
+
+    const finishedReplies: { author: string; member: MemberProfile; body: string; next?: string; messageId: string; view: ReturnType<RoomDiscussionController['context']> }[] = [];
+    await Promise.all(items.map(async item => {
+      const { author, member, turn } = item;
+      let { view, prompt, message } = item;
+      let repairReason = '';
+      const repair = () => repairReason ? `上次回复未被采用，原因：${repairReason}\n这是同一轮的唯一一次格式补正。仅重新输出符合要求的 JSON；轮次和 revision 必须保持原值。\n` : '';
+      const freshPrompt = (canRemember: boolean, refreshRules = false) => {
+        view = this.context(started, author, !refreshRules, refreshRules);
+        if (!canRemember && !view.caughtUp) throw new Error('这位成员需要重新读取历史，但记录太长。请先压缩话题上下文，再继续讨论。');
+        prompt = this.prompt(started, member, turn, view);
+        return repair() + prompt;
+      };
+      let reply: DiscussionReply | undefined;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (attempt === 1) prompt = this.prompt(started, member, turn, { ...view, incremental: false });
+        let result: Awaited<ReturnType<DiscussionHost['turn']>>;
+        try {
+          result = await this.turn(member, repair() + prompt, runId => {
+            message = { ...message, runId };
+            this.store.put('room_messages', message.id, message);
+            this.host.changed();
+          }, {
+            freshPrompt,
+            attachments: () => this.attachmentView(member, view).images,
+            shouldStart: () => {
+              const latest = this.get();
+              return Boolean(this.host.alive() && !this.host.working?.(author) && !latest?.stoppedMembers?.includes(author) && !latest?.skippedMembers?.[author] && latest?.id === id && latest.revision === revision && active(latest));
+            },
+            callKind: attempt === 1 ? 'correction' : 'normal',
+          });
+        } catch (error) {
+          result = { text: '', status: 'failed', error: (error as Error).message };
+        }
+        const cur = this.get();
+        if (!cur || cur.id !== id) return;
+        if (this.store.roomState().restingMemberIds?.includes(author) || cur.stoppedMembers?.includes(author)) {
+          this.store.put('room_messages', message.id, { ...message, text: '', status: 'stopped', discussionStale: true });
+          break;
+        }
+        if (result.unknown || result.status !== 'done') {
+          const reason = result.error ?? (result.unknown ? '上次请求的结果未知，暂时不能确认成员是否收到和完成。' : '发言已中断，已跳过这位成员。');
+          this.store.put('room_messages', message.id, this.failedMessage(message, reason, result.unknown));
+          break;
+        }
+        try {
+          reply = parseDiscussionReply(result.text, turn, revision);
+          break;
+        } catch (error) {
+          reply = undefined;
+          const reason = (error as Error).message;
+          if (attempt === 0 && error instanceof DiscussionFormatError && error.retryable && this.host.alive()) {
+            repairReason = reason;
+            message = { ...message, runId: undefined, text: '', status: 'speaking', error: undefined };
+            this.store.put('room_messages', message.id, message);
+            this.host.changed();
+            continue;
+          }
+          this.store.put('room_messages', message.id, this.failedMessage(message, reason));
+          break;
+        }
+      }
+      if (reply) {
+        const body = reply.body.trim();
+        this.store.put('room_messages', message.id, {
+          ...message,
+          text: body,
+          status: body ? 'done' : 'passed',
+          discussionControl: !body,
+        });
+        if (body) {
+          finishedReplies.push({ author, member, body, next: reply.next, messageId: message.id, view });
+        }
+      }
+      activeSpeaking.delete(author);
+      const remaining = [...activeSpeaking];
+      const st = this.store.roomState();
+      this.store.put('room', 'state', {
+        ...st,
+        speaking: remaining[0],
+        speakingIds: remaining.length ? remaining : undefined,
+      });
+      this.host.changed();
+    }));
+
+    const latest = this.get();
+    if (!latest || latest.id !== id) return;
+    const hasSubstantive = finishedReplies.length > 0;
+    const nextRevision = latest.revision + (hasSubstantive ? 1 : 0);
+    const seen = { ...latest.seen };
+    for (const r of finishedReplies) {
+      this.host.read?.(r.author, [...r.view.messages, ...r.view.references, ...r.view.recent].map(m => m.id));
+      seen[r.author] = nextRevision;
+      const savedMsg = this.store.get<RoomMessage>('room_messages', r.messageId);
+      if (savedMsg) this.store.put('room_messages', r.messageId, { ...savedMsg, discussionRevision: nextRevision });
+    }
+    // If a delegated close lead was waiting for everyone to finish, hand back to them.
+    const nextPriority = [...latest.priority];
+    if (latest.meetingRound?.delegatedClose && !latest.meetingRound.pending.length) {
+      const leadId = latest.meetingRound.delegatedClose.leadId;
+      if (!batchSet.has(leadId) && !nextPriority.includes(leadId)) nextPriority.push(leadId);
+    }
+    this.save(
+      { ...latest, revision: nextRevision, seen, priority: nextPriority },
+      undefined,
+      { speaking: undefined, speakingIds: undefined },
+    );
   }
 }

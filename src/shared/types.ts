@@ -257,6 +257,8 @@ export interface RoomMessage { id: string; author: string; authorName?: string; 
   intent?:'readonly-question';
   roomId?:RoomId;
   flowPlan?: {flowId:string;planId:string;version:number};
+  /** Shared ID for messages dispatched in the same parallel fan-out batch. */
+  parallelGroupId?: string;
   flowDecision?: {flowId:string;decisionId:string;revision:number;status:import('./project-flow').Decision['status']};
   scheduled?: { jobId:string;occurrenceId:string };
   automatic?: import('./automation').AutomaticOrigin;
@@ -322,7 +324,7 @@ export interface SwarmState {
   startedAt: string;
   endedAt?: string;
 }
-export interface RoomState { restingMemberIds?: string[]; active: boolean; mode: 'chat' | 'meeting' | 'discuss'; discussion?: import('./discussion').RoomDiscussion; topic?: string; speaking?: string; round?: number; rounds?: number;
+export interface RoomState { restingMemberIds?: string[]; active: boolean; mode: 'chat' | 'meeting' | 'discuss'; discussion?: import('./discussion').RoomDiscussion; topic?: string; speaking?: string; speakingIds?: string[]; round?: number; rounds?: number;
   roomId?: RoomId; revision?: number;
   generatingImage?: boolean;
   /** Active or most recent parallel agent swarm state in this room. */
