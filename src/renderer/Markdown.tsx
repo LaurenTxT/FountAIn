@@ -466,6 +466,17 @@ function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
 const INLINE = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|(?<![A-Za-z0-9ΣΩΓΔε∅Ø)\]}])\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
 type DocumentLink = (target: string) => void;
 type ImageRenderer = (target: string, label: string, key: string) => ReactNode | null | undefined;
+type ImageGroupRenderer = (targets: string[], key: string) => ReactNode | null | undefined;
+const IMAGE_ONLY_LINE = /^(?:!\[[^\]]*\]\([^)\s]+\)\s*)+$/;
+function extractImageTargets(text: string): string[] | null {
+  const trimmed = text.trim();
+  if (!trimmed || !IMAGE_ONLY_LINE.test(trimmed)) return null;
+  const targets: string[] = [];
+  const re = /!\[[^\]]*\]\(([^)\s]+)\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(trimmed))) targets.push(m[1]);
+  return targets.length ? targets : null;
+}
 export function inline(text: string, key = 'i', onDocument?: DocumentLink, renderImage?: ImageRenderer): ReactNode[] {
   // A fresh pattern per call: nested emphasis recurses, and a shared global regex would lose its place.
   const pattern = new RegExp(INLINE.source, 'g');
@@ -523,14 +534,35 @@ function CodeBlock({ lang, text }: { lang: string; text: string }) {
   </div>;
 }
 
-export function Markdown({ text, className = '', onDocument, renderImage }: { text: string; className?: string; onDocument?: DocumentLink; renderImage?: ImageRenderer }) {
+export function Markdown({ text, className = '', onDocument, renderImage, renderImageGroup }: { text: string; className?: string; onDocument?: DocumentLink; renderImage?: ImageRenderer; renderImageGroup?: ImageGroupRenderer }) {
   const renderInline = (value: string, key: string) => inline(value, key, onDocument, renderImage);
   const blocks = parseBlocks(text);
-  return <div className={`markdown ${className}`}>{blocks.map((block, index) => {
+  const rendered: ReactNode[] = [];
+  for (let index = 0; index < blocks.length; index++) {
+    const block = blocks[index];
     const key = `b${index}`;
+    if (block.type === 'paragraph' && renderImageGroup) {
+      const firstTargets = extractImageTargets(block.text);
+      if (firstTargets) {
+        const grouped = [...firstTargets];
+        let j = index + 1;
+        while (j < blocks.length && blocks[j].type === 'paragraph') {
+          const nextTargets = extractImageTargets((blocks[j] as { type: 'paragraph'; text: string }).text);
+          if (!nextTargets) break;
+          grouped.push(...nextTargets);
+          j++;
+        }
+        const groupNode = renderImageGroup(grouped, key);
+        if (groupNode) {
+          rendered.push(groupNode);
+          index = j - 1;
+          continue;
+        }
+      }
+    }
     switch (block.type) {
-      case 'code': return <CodeBlock key={key} lang={block.lang} text={block.text} />;
-      case 'heading': return createElement(`h${Math.min(6, block.level + 2)}`, { key }, ...renderInline(block.text, key));
+      case 'code': rendered.push(<CodeBlock key={key} lang={block.lang} text={block.text} />); break;
+      case 'heading': rendered.push(createElement(`h${Math.min(6, block.level + 2)}`, { key }, ...renderInline(block.text, key))); break;
       case 'list': {
         const renderList = (listBlock: ListBlock, listKey: string): ReactNode =>
           createElement(
@@ -543,12 +575,14 @@ export function Markdown({ text, className = '', onDocument, renderImage }: { te
               </li>
             )),
           );
-        return renderList(block, key);
+        rendered.push(renderList(block, key));
+        break;
       }
-      case 'quote': return <blockquote key={key}>{renderInline(block.text, key)}</blockquote>;
-      case 'table': return <div className="md-table" key={key}><table><thead><tr>{block.header.map((cell, cellIndex) => <th key={cellIndex}>{renderInline(cell, `${key}-h${cellIndex}`)}</th>)}</tr></thead><tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex}>{block.header.map((_cell, cellIndex) => <td key={cellIndex}>{renderInline(row[cellIndex] ?? '', `${key}-${rowIndex}-${cellIndex}`)}</td>)}</tr>)}</tbody></table></div>;
-      case 'rule': return <hr key={key} />;
-      default: return <p key={key}>{renderInline(block.text, key)}</p>;
+      case 'quote': rendered.push(<blockquote key={key}>{renderInline(block.text, key)}</blockquote>); break;
+      case 'table': rendered.push(<div className="md-table" key={key}><table><thead><tr>{block.header.map((cell, cellIndex) => <th key={cellIndex}>{renderInline(cell, `${key}-h${cellIndex}`)}</th>)}</tr></thead><tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex}>{block.header.map((_cell, cellIndex) => <td key={cellIndex}>{renderInline(row[cellIndex] ?? '', `${key}-${rowIndex}-${cellIndex}`)}</td>)}</tr>)}</tbody></table></div>); break;
+      case 'rule': rendered.push(<hr key={key} />); break;
+      default: rendered.push(<p key={key}>{renderInline(block.text, key)}</p>); break;
     }
-  })}</div>;
+  }
+  return <div className={`markdown ${className}`}>{rendered}</div>;
 }

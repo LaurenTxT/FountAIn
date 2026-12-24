@@ -1314,6 +1314,13 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         const editGeneratedImage = !archived && !state.active && canGenerateImage
           ? (image: NonNullable<RoomMessage['generatedImages']>[number]) => setImageDialog({ text: draft, draftVersion: composer.version, attachments: [image] })
           : undefined;
+        const renderInlineImageGroup = message.generatedImages?.length
+          ? (targets: string[], key: string) => {
+              const matched = targets.map(matchGeneratedImage).filter((img): img is NonNullable<RoomMessage['generatedImages']>[number] => Boolean(img));
+              if (matched.length !== targets.length) return null;
+              return <GeneratedImages key={key} images={matched} invoke={invoke} onEdit={editGeneratedImage} />;
+            }
+          : undefined;
         const renderInlineImage = message.generatedImages?.length
           ? (target: string, _label: string, key: string) => {
               const found = matchGeneratedImage(target);
@@ -1403,7 +1410,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             {(text || message.status !== 'speaking' || !(runTraces.get(message.id)?.length)) && (() => {
               const split = text ? splitSearchReceipts(text) : { body: '', receipts: [] };
               return <div className={`room-bubble ${message.status === 'speaking' && !text ? 'thinking' : ''} ${folded ? 'folded' : ''}`} onContextMenu={message.status === 'speaking' ? undefined : event => openMessageMenu(event, messageMenu(message, canReply))}>{text ? <>
-                {split.body && <Markdown text={split.body} onDocument={onDocument} renderImage={renderInlineImage} />}
+                {split.body && <Markdown text={split.body} onDocument={onDocument} renderImage={renderInlineImage} renderImageGroup={renderInlineImageGroup} />}
                 {split.receipts.map((rec, ri) => (
                   <details key={ri} className="ag-search-receipt">
                     <summary>
