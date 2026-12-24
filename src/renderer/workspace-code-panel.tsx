@@ -839,7 +839,6 @@ export function WorkspaceCodePanel({
               <div className="wt-empty">
                 <GitBranch size={22} />
                 <strong>当前目录未初始化 Git</strong>
-                <small>初始化为本地 Git 仓库后，即可自动记录改动 Diff、写行级批注、创建安全检查点并随时回滚（仅存本地，不会推送）。</small>
                 <button
                   type="button"
                   className="button small primary"
