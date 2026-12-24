@@ -575,9 +575,25 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     return { live: map, liveActivity: activityMap, runTraces: traceMap };
   }, [global, messages, snapshot.approvals, snapshot.events, snapshot.runs]);
   const hasSpeaking = messages.some(message => message.status === 'speaking');
-  const [sideThread, setSideThread] = useState<SideThreadTarget | null>(null);
+  const [sideThreads, setSideThreads] = useState<(SideThreadTarget & { _id: string })[]>([]);
+  const openSideThread = (target: SideThreadTarget) => {
+    const id = `${target.message.id}::${(target.excerpt ?? '').trim().slice(0, 60)}::${target.image?.id ?? ''}`;
+    setSideThreads(prev => {
+      const existing = prev.find(t => t._id === id);
+      if (existing) return [...prev.filter(t => t._id !== id), existing];
+      return [...prev, { ...target, _id: id }];
+    });
+  };
+  const focusSideThread = (id: string) => {
+    setSideThreads(prev => {
+      const target = prev.find(t => t._id === id);
+      if (!target || prev[prev.length - 1]?._id === id) return prev;
+      return [...prev.filter(t => t._id !== id), target];
+    });
+  };
+  const closeSideThread = (id: string) => setSideThreads(prev => prev.filter(t => t._id !== id));
   const [selectionAsk, setSelectionAsk] = useState<{ message: RoomMessage; excerpt: string; x: number; y: number } | null>(null);
-  useEffect(() => { setSideThread(null); setSelectionAsk(null); }, [roomId]);
+  useEffect(() => { setSideThreads([]); setSelectionAsk(null); }, [roomId]);
   useEffect(() => {
     const onMouseUp = () => {
       const sel = window.getSelection();
@@ -958,7 +974,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     const canRecall = message.author === 'user' && !message.system && !historyOnly && !archived && !personal && snapshot.backendReady;
     const canSideThread = message.author !== 'user' && !archived && message.status !== 'speaking';
     return [
-      ...(canSideThread ? [{ label: '分支追问', icon: <MessageSquarePlus size={14} />, onSelect: () => setSideThread({ message }) }] : []),
+      ...(canSideThread ? [{ label: '分支追问', icon: <MessageSquarePlus size={14} />, onSelect: () => openSideThread({ message }) }] : []),
       { label: '复制文字', icon: <Copy size={14} />, disabled: !text, onSelect: () => { void copyText(text); } },
       ...(canRecall ? [
         { label: '撤回并重新编辑', icon: <Pencil size={14} />, onSelect: () => void recallMessage(message, true) },
@@ -1279,7 +1295,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                     const label = b.excerpt
                       ? `${b.excerpt.replace(/\s+/g, ' ').slice(0, 18)}${b.excerpt.length > 18 ? '…' : ''}`
                       : '分支追问';
-                    return <button key={b.key} type="button" className="room-branch-pill" title={b.excerpt ? `继续追问：${b.excerpt}` : '打开已保存的分支追问'} onClick={() => setSideThread({ message, excerpt: b.excerpt })}>
+                    return <button key={b.key} type="button" className="room-branch-pill" title={b.excerpt ? `继续追问：${b.excerpt}` : '打开已保存的分支追问'} onClick={() => openSideThread({ message, excerpt: b.excerpt })}>
                       <GitBranch size={11} />
                       <span>{label}</span>
                       
@@ -1318,7 +1334,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           ? (image: NonNullable<RoomMessage['generatedImages']>[number]) => setImageDialog({ text: draft, draftVersion: composer.version, attachments: [image] })
           : undefined;
         const askGeneratedImage = !archived
-          ? (image: NonNullable<RoomMessage['generatedImages']>[number]) => setSideThread({ message, excerpt: `图片：${image.name}`, image })
+          ? (image: NonNullable<RoomMessage['generatedImages']>[number]) => openSideThread({ message, excerpt: `图片：${image.name}`, image })
           : undefined;
         const renderInlineImageGroup = message.generatedImages?.length
           ? (targets: string[], key: string) => {
@@ -1524,7 +1540,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                   const label = b.excerpt
                     ? `${b.excerpt.replace(/\s+/g, ' ').slice(0, 18)}${b.excerpt.length > 18 ? '…' : ''}`
                     : '分支追问';
-                  return <button key={b.key} type="button" className="room-branch-pill" title={b.excerpt ? `继续追问：${b.excerpt}` : '打开已保存的分支追问'} onClick={() => setSideThread({ message, excerpt: b.excerpt })}>
+                  return <button key={b.key} type="button" className="room-branch-pill" title={b.excerpt ? `继续追问：${b.excerpt}` : '打开已保存的分支追问'} onClick={() => openSideThread({ message, excerpt: b.excerpt })}>
                     <GitBranch size={11} />
                     <span>{label}</span>
                     
@@ -1819,14 +1835,14 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     {proposing && thread?.summary?.proposals?.length ? <MemoryProposalDialog snapshot={snapshot} thread={thread} invoke={invoke} onClose={() => setProposing(false)} /> : null}
     {handoff && <HandoffDialog snapshot={snapshot} invoke={invoke} source={handoff} onClose={() => setHandoff(null)} onDone={() => setHandoff(null)} />}
     {newTopic && <NewTopicDialog snapshot={personal?{...snapshot,room}:snapshot} personal={Boolean(personal)} current={current} from={newTopic.from} usable={writers} invoke={invoke} onClose={() => setNewTopic(null)} onDone={() => { setNewTopic(null); setPanel(false); afterTopicChange(); }} />}
-    {selectionAsk && !sideThread && (
+    {selectionAsk && (
       <button
         type="button"
         className="side-thread-sel-pill"
         style={{ left: selectionAsk.x, top: selectionAsk.y }}
         onMouseDown={e => e.preventDefault()}
         onClick={() => {
-          setSideThread({ message: selectionAsk.message, excerpt: selectionAsk.excerpt });
+          openSideThread({ message: selectionAsk.message, excerpt: selectionAsk.excerpt });
           setSelectionAsk(null);
           window.getSelection()?.removeAllRanges();
         }}
@@ -1834,17 +1850,21 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         分支追问选中内容
       </button>
     )}
-    {sideThread && (
+    {sideThreads.map((st, idx) => (
       <SideThreadDrawer
-        target={sideThread}
+        key={st._id}
+        target={st}
+        stackIndex={idx}
+        zIndex={120 + idx}
+        onFocus={() => focusSideThread(st._id)}
         projectId={gitProjectId}
         members={writers}
         recentMessages={messages}
         snapshot={snapshot}
         invoke={rawInvoke}
-        onClose={() => setSideThread(null)}
+        onClose={() => closeSideThread(st._id)}
         onBringBack={(summary) => composer.update(prev => ({ ...prev, text: prev.text ? `${prev.text}\n\n${summary}` : summary }))}
       />
-    )}
+    ))}
   </Root>;
 }

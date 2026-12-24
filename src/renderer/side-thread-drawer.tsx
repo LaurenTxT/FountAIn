@@ -103,6 +103,9 @@ export function SideThreadDrawer({
   invoke,
   onClose,
   onBringBack,
+  stackIndex = 0,
+  zIndex,
+  onFocus,
 }: {
   target: SideThreadTarget;
   projectId?: string;
@@ -112,6 +115,9 @@ export function SideThreadDrawer({
   invoke: Invoke;
   onClose: () => void;
   onBringBack: (summary: string) => void;
+  stackIndex?: number;
+  zIndex?: number;
+  onFocus?: () => void;
 }) {
   const storageKey = useMemo(() => sideThreadKey(projectId, target), [projectId, target.message.id, target.excerpt]);
   const initialSaved = useMemo(() => loadSavedThread(storageKey), [storageKey]);
@@ -127,12 +133,16 @@ export function SideThreadDrawer({
   const [error, setError] = useState('');
   const [fetchedEvents, setFetchedEvents] = useState<TimelineEvent[]>([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [box, setBox] = useState(() => ({
-    w: Math.min(440, window.innerWidth - 36),
-    h: Math.min(560, window.innerHeight - 96),
-    x: Math.max(18, window.innerWidth - Math.min(440, window.innerWidth - 36) - 18),
-    y: 64,
-  }));
+  const [box, setBox] = useState(() => {
+    const w = Math.min(440, window.innerWidth - 36);
+    const h = Math.min(560, window.innerHeight - 96);
+    return {
+      w,
+      h,
+      x: Math.max(18, window.innerWidth - w - 18 - stackIndex * 42),
+      y: Math.min(Math.max(48, window.innerHeight - h - 24), 64 + stackIndex * 28),
+    };
+  });
   const sessionIdRef = useRef<string | null>(initialSessionId);
   const listRef = useRef<HTMLDivElement | null>(null);
 
@@ -373,7 +383,8 @@ export function SideThreadDrawer({
       className="side-thread-drawer"
       role="dialog"
       aria-label="一次性分支追问"
-      style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+      onPointerDown={() => onFocus?.()}
+      style={{ left: box.x, top: box.y, width: box.w, height: box.h, ...(zIndex !== undefined ? { zIndex } : {}) }}
     >
       <div className="st-resizer st-n" onPointerDown={e => startDrag(e, 'n')} />
       <div className="st-resizer st-s" onPointerDown={e => startDrag(e, 's')} />
