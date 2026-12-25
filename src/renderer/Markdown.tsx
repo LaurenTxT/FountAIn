@@ -468,7 +468,7 @@ function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
   return out.length ? out : [renderUnicodeSubSup(segment, `${keyPrefix}-raw`)];
 }
 
-const INLINE = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|(?<![A-Za-z0-9ΣΩΓΔε∅Ø)\]}])\*([^*\s][^*]*?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
+const INLINE = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([^~]+?)~~|(?<![A-Za-z0-9ΣΩΓΔε∅Ø)\]}])\*((?:`[^`]+`|\$[^$\n]+\$|[^*\s])(?:`[^`]+`|\$[^$\n]+\$|[^*])*?)\*(?!\*)|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
 type DocumentLink = (target: string) => void;
 type ImageRenderer = (target: string, label: string, key: string) => ReactNode | null | undefined;
 type ImageGroupRenderer = (targets: string[], key: string) => ReactNode | null | undefined;
