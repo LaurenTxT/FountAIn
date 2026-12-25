@@ -1161,14 +1161,18 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       }
       if (model) {
         const modeTag = costLabels[profile?.costMode ?? 'normal'] ?? '全勤';
+        const isClaudeRouted = member.executor === 'claude' && Boolean(claudeRoutes?.enabled);
+        const isDailyLane = global || !isMeetingNow;
+        const laneTag = isClaudeRouted ? (isDailyLane ? (claudeRoutes!.daily || '日常') : (claudeRoutes!.work || '工作')) : undefined;
+        const displayModel = isClaudeRouted && isDailyLane && claudeRoutes!.dailyModel && claudeRoutes!.dailyModel !== 'inherit' ? claudeRoutes!.dailyModel : model;
         map[member.id] = {
-          short: shorten(model),
-          full: `${modeTag} · ${historical ? '最近实报 ' : ''}${model}${effort ? ` · ${effort}` : ''}`,
+          short: laneTag ? `${shorten(displayModel)} · ${laneTag}` : shorten(displayModel),
+          full: `${modeTag} · ${historical ? '最近实报 ' : ''}${displayModel}${effort ? ` · ${effort}` : ''}${laneTag ? ` · ${laneTag}渠道` : ''}`,
         };
       }
     }
     return map;
-  }, [team.members, snapshot.members, snapshot.providers, snapshot.settings, snapshot.executors, snapshot.projects, snapshot.sessions, snapshot.runs, gitProjectId, messages, state.active, state.speaking, state.speakingIds, discussion?.style, mode]);
+  }, [team.members, snapshot.members, snapshot.providers, snapshot.settings, snapshot.executors, snapshot.projects, snapshot.sessions, snapshot.runs, gitProjectId, messages, state.active, state.speaking, state.speakingIds, discussion?.style, mode, global, claudeRoutes]);
   const showStage = stageOn && Boolean(spotlight);
   const handleRoomDragOver = (event: React.DragEvent) => {
     if (Array.from(event.dataTransfer?.types ?? []).includes('application/x-fountain-project-file')) {
@@ -1806,11 +1810,6 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             />
             {mode === 'chat' && <button type="button" className="composer-pace-pill" onClick={() => choosePace(paceMs === 0 ? 6000 : paceMs === 6000 ? 12000 : 0)} title="点击切换闲聊阅读缓冲节奏（快 → 6s → 12s）；打字时 AI 自动让行">{paceMs === 0 ? '⚡ 快' : `⏱ ${paceMs / 1000}s`}</button>}
             {mode === 'meeting' && <button type="button" className={`composer-pace-pill${handRaise ? ' is-active' : ''}`} aria-pressed={handRaise} disabled={state.active} onClick={() => setHandRaise(v => !v)} title={handRaise ? '已开启举手：每轮发言后先举手，由你点名补充' : '点击开启举手模式（每轮发言后先举手再点名补充）'}>✋ 举手{handRaise ? ' · 开' : ''}</button>}
-            {claudeRoutes?.enabled && (() => {
-              const isDaily = global || mode === 'chat';
-              const laneName = isDaily ? (claudeRoutes.daily || '日常') : (claudeRoutes.work || '工作');
-              return <span className={`composer-pace-pill claude-lane-pill${isDaily ? ' is-daily' : ' is-work'}`} title={`Claude 自动分流已开启：当前${isDaily ? '闲聊/茶歇' : '正式开会'}走「${laneName}」渠道`}>Claude · {laneName}</span>;
-            })()}
           </div>}
           <span className="composer-hint" title={relayEnabled ? '跨项目：@项目/成员 问题；@成员 切到 项目；/back 返回' : personal ? undefined : roomHint}>{personal ? '' : (state.active ? (typingInChat ? '输入中，AI 让行' : '') : named.unknown.length ? `未识别：${named.unknown.join('、')}` : '')}</span>
           {!personal&&(discussion&&discussion.phase!=='idle'?discussion.style!=='chat':mode==='meeting')&&<button type="button" className={`button small ${discussion?.phase==='waiting_user'&&!discussion.questions.some(q=>q.to==='user'&&pendingDiscussionQuestion(q))?'primary':'secondary'} composer-minutes`} aria-label="整理会议纪要" title="整理会议纪要并结束本轮会议" disabled={!snapshot.backendReady||stopping||minutesBusy||historyOnly||Boolean(ownerQuestions.length||discussion?.interruption)||!hasMeetingRemarks(discussion,messages)||discussion?.phase==='summarizing'||!minutesMembers.length} onClick={()=>void openMinutes()}><FileStack size={14}/>纪要</button>}
