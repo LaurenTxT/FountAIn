@@ -429,7 +429,7 @@ export function highlightMentions(segment: string, keyPrefix: string): ReactNode
 const MATH_GLYPH = '[∈∉⊆⊂⊇⊃∪∩∅Ø∀∃¬∧∨≤≥≠≈≡⇒⇐⇔→←↔×÷±∞∂∇∑∏√∘∣α-ωΑ-Ω]';
 const MATH_ATOM = `[A-Za-z0-9_{}()\\[\\]|*+^'<>·=\\-]|${MATH_GLYPH}`;
 const BARE_UNICODE_MATH = new RegExp(
-  `(?:(?:${MATH_ATOM})+(?:\\s+(?:${MATH_ATOM})+)*)?${MATH_GLYPH}(?:(?:${MATH_ATOM})*(?:\\s+(?:${MATH_ATOM})+)*)?`,
+  `(?:(?:${MATH_ATOM})+(?:\\s+(?:${MATH_ATOM})+)*\\s*)?${MATH_GLYPH}(?:(?:${MATH_ATOM})*(?:\\s+(?:${MATH_ATOM})+)*)?`,
   'g',
 );
 const BARE_ASCII_EQ = /(?<![A-Za-z0-9_/:.?&\-])(?:\([A-Za-z0-9_*+'·]+\)\*?|[A-Za-z](?:[0-9_*']|\([A-Za-z0-9_,]+\))*)\s*=\s*(?:\{[A-Za-z0-9_,*+']+\}|[A-Za-z0-9](?:[0-9_*']|\([A-Za-z0-9_,]+\))*)(?![A-Za-z0-9_])/g;
@@ -446,20 +446,37 @@ function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
     let raw = m[0];
     let start = m.index;
     let end = re.lastIndex;
-    // Trim leading/trailing stray punctuation or whitespace (e.g. outer parentheses/hyphens/dots)
+    // Trim leading/trailing stray punctuation, whitespace, trailing prose arrows, or unbalanced brackets
     while (raw.length > 1 && /^[\s.,;:()\-]/.test(raw) && !/^\([A-Za-z0-9_*+'·]+\)/.test(raw)) {
       raw = raw.slice(1);
       start++;
     }
-    while (raw.length > 1 && /[\s.,;:(\-]$/.test(raw)) {
-      raw = raw.slice(0, -1);
-      end--;
+    const trimEnd = () => {
+      let changed = true;
+      while (changed && raw.length > 1) {
+        changed = false;
+        const trailArrow = raw.match(/\s+[→←↔⇒⇐⇔]$/);
+        if (trailArrow) { raw = raw.slice(0, -trailArrow[0].length); end -= trailArrow[0].length; changed = true; continue; }
+        if (/[\s.,;:(\-]$/.test(raw)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
+        if (raw.endsWith(')') && (raw.match(/\(/g)?.length ?? 0) < (raw.match(/\)/g)?.length ?? 0)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
+        if (raw.endsWith('}') && (raw.match(/\{/g)?.length ?? 0) < (raw.match(/\}/g)?.length ?? 0)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
+        if (raw.endsWith(']') && (raw.match(/\[/g)?.length ?? 0) < (raw.match(/\]/g)?.length ?? 0)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
+      }
+    };
+    trimEnd();
+    while (raw.length > 1 && raw.startsWith('{') && (raw.match(/\{/g)?.length ?? 0) > (raw.match(/\}/g)?.length ?? 0)) {
+      raw = raw.slice(1);
+      start++;
     }
-    while (raw.endsWith(')') && (raw.match(/\(/g)?.length ?? 0) < (raw.match(/\)/g)?.length ?? 0)) {
-      raw = raw.slice(0, -1);
-      end--;
+    while (raw.length > 1 && raw.startsWith('[') && (raw.match(/\[/g)?.length ?? 0) > (raw.match(/\]/g)?.length ?? 0)) {
+      raw = raw.slice(1);
+      start++;
     }
-    if (!raw.trim()) continue;
+    while (raw.length > 1 && /^\s/.test(raw)) {
+      raw = raw.slice(1);
+      start++;
+    }
+    if (!raw.trim() || /^[→←↔⇒⇐⇔]$/.test(raw.trim())) continue;
     if (start > last) out.push(renderUnicodeSubSup(segment.slice(last, start), `${keyPrefix}-p-${k}`));
     out.push(<span key={`${keyPrefix}-bm-${k++}`} className="md-math">{renderUnicodeSubSup(raw, `${keyPrefix}-m-${k}`)}</span>);
     last = end;
