@@ -356,6 +356,8 @@ export class Engine {
   private probeRevisions = new Map<ProviderId, number>();
   private loginChecks = new Set<Promise<unknown>>();
   private probeRetries = new Map<ProviderId, NodeJS.Timeout>();
+  private autoUpdateTimer?: NodeJS.Timeout;
+  private autoUpdateAttempted = new Set<string>();
   private deferredProbeRetries = new Map<ProviderId, number>();
   private providerChecks = new Map<string, Promise<ProviderInfo>>();
   private balanceRevision = 0;
@@ -598,6 +600,12 @@ export class Engine {
       kind: "local-event",
       event: "runtime-reap",
     });
+    if (process.versions.electron) {
+      this.autoUpdateTimer = setTimeout(() => {
+        void this.autoUpdateMembers();
+      }, 30_000);
+      this.autoUpdateTimer.unref?.();
+    }
     this.dailyLife = new DailyLife(
       this.store,
       this.automation,
@@ -2727,7 +2735,68 @@ export class Engine {
     if (index < 0) this.providers.push(info);
     else this.providers[index] = info;
     this.store.put("providers", info.id, info);
+    // When an account switch or refresh changes the available model catalogue,
+    // automatically clear stale model/effort selections so the member aligns with the new account.
+    if (info.available && info.modelOptions?.length) {
+      const opts = info.modelOptions;
+      const matches = (m: string) =>
+        opts.some((o) => o.id === m || o.aliases?.includes(m));
+      const curModel = this.settings.models[info.id];
+      const curEffort = this.settings.efforts[info.id];
+      let settingsChanged = false;
+      let nextModels = this.settings.models;
+      let nextEfforts = this.settings.efforts;
+      if (curModel && !matches(curModel)) {
+        nextModels = { ...nextModels, [info.id]: "" };
+        settingsChanged = true;
+      }
+      const effectiveModel = nextModels[info.id];
+      const activeOpt = effectiveModel
+        ? opts.find((o) => o.id === effectiveModel || o.aliases?.includes(effectiveModel))
+        : opts.find((o) => o.isDefault) ?? opts[0];
+      if (curEffort && activeOpt?.efforts.length && !activeOpt.efforts.includes(curEffort)) {
+        nextEfforts = { ...nextEfforts, [info.id]: "" };
+        settingsChanged = true;
+      }
+      if (settingsChanged) {
+        this.settings = { ...this.settings, models: nextModels, efforts: nextEfforts };
+        this.store.put("settings", "main", this.settings);
+      }
+      for (const m of this.store.members()) {
+        if (m.executor === info.id && m.model && !matches(m.model)) {
+          this.store.put("members", m.id, { ...m, model: undefined });
+        }
+      }
+    }
     this.broadcast();
+  }
+  private async autoUpdateMembers() {
+    for (const member of ["codex", "claude", "dsh"] as const) {
+      if (!this.alive || this.active.size > 0) continue;
+      if (!this.store.get("catalog_consents", member)) continue;
+      try {
+        const versions = await this.memberVersions(member, true);
+        const latest = versions.latest;
+        if (!latest || latest === versions.activeVersion || latest === versions.current) continue;
+        const key = `${member}@${latest}`;
+        if (this.autoUpdateAttempted.has(key)) continue;
+        this.autoUpdateAttempted.add(key);
+        await this.memberOperation(member, async () => {
+          if (!this.alive || this.active.size > 0) return;
+          const item = await this.memberInstaller(
+            this.store.dataDirectory,
+            member,
+            latest,
+            buildEnvironment(this.settings),
+            { requireIntegrity: true },
+          );
+          if (!this.alive || this.active.size > 0) return;
+          await this.useMemberPath(member, item.entry);
+        });
+      } catch {
+        // Silent fallback: keep the currently working version if auto-update or probe fails.
+      }
+    }
   }
   private async useMemberPath(
     member: "codex" | "claude" | "dsh",
@@ -2765,18 +2834,21 @@ export class Engine {
       const requestedModel = candidate.models[member],
         requestedEffort = candidate.efforts[member],
         options = info.modelOptions ?? [];
-      const selected = requestedModel
-        ? options.find((option) => option.id === requestedModel)
+      let selected = requestedModel
+        ? options.find((option) => option.id === requestedModel || option.aliases?.includes(requestedModel))
         : options.find((option) => option.isDefault);
-      if (requestedModel && options.length && !selected)
-        throw new Error("候选版本不支持所选模型，原版本已保留。");
+      if (requestedModel && options.length && !selected) {
+        candidate.models = { ...candidate.models, [member]: "" };
+        selected = options.find((option) => option.isDefault) ?? options[0];
+      }
       if (
         requestedEffort &&
         selected &&
         selected.efforts.length &&
         !selected.efforts.includes(requestedEffort)
-      )
-        throw new Error("候选版本不支持所选思考程度，原版本已保留。");
+      ) {
+        candidate.efforts = { ...candidate.efforts, [member]: "" };
+      }
     } catch (error) {
       if (info.compatibility) {
         info.compatibility.outcome = "failed";
