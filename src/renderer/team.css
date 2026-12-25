@@ -2284,9 +2284,11 @@ button.md-image-chip:hover {
   gap: 4px;
 }
 .side-thread-quote {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--accent) 6%, var(--surface-2));
+  margin: 10px 14px 2px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  border-left: 2.5px solid rgba(110, 162, 248, 0.72);
+  background: rgba(110, 162, 248, 0.06);
   font-size: 12px;
 }
 .side-thread-quote small {
@@ -2297,8 +2299,12 @@ button.md-image-chip:hover {
 }
 .side-thread-quote p {
   margin: 0;
-  color: var(--ink-2);
-  line-height: 1.45;
+  color: var(--ink-3);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .side-thread-body {
   flex: 1;
@@ -2456,13 +2462,17 @@ button.md-image-chip:hover {
 .side-thread-msg.is-user {
   align-self: flex-end;
   max-width: 86%;
-  background: color-mix(in srgb, var(--accent) 22%, var(--surface-2));
+  padding: 7px 13px;
+  border-radius: 14px 14px 4px 14px;
+  background: rgba(110, 162, 248, 0.16);
+  border: 1px solid rgba(110, 162, 248, 0.24);
   color: var(--ink);
 }
 .side-thread-msg.is-assistant {
   align-self: stretch;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
+  background: transparent;
+  border: none;
+  padding: 4px 2px;
   color: var(--ink);
 }
 .side-thread-thinking {

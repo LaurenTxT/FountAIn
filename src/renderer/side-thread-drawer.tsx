@@ -418,7 +418,8 @@ export function SideThreadDrawer({
 
   const focusPreview = (target.excerpt || target.message.text)
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/[*_`#>~$]+/g, '')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/[*_`#~$]+/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 
