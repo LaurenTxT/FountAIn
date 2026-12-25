@@ -416,13 +416,6 @@ export function SideThreadDrawer({
     return knownImages.find(img => img.name.toLowerCase() === base || clean.toLowerCase().endsWith('/' + img.name.toLowerCase()));
   }
 
-  const focusPreview = (target.excerpt || target.message.text)
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/^\s*>\s?/gm, '')
-    .replace(/[*_`#~$]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
   return createPortal(
     <aside
       className="side-thread-drawer"
@@ -483,13 +476,26 @@ export function SideThreadDrawer({
       </div>
 
       <div className="side-thread-body" ref={listRef}>
-        <div className="side-thread-origin-row">
-          <Avatar member={members.find(m => m.id === target.message.author) ?? member} size={24} />
-          <div className="side-thread-origin-bubble">
-            {target.image && <GeneratedImages images={[target.image]} invoke={invoke} />}
-            <p>{focusPreview.slice(0, 180)}{focusPreview.length > 180 ? '…' : ''}</p>
-          </div>
-        </div>
+        {(() => {
+          const originMember = members.find(m => m.id === target.message.author) ?? member;
+          const rawQuote = (target.excerpt || target.message.text).trim();
+          const clippedQuote = rawQuote.length > 320 ? `${rawQuote.slice(0, 320).trimEnd()}…` : rawQuote;
+          return (
+            <div className="side-thread-origin-row">
+              <Avatar member={originMember} size={28} />
+              <div className="side-thread-origin-bubble">
+                <div className="side-thread-origin-head">
+                  <strong style={originMember?.color ? { color: originMember.color } : undefined}>{originMember?.name ?? '成员'}</strong>
+                  <span>原片段</span>
+                </div>
+                {target.image && <GeneratedImages images={[target.image]} invoke={invoke} />}
+                <div className="side-thread-origin-text">
+                  <Markdown text={clippedQuote} onDocument={onDocument} />
+                </div>
+              </div>
+            </div>
+          );
+        })()}
         {turns.map(t => {
           if (t.role !== 'assistant') {
             return (
