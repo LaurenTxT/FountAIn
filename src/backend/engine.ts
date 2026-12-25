@@ -57,6 +57,7 @@ import {
   requestedConfig,
   type RequestedRunConfig,
 } from "../shared/executor-config";
+import { claudeLane } from './adapters/claude-routing';
 import { applyCostModeToConfig, isLargeEngineeringProject, classifyCostTier } from "../shared/cost-mode";
 import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -3534,6 +3535,8 @@ export class Engine {
         );
       case "room.recall":
         return this.roomRecall(String(params.messageId ?? ""));
+      case "room.retryMessage":
+        return this.discussion.retryMessage(String(params.messageId ?? ""));
       case "room.clear":
         return this.roomClear();
       case "room.uninherit":
@@ -7974,6 +7977,9 @@ export class Engine {
     const workspaceProfile = workspaceProfileInstructions(this.store.list<Project>("projects"),workspaceProjectId,
       latestOwner?.localOwnerInput && latestOwner.author === "user" ? latestOwner.text : undefined);
     const ctx: AdapterContext = {
+      claudeLane: run.provider === 'claude' ? claudeLane(room,
+        !!room && this.store.roomState(room).discussion?.style === 'work',
+        session.purpose, !!(session.flowId || run.flowOperationId)) : undefined,
       run,
       session: effectiveSession,
       conversation: isTeaRoom ? 'room' : projectRoomDir ? undefined : !session.purpose && !session.flowId && !run.flowOperationId && this.store.get('desk_session_links',session.id) ? 'desk' : undefined,

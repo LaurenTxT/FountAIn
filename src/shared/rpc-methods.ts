@@ -61,6 +61,7 @@ export const RENDERER_METHODS: readonly string[] = [
   'room.host',
   'room.react',
   'room.recall',
+  'room.retryMessage',
   'room.handoff',
   'run.review',
   'run.verdict',

@@ -1618,4 +1618,145 @@ ${JSON.stringify(payload)}`;
       { speaking: undefined, speakingIds: undefined },
     );
   }
+
+  /** Retry a failed or stopped AI message strictly in-place (preserving its id and parallelGroupId). */
+  async retryMessage(messageId: string): Promise<{ ok: boolean }> {
+    const orig = this.store.roomMessages().find(m => m.id === messageId);
+    if (!orig || orig.author === 'user') throw new Error('找不到可重试的成员消息。');
+    if (orig.status !== 'failed' && orig.status !== 'stopped') throw new Error('该消息无需重试。');
+    const author = orig.author;
+    const member = this.store.members().find(m => m.id === author);
+    if (!member) throw new Error('成员不存在或已被移除。');
+    if (this.host.working?.(author)) throw new Error(`${member.name} 当前正在执行中，请稍后再试。`);
+
+    const existing = this.get();
+    const d: RoomDiscussion = existing ?? {
+      id: orig.discussionId ?? randomUUID(),
+      style: 'work',
+      phase: 'talking',
+      revision: orig.discussionRevision ?? 1,
+      members: [author],
+      calls: 0,
+      limit: 10,
+      allowance: 10,
+      minutes: 0,
+      deadline: 0,
+      lastSpoke: {},
+      priority: [],
+      questions: [],
+      reviewRequired: [],
+      noProgress: 0,
+      seen: {},
+      latestUserId: orig.inReplyTo ?? orig.id,
+      handRaise: false,
+      hostPick: false,
+    };
+    const turn = orig.discussionTurn ?? randomUUID().slice(0, 8);
+    const revision = d.revision;
+    const view = this.context(d, author, false, false);
+    const retryPrefix = '你上一轮的回复因技术原因未能发出，请直接完成刚才派给你的那部分任务并输出回复。\n';
+    let prompt = this.prompt(d, member, turn, view);
+
+    let message: RoomMessage = {
+      ...orig,
+      text: '',
+      status: 'speaking',
+      error: undefined,
+      runId: undefined,
+      discussionStale: undefined,
+      discussionTurn: turn,
+      at: new Date().toISOString(),
+    };
+    this.store.put('room_messages', message.id, message);
+
+    if (existing) {
+      const nextSkipped = existing.skippedMembers ? { ...existing.skippedMembers } : undefined;
+      if (nextSkipped) delete nextSkipped[author];
+      const nextStopped = existing.stoppedMembers?.filter(id => id !== author);
+      const st = this.store.roomState();
+      const nextSpeakingIds = [...new Set([...(st.speakingIds ?? (st.speaking ? [st.speaking] : [])), author])];
+      this.save(
+        {
+          ...existing,
+          ...(nextSkipped ? { skippedMembers: nextSkipped } : {}),
+          ...(nextStopped ? { stoppedMembers: nextStopped } : {}),
+        },
+        undefined,
+        { active: true, speaking: st.speaking ?? author, speakingIds: nextSpeakingIds },
+      );
+    } else {
+      const st = this.store.roomState();
+      const nextSpeakingIds = [...new Set([...(st.speakingIds ?? (st.speaking ? [st.speaking] : [])), author])];
+      this.store.put('room', 'state', { ...st, active: true, speaking: st.speaking ?? author, speakingIds: nextSpeakingIds });
+      this.host.changed();
+    }
+
+    void (async () => {
+      try {
+        const freshPrompt = (canRemember: boolean, refreshRules = false) => {
+          const freshView = this.context(d, author, !refreshRules, refreshRules);
+          if (!canRemember && !freshView.caughtUp) throw new Error('这位成员需要重新读取历史，但记录太长。请先压缩话题上下文，再继续讨论。');
+          prompt = this.prompt(d, member, turn, freshView);
+          return retryPrefix + prompt;
+        };
+        let result: Awaited<ReturnType<DiscussionHost['turn']>>;
+        try {
+          result = await this.turn(member, retryPrefix + prompt, runId => {
+            message = { ...message, runId };
+            this.store.put('room_messages', message.id, message);
+            this.host.changed();
+          }, {
+            freshPrompt,
+            attachments: () => this.attachmentView(member, view).images,
+            shouldStart: () => Boolean(this.host.alive() && !this.host.working?.(author)),
+            callKind: 'normal',
+          });
+        } catch (error) {
+          result = { text: '', status: 'failed', error: (error as Error).message };
+        }
+        if (result.unknown || result.status !== 'done') {
+          const reason = result.error ?? (result.unknown ? '上次请求的结果未知，暂时不能确认成员是否收到和完成。' : '发言已中断，已跳过这位成员。');
+          this.store.put('room_messages', message.id, this.failedMessage(message, reason, result.unknown));
+        } else {
+          let reply: DiscussionReply | undefined;
+          try {
+            reply = parseDiscussionReply(result.text, turn, revision);
+          } catch (error) {
+            const reason = (error as Error).message;
+            if (error instanceof DiscussionFormatError) {
+              reply = salvagePlainDiscussionReply(result.text, turn, revision, reason);
+            }
+            if (!reply) {
+              this.store.put('room_messages', message.id, this.failedMessage(message, reason));
+            }
+          }
+          if (reply) {
+            const body = reply.body.trim();
+            const baseDirs = [this.host.projectFiles?.()].filter((dir): dir is string => Boolean(dir));
+            const generatedImages = body && body.includes('![') ? extractMemberLocalImages(this.store.dataDirectory, body, baseDirs) : [];
+            this.store.put('room_messages', message.id, {
+              ...message,
+              text: body,
+              status: body ? 'done' : 'passed',
+              discussionControl: !body,
+              error: undefined,
+              ...(generatedImages.length ? { generatedImages } : {}),
+            });
+          }
+        }
+      } finally {
+        const st = this.store.roomState();
+        const remaining = (st.speakingIds ?? (st.speaking ? [st.speaking] : [])).filter(id => id !== author);
+        this.store.put('room', 'state', {
+          ...st,
+          active: remaining.length > 0,
+          speaking: remaining[0],
+          speakingIds: remaining.length ? remaining : undefined,
+        });
+        this.host.changed();
+      }
+    })();
+
+    return { ok: true };
+  }
 }
