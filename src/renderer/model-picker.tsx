@@ -21,7 +21,11 @@ export function ModelPicker({ provider, info, settings, setSettings, invoke }: {
     <label className="field compact">模型
       {options.length > 0 && <select aria-label="模型" disabled={!configuration.modelConfigurable} value={custom ? '__custom' : model} onChange={event => { if (event.target.value === '__custom') { setCustom(true); return; } setCustom(false); setModel(event.target.value); }}>
         <option value="">成员默认{defaultLabel ? `（${defaultLabel}）` : ''}</option>
-        {options.filter(option => option.id).map(option => <option key={option.id} value={option.id}>{option.label}{option.label !== option.id ? ` · ${option.id}` : ''}{option.isDefault ? ' · 默认' : ''}</option>)}
+        {options.filter(option => option.id).map(option => {
+          const resolved = option.aliases?.[0];
+          const suffix = resolved && !option.label.includes(resolved) ? resolved : (option.label !== option.id ? option.id : '');
+          return <option key={option.id} value={option.id}>{option.label}{suffix ? ` · ${suffix}` : ''}{option.isDefault ? ' · 默认' : ''}</option>;
+        })}
         <option value="__custom">其他（手动填写）</option>
       </select>}
       {(custom || !options.length) && <input aria-label="模型" disabled={!configuration.modelConfigurable} value={model} onChange={event => setModel(event.target.value)} placeholder={options.length ? '填写模型名称' : (info?.model ?? '留空使用成员默认')} spellCheck={false} />}
