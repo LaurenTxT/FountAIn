@@ -259,6 +259,19 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     finally{setQuestionBusy(false);}
   }
   const [handRaise, setHandRaise] = useState(false);
+  const [claudeRoutes, setClaudeRoutes] = useState<{ enabled: boolean; daily: string; work: string; dailyModel?: string } | null>(null);
+  useEffect(() => {
+    if (!snapshot.backendReady) return;
+    let alive = true;
+    const load = () => {
+      void rawInvoke<{ enabled: boolean; daily: string; work: string; dailyModel?: string }>('claude.routes.get')
+        .then(data => { if (alive) setClaudeRoutes(data); })
+        .catch(() => {});
+    };
+    load();
+    window.addEventListener('fountain:claude-routes-changed', load);
+    return () => { alive = false; window.removeEventListener('fountain:claude-routes-changed', load); };
+  }, [snapshot.backendReady, rawInvoke]);
   const [hostPick,setHostPick]=useState(true);
   // 闲聊 is an open-ended chat without a budget; 开会 is a discussion that closes once the topic is handled.
   const style: DiscussionStyle = mode === 'chat' ? 'chat' : 'work';
@@ -1792,6 +1805,12 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               ]}
             />
             {mode === 'chat' && <button type="button" className="composer-pace-pill" onClick={() => choosePace(paceMs === 0 ? 6000 : paceMs === 6000 ? 12000 : 0)} title="点击切换闲聊阅读缓冲节奏（快 → 6s → 12s）；打字时 AI 自动让行">{paceMs === 0 ? '⚡ 快' : `⏱ ${paceMs / 1000}s`}</button>}
+            {mode === 'meeting' && <button type="button" className={`composer-pace-pill${handRaise ? ' is-active' : ''}`} aria-pressed={handRaise} disabled={state.active} onClick={() => setHandRaise(v => !v)} title={handRaise ? '已开启举手：每轮发言后先举手，由你点名补充' : '点击开启举手模式（每轮发言后先举手再点名补充）'}>✋ 举手{handRaise ? ' · 开' : ''}</button>}
+            {claudeRoutes?.enabled && (() => {
+              const isDaily = global || mode === 'chat';
+              const laneName = isDaily ? (claudeRoutes.daily || '日常') : (claudeRoutes.work || '工作');
+              return <span className={`composer-pace-pill claude-lane-pill${isDaily ? ' is-daily' : ' is-work'}`} title={`Claude 自动分流已开启：当前${isDaily ? '闲聊/茶歇' : '正式开会'}走「${laneName}」渠道`}>Claude · {laneName}</span>;
+            })()}
           </div>}
           <span className="composer-hint" title={relayEnabled ? '跨项目：@项目/成员 问题；@成员 切到 项目；/back 返回' : personal ? undefined : roomHint}>{personal ? '' : (state.active ? (typingInChat ? '输入中，AI 让行' : '') : named.unknown.length ? `未识别：${named.unknown.join('、')}` : '')}</span>
           {!personal&&(discussion&&discussion.phase!=='idle'?discussion.style!=='chat':mode==='meeting')&&<button type="button" className={`button small ${discussion?.phase==='waiting_user'&&!discussion.questions.some(q=>q.to==='user'&&pendingDiscussionQuestion(q))?'primary':'secondary'} composer-minutes`} aria-label="整理会议纪要" title="整理会议纪要并结束本轮会议" disabled={!snapshot.backendReady||stopping||minutesBusy||historyOnly||Boolean(ownerQuestions.length||discussion?.interruption)||!hasMeetingRemarks(discussion,messages)||discussion?.phase==='summarizing'||!minutesMembers.length} onClick={()=>void openMinutes()}><FileStack size={14}/>纪要</button>}

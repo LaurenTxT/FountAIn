@@ -434,6 +434,10 @@ p, li, dd, small { text-wrap: pretty; }
 /* ───────────── T3 / Orca Inspired Minimal Polish ───────────── */
 .composer-pace-pill { height: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 500; white-space: nowrap; transition: border-color .15s, color .15s, background .15s; }
 .composer-pace-pill:hover { border-color: var(--line-strong); color: var(--ink); background: var(--surface); }
+.composer-pace-pill.is-active { border-color: color-mix(in srgb, var(--brand) 55%, var(--line)); background: color-mix(in srgb, var(--brand) 16%, var(--surface-2)); color: var(--ink); }
+.composer-pace-pill.claude-lane-pill { cursor: default; font-size: 12px; opacity: 0.9; display: inline-flex; align-items: center; }
+.composer-pace-pill.claude-lane-pill.is-work { border-color: rgba(217, 105, 47, 0.42); background: rgba(217, 105, 47, 0.12); color: #f5b694; }
+.composer-pace-pill.claude-lane-pill.is-daily { border-color: rgba(52, 211, 153, 0.36); background: rgba(52, 211, 153, 0.1); color: #86efac; }
 .room-message-actions .room-tools { opacity: .45; transition: opacity .15s var(--ease); }
 .room-message:hover .room-message-actions .room-tools,
 .room-message:focus-within .room-message-actions .room-tools { opacity: 1; }

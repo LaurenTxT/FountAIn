@@ -62,7 +62,10 @@ function ClaudeRoutesPanel({ invoke, baseUrl, available }: { invoke: Invoke; bas
       work: next.work,
       baseUrl: next.baseUrl,
       dailyModel: next.dailyModel,
-    }).then(saved => setRoutes(saved)).catch(() => {}).finally(() => setSaving(false));
+    }).then(saved => {
+      setRoutes(saved);
+      window.dispatchEvent(new Event('fountain:claude-routes-changed'));
+    }).catch(() => {}).finally(() => setSaving(false));
   };
 
   const profiles = routes.availableProfiles;
