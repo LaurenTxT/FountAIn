@@ -805,10 +805,16 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     focusing.current = undefined; pinned.current = false; jumped.current = true;
     target.scrollIntoView({ block: 'center' }); target.classList.remove('focus-flash'); void target.offsetWidth; target.classList.add('focus-flash');
   }, [messages, focus?.nonce]);
+  const [midTurnTargetId, setMidTurnTargetId] = useState<string | undefined>();
   const speaking = state.active ? team.get(state.speaking) : undefined;
+  const activeSpeakers = useMemo(() => {
+    if (!state.active || state.compressing || state.generatingImage) return [];
+    const ids = state.speakingIds?.length ? state.speakingIds : (state.speaking ? [state.speaking] : []);
+    return ids.map(id => team.get(id)).filter((m): m is NonNullable<typeof m> => Boolean(m));
+  }, [state.active, state.compressing, state.generatingImage, state.speakingIds, state.speaking, team]);
   const compressing = state.compressing ? team.get(state.compressing) : undefined;
   const activeSpeaker = state.active && !compressing && !state.generatingImage
-    ? (speaking ?? (personal ? team.get(personal.memberId) : undefined))
+    ? ((midTurnTargetId ? activeSpeakers.find(m => m.id === midTurnTargetId) : undefined) ?? activeSpeakers[0] ?? speaking ?? (personal ? team.get(personal.memberId) : undefined))
     : undefined;
   const replyTargetAuthor = replyTo ? messages.find(m => m.id === replyTo)?.author : undefined;
   const targetsOtherMember =
@@ -1743,7 +1749,25 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           <span className="composer-hint" title={relayEnabled ? '跨项目：@项目/成员 问题；@成员 切到 项目；/back 返回' : personal ? undefined : roomHint}>{personal ? '' : (state.active ? (typingInChat ? '输入中，AI 让行' : '') : named.unknown.length ? `未识别：${named.unknown.join('、')}` : '')}</span>
           {!personal&&(discussion&&discussion.phase!=='idle'?discussion.style!=='chat':mode==='meeting')&&<button type="button" className={`button small ${discussion?.phase==='waiting_user'&&!discussion.questions.some(q=>q.to==='user'&&pendingDiscussionQuestion(q))?'primary':'secondary'} composer-minutes`} aria-label="整理会议纪要" title="整理会议纪要并结束本轮会议" disabled={!snapshot.backendReady||stopping||minutesBusy||historyOnly||Boolean(ownerQuestions.length||discussion?.interruption)||!hasMeetingRemarks(discussion,messages)||discussion?.phase==='summarizing'||!minutesMembers.length} onClick={()=>void openMinutes()}><FileStack size={14}/>纪要</button>}
           {(stopping||surface?.active||state.active||compressing||state.generatingImage||discussion&&['talking','raising','awaiting-host','closing','summarizing'].includes(discussion.phase))&&<button type="button" className="button small stop-button" aria-label="中止当前对话" disabled={!snapshot.backendReady||stopping} onClick={()=>{setStopping(true);void invoke('room.stop').catch(()=>{}).finally(()=>setStopping(false));}}><StopCircle size={14}/>中止</button>}
-          {!workRequestMode && midTurnMode && activeSpeaker && <button type="button" className="button small secondary room-midturn-immediate" disabled={(!draft.trim() && !attach.items.length) || sending || busy || !snapshot.backendReady || !composer.ready} onClick={() => void sendMidTurn('immediate')} title={`不等待输出结束，立刻插队/联同当前内容发给 ${activeSpeaker.name} 处理（Ctrl+Enter）`}>立即发给 {activeSpeaker.name}</button>}
+          {!workRequestMode && midTurnMode && activeSpeaker && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              {activeSpeakers.length > 1 && (
+                <select
+                  aria-label="选择插话对象"
+                  value={activeSpeaker.id}
+                  onChange={e => setMidTurnTargetId(e.target.value)}
+                  style={{
+                    height: 30, padding: '0 8px', borderRadius: 8, fontSize: 12,
+                    background: 'var(--surface-2)', color: 'var(--ink)',
+                    border: '1px solid var(--line-strong)', cursor: 'pointer',
+                  }}
+                >
+                  {activeSpeakers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              )}
+              <button type="button" className="button small secondary room-midturn-immediate" disabled={(!draft.trim() && !attach.items.length) || sending || busy || !snapshot.backendReady || !composer.ready} onClick={() => void sendMidTurn('immediate')} title={`不等待输出结束，立刻插队/联同当前内容发给 ${activeSpeaker.name} 处理（Ctrl+Enter）`}>立即发给 {activeSpeaker.name}</button>
+            </span>
+          )}
           <RippleButton type="button" className="send-button room-send" aria-label={workRequestMode ? '发送任务要求' : midTurnMode && activeSpeaker ? `排队等 ${activeSpeaker.name} 说完再发` : personal?personal.kind==='desk'?'发送到工位':'发送到汇报':mode === 'meeting' && !(discussion && discussion.phase !== 'idle') ? '开始会议' : '发送到聊天室'} title={midTurnMode && activeSpeaker ? `等 ${activeSpeaker.name} 说完后自动一对一发送（Enter）` : undefined} disabled={Boolean(workRequestBlock) || (!draft.trim() && !attach.items.length) || sending || busy || Boolean(ownerQuestions.length||discussion?.interruption) || (!midTurnMode && state.active && state.mode !== 'discuss') || Boolean(compressing) || (!midTurnMode && !usable.length && !discussion && !relayDraft)  || !snapshot.backendReady || historyOnly || personalLoading || noTopic || !composer.ready} onClick={() => void send()}>{sending ? <LoaderCircle size={15} className="spin" /> : <Send size={15} />}</RippleButton>
         </div>
       </div>
