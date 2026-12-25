@@ -209,6 +209,8 @@ export class QqBridgeController {
     this.bindKey = '';
   }
 
+  private groupActiveUntil = new Map<string, number>();
+
   private stopServer() {
     if (this.autoLaunchTimer) {
       clearTimeout(this.autoLaunchTimer);
@@ -524,10 +526,17 @@ export class QqBridgeController {
         this.host.onChanged();
         return;
       }
-      if (!mentionedBot && !text.startsWith('/')) {
+      const nowMs = Date.now();
+      const groupActive = (this.groupActiveUntil.get(groupId) ?? 0) > nowMs;
+      if (!mentionedBot && !text.startsWith('/') && !groupActive) {
         this.lastDebug = `群 ${groupId} 消息未 @ 机器人，已忽略`;
         this.host.onChanged();
         return;
+      }
+      if (/^\/(?:stop|bye)\b/i.test(text)) {
+        this.groupActiveUntil.delete(groupId);
+      } else {
+        this.groupActiveUntil.set(groupId, nowMs + 10 * 60_000);
       }
     }
 
