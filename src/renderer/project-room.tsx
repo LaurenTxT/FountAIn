@@ -821,7 +821,6 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
     {live && <ol className="flow-steps" aria-label="流程进度">{STEPS.map((label, index) => <li key={label} className={index < step ? 'done' : index === step ? 'current' : ''} aria-current={index === step ? 'step' : undefined}>{index < step ? <Check size={11} /> : <span>{index + 1}</span>}{label}</li>)}
       {flow!.dispatchMode !== 'running' && <li className="paused">已暂停派发</li>}</ol>}
     {onOpenReport && <ReportSwitcher entries={reports} onOpen={onOpenReport} />}
-    {parentProject&&fresh&&<button type="button" className="button small quiet" title="管理立项资料副本" disabled={busy} onClick={()=>setMaterials(true)}><FolderOpen size={13}/>资料</button>}
     {parentProject&&<button type="button" className="button small quiet" title="只读查看 ROOM_BRIEF.md 与 HANDOFF.md" onClick={()=>void invoke<StudyRoomDocuments|null>('projectFlow.study.documents',{projectId:project.id}).then(result=>{if(result)setStudyDocs(result);else setMissingStudy(project.id);}).catch(reason=>setError((reason as Error).message))}><ScrollText size={13}/>门牌</button>}
     <button type="button" className="button small quiet project-subbar-pill" title="命令面板 (Ctrl+K)" onClick={()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))}><Sparkles size={12}/>命令 <kbd>⌘K</kbd></button>
     </div>
@@ -937,7 +936,12 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         </div>
       {boardView==='notebook'?<ProjectNotebook project={project} invoke={invoke}/>:boardView==='progress'?<ProjectProgressView project={project} snapshot={snapshot} invoke={invoke}/>:boardView==='terminal'?<WorkspaceTerminalPanel project={project} roomId={roomId} roster={roster} invoke={invoke} focusTerminalId={focusTerminalId}/>:boardView==='code'?<WorkspaceCodePanel project={project} roomId={roomId} roster={roster} invoke={invoke} scriptsOpen={false} onToggleScripts={()=>setBoardView('terminal')} onOpenDocument={(rel, edit)=>setDocument({projectId:project.id,target:rel,edit})} checkpointTrigger={checkpointTrigger}/>:boardView==='workshop'?workshopPanel:boardView==='plan'?<div className="side-workspace" ref={nextStepBody}>
         {data && (fresh || live) && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+            {parentProject && fresh && (
+              <button type="button" className="button small quiet" title="管理立项资料副本" disabled={busy} onClick={() => setMaterials(true)}>
+                <FolderOpen size={13} />资料
+              </button>
+            )}
             <label className="project-control-pill" title={`复核程度：${REVIEW_LEVEL_HINTS[fresh ? newReviewLevel : reviewLevel(flow!)]}\n调整只影响尚未开始的复核，已完成和在途的复核记录保留。`}>
               <ShieldCheck size={13} className="pill-ico-accent" />
               <select aria-label="项目复核程度" disabled={busy} value={fresh ? newReviewLevel : reviewLevel(flow!)} onChange={event => { const level = event.target.value as ReviewLevel; if (fresh) setNewReviewLevel(level); else void mutate('projectFlow.review.configure', { flowId: flow!.id, expectedRevision: flow!.revision, reviewLevel: level }, '复核程度已调整，已完成的记录保留。'); }}>
