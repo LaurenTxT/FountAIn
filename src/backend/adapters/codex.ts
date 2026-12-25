@@ -369,7 +369,7 @@ export class CodexAdapter implements Adapter {
           threadId: this.threadId, input: [{ type: 'text', text: input }, ...pictures], cwd: context.cwd, approvalPolicy: policy.approvalPolicy,
           // SandboxPolicy in codex-cli 0.160 has no readable-root restriction; read scope is Codex's own default.
           sandboxPolicy: policy.sandboxPolicy.type === 'workspaceWrite' ? { ...policy.sandboxPolicy, writableRoots: [context.cwd] } : policy.sandboxPolicy,
-          ...(context.settings.models.codex ? { model: context.settings.models.codex } : {}),
+          ...(effectiveModel ? { model: effectiveModel } : {}),
           ...(context.settings.efforts.codex ? { effort: context.settings.efforts.codex } : {}), summary: 'concise',
         }, 30000);
         if (typeof response.turn?.id !== 'string') throw new Error('ChatGPT 未确认原生轮次；投递结果未知。');

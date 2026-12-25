@@ -915,7 +915,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   }
   async function resumeDiscussion() {
     const acknowledgeUnknown = Boolean(discussion?.unknownRunId || discussion?.unknownRunIds?.length);
-    if (acknowledgeUnknown && !window.confirm('上次执行结果未知。请先核对已收到的内容和活动记录。确认后将按当前讨论继续，不会重发原轮次。')) return;
+
     try { await invoke('room.resume', { acknowledgeUnknown, maxMinutes: 0, handRaise: mode === 'meeting' && handRaise,hostPick }); } catch {}
   }
   async function chooseHand(choice:'member'|'auto'|'skip',memberId?:string){
@@ -925,7 +925,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   async function endDiscussion() {
     if(!discussion||busy)return;
     const acknowledgeUnknown=Boolean(discussion.unknownRunId||discussion.unknownRunIds?.length);
-    if(acknowledgeUnknown&&!window.confirm('上次执行结果未知。请先核对已收到的内容和活动记录。确认后结束本次讨论，不会重发原轮次。'))return;
+
     setBusy(true);
     try{await invoke('room.end',{discussionId:discussion.id,acknowledgeUnknown},'本次讨论已由你结束。');}catch{}finally{setBusy(false);}
   }
