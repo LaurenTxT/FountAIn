@@ -9051,7 +9051,13 @@ export class Engine {
     }
     // Always route directly to the fixed lead member (e.g. DeepSeek) when configured,
     // so ordinary QQ messages NEVER wake up Gemini/Claude/ChatGPT unless the lead explicitly @s them.
-    const inboundText = fixedMember ? `@${fixedMember.name} ${baseText}` : baseText;
+    const groupAmbientHint =
+      msg.chatType === "group" && !msg.mentionedBot
+        ? "（QQ群续聊未@你：请根据语义判断对方是否在跟你说话；若是在跟群里其他人聊天，请直接 pass 保持沉默，不要插话。）\n"
+        : "";
+    const inboundText = fixedMember
+      ? `@${fixedMember.name} ${groupAmbientHint}${baseText}`
+      : `${groupAmbientHint}${baseText}`;
 
     this.qqReplyTargets.set(roomId, { ...target, since: new Date().toISOString() });
     try {
