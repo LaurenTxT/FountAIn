@@ -97,7 +97,6 @@ export function GeneratedImages({ images, allImages, captions, invoke, onEdit, o
           {label && <span className="generated-image-badge" title={label}>{label}</span>}
           <img src={attachmentUrl(image)} alt={label ?? '生成的图片'} loading="lazy" />
         </button>
-        <div className="generated-image-actions"><button type="button" className="link-button" onClick={()=>save(image)}><Download size={13}/>{saved===image.id?'已保存':'保存图片'}</button><button type="button" className="link-button" onClick={()=>void invoke('attachment.reveal',{id:image.id,name:image.name}).catch(()=>{})}><FolderOpen size={13}/>查看位置</button>{onEdit&&<button type="button" className="link-button" onClick={()=>onEdit(image)}><ImagePlus size={13}/>修改这张图</button>}</div>
       </div>
     );
   });
@@ -146,12 +145,20 @@ export function GeneratedImages({ images, allImages, captions, invoke, onEdit, o
             </button>
           )}
         </div>
-        <footer className="modal-footer" style={{ gap: 18 }}>
+        <footer className="modal-footer" style={{ gap: 14, flexWrap: 'wrap' }}>
           {onAsk && (
             <button type="button" className="secondary-button" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => { setPreviewIdx(null); onAsk(preview); }}>
               <GitBranch size={14} />分支追问
             </button>
           )}
+          {onEdit && (
+            <button type="button" className="secondary-button" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => { setPreviewIdx(null); onEdit(preview); }}>
+              <ImagePlus size={14} />修改这张图
+            </button>
+          )}
+          <button type="button" className="secondary-button" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => void invoke('attachment.reveal', { id: preview.id, name: preview.name }).catch(() => {})}>
+            <FolderOpen size={14} />查看位置
+          </button>
           <button type="button" className="secondary-button" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => copyImg(preview)}>
             {copiedId === preview.id ? <Check size={14} /> : <Copy size={14} />}{copiedId === preview.id ? '已复制' : '复制图片'}
           </button>
