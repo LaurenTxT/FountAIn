@@ -109,9 +109,9 @@ export function GeneratedImages({ images, allImages, captions, invoke, onEdit, o
     return (
       <div className="generated-image" key={image.id}>
         <button type="button" className="generated-image-preview" aria-label={label ? `查看 ${label}` : '查看生成图片大图'} onClick={()=>openPreview(image)} onContextMenu={e => openImageMenu(e, image)}>
-          {label && <span className="generated-image-badge" title={label}>{label}</span>}
           <img src={attachmentUrl(image)} alt={label ?? '生成的图片'} loading="lazy" />
         </button>
+        {label && <span className="generated-image-badge" title={label}>{label}</span>}
       </div>
     );
   });
