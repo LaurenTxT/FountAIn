@@ -249,7 +249,7 @@ const now = () => new Date().toISOString();
 const UNAVAILABLE_OPERATION = "这个操作当前不可用，请刷新工作台后重试。";
 /** Which domain handler owns each method prefix. */
 const INVOKE_DOMAINS: Record<string, "rooms" | "members" | "work" | "automation" | "data"> = {
-  room: "rooms", projectRoom: "rooms", desk: "rooms", report: "rooms", memory: "rooms", attachment: "rooms", attention: "rooms",
+  room: "rooms", projectRoom: "rooms", desk: "rooms", report: "rooms", memory: "rooms", attachment: "rooms", attention: "rooms", claude: "rooms",
   member: "members", catalog: "members", provider: "members", executor: "members", team: "members", persona: "members", profile: "members", network: "members",
   project: "work", session: "work", run: "work", approval: "work", all: "work", workspace: "work", artifact: "work", collaboration: "work",
   automation: "automation",
