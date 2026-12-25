@@ -44,7 +44,8 @@ function parseListBlock(lines: string[], startIndex: number): { block: ListBlock
         index = look;
         continue;
       }
-      if (items.length && nextInd > baseIndent && nextMatch) {
+      if (items.length && nextInd > baseIndent) {
+        if (!nextMatch) items[items.length - 1].text += '\n';
         index = look;
         continue;
       }
