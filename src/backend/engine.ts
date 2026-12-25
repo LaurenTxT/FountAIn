@@ -7153,12 +7153,13 @@ export class Engine {
         await this.resetRoomSessions();
         if (this.roomStore.roomState().mode === "discuss")
           this.discussion.rebase();
+        const briefNote = (summary as RoomSummary & { briefUpdated?: boolean }).briefUpdated ? "并同步更新门牌（ROOM_BRIEF.md）" : "";
         this.roomMessage({
           id: randomUUID(),
           author: "system",
           text: auto
-            ? `上下文管理员（由 ${summary.byName ?? "成员"} 执笔）已自动将较早对话压缩成摘要并重置会话上下文；历史消息保留可见，接下来大家从摘要轻装继续。`
-            : `以上内容已由 ${summary.byName ?? "成员"} 压缩成摘要；接下来大家从摘要继续。`,
+            ? `上下文管理员（由 ${summary.byName ?? "成员"} 执笔）已自动将较早对话压缩成摘要${briefNote}并重置会话上下文；历史消息保留可见，接下来大家从摘要轻装继续。`
+            : `以上内容已由 ${summary.byName ?? "成员"} 压缩成摘要${briefNote}；接下来大家从摘要继续。`,
           at: now(),
           system: true,
         });
@@ -7299,9 +7300,24 @@ export class Engine {
       .filter(Boolean)
       .join("\n\n");
     const isTeaRoom = this.roomId === "global";
+    const roomProject = this.roomId.startsWith("project:")
+      ? this.store.get<Project>("projects", this.roomId.slice(8))
+      : undefined;
+    const briefPath = roomProject?.directory ? path.join(roomProject.directory, "ROOM_BRIEF.md") : undefined;
+    let currentBrief = "";
+    if (briefPath && existsSync(briefPath)) {
+      try {
+        currentBrief = readFileSync(briefPath, "utf8").trim().slice(0, 4000);
+      } catch {
+        currentBrief = "";
+      }
+    }
+    const briefInstruction = currentBrief
+      ? `\n另外，本房间配有 ROOM_BRIEF.md（门牌）。请在摘要最后（可放在「【可记住】」前后）另起一行写「【门牌更新】」，下面直接输出更新后的完整 ROOM_BRIEF.md Markdown 内容（保留原有标题、资料路径和仍有效的约束，同步更新“当前阶段”“已完成进度”“待办与下一步”与成员分工；不要用代码块包裹；若门牌无需改动可省略此段）。`
+      : "";
     const prompt = isTeaRoom
       ? `[FountAIn 话题压缩]\n请把茶歇室的话题「${thread.title}」压缩成一份清晰摘要。之后成员会在全新上下文里凭这份摘要继续聊。\n保留：聊过的主题、达成的结论、${userName}的偏好和要求、尚未解决的问题、各成员的重要观点（注明是谁）。省略寒暄和重复。\n用中文分条书写，不超过 1000 字。直接输出摘要，不要开场白，不要使用工具，不要读写文件。\n另外，如果记录里出现了值得长期记住的、关于${userName}本人的偏好、习惯或事实（不是一次性的事务），在摘要最后另起一行写「【可记住】」，下面每行一条，每条一句话，最多 5 条；没有就不要写这一段。${truncated ? "\n（记录很长，下面只提供了最近的部分。）" : ""}${earlier ? `\n\n${earlier}` : ""}\n\n需要压缩的新记录：\n${transcript || "（没有新消息）"}`
-      : `[FountAIn 工程上下文压缩 · 对齐 Claude Code Compact 规范]\n请把项目/工位话题「${thread.title}」压缩成一份高保真结构化交接摘要。之后所有成员会在全新的短上下文里，只凭这份摘要直接无缝接着干活。\n请按以下 6 个板块用中文分条清晰书写（建议 1200–2800 字，宁可保留关键技术细节也不要过度缩写）：\n1. **用户核心目标与最新指令**：${userName}的明确目标、约束条件、刚下达的最新指示（原样保留关键要求）。\n2. **已完成进度与已验收结论**：哪些阶段/任务已完成、已通过什么检查。\n3. **关键文件、代码位置与精确细节**：保留所有重要文件路径、脚本名、函数/Cell 编号、图表名、关键参数和数值。\n4. **已定位的问题、报错与既定修法**：保留具体报错信息、根因定位和已确认的修改方案。\n5. **成员分工与重要观点**：注明哪位成员负责什么、提出了什么关键意见或待决问题。\n6. **当前待办与下一步动作**：紧接着谁要做什么、怎么验证。\n重要注意：严格区分“已经结束的历史阶段”和“当前回合”，**不要把历史阶段的一次性只读要求写成当前永久限制**；不要编造未验证的结果；直接输出摘要，不要开场白，不要使用工具，不要读写文件。\n另外，如果记录里出现了值得长期记住的、关于${userName}本人的偏好、习惯或事实（不是一次性的事务），在摘要最后另起一行写「【可记住】」，下面每行一条，每条一句话，最多 5 条；没有就不要写这一段。${truncated ? "\n（记录很长，下面只提供了最近的部分。）" : ""}${earlier ? `\n\n${earlier}` : ""}\n\n需要压缩的新记录：\n${transcript || "（没有新消息）"}`;
+      : `[FountAIn 工程上下文压缩 · 对齐 Claude Code Compact 规范]\n请把项目/工位话题「${thread.title}」压缩成一份高保真结构化交接摘要。之后所有成员会在全新的短上下文里，只凭这份摘要直接无缝接着干活。\n请按以下 6 个板块用中文分条清晰书写（建议 1200–2800 字，宁可保留关键技术细节也不要过度缩写）：\n1. **用户核心目标与最新指令**：${userName}的明确目标、约束条件、刚下达的最新指示（原样保留关键要求）。\n2. **已完成进度与已验收结论**：哪些阶段/任务已完成、已通过什么检查。\n3. **关键文件、代码位置与精确细节**：保留所有重要文件路径、脚本名、函数/Cell 编号、图表名、关键参数和数值。\n4. **已定位的问题、报错与既定修法**：保留具体报错信息、根因定位和已确认的修改方案。\n5. **成员分工与重要观点**：注明哪位成员负责什么、提出了什么关键意见或待决问题。\n6. **当前待办与下一步动作**：紧接着谁要做什么、怎么验证。\n重要注意：严格区分“已经结束的历史阶段”和“当前回合”，**不要把历史阶段的一次性只读要求写成当前永久限制**；不要编造未验证的结果；直接输出摘要，不要开场白，不要使用工具，不要读写文件。\n另外，如果记录里出现了值得长期记住的、关于${userName}本人的偏好、习惯或事实（不是一次性的事务），在摘要最后另起一行写「【可记住】」，下面每行一条，每条一句话，最多 5 条；没有就不要写这一段。${briefInstruction}${truncated ? "\n（记录很长，下面只提供了最近的部分。）" : ""}${currentBrief ? `\n\n当前 ROOM_BRIEF.md 原文：\n${currentBrief}` : ""}${earlier ? `\n\n${earlier}` : ""}\n\n需要压缩的新记录：\n${transcript || "（没有新消息）"}`;
     const project = await this.ensureLounge();
     const created = this.createSession(
       project.id,
@@ -7324,15 +7340,25 @@ export class Engine {
     try {
       const sent = (await this.send(session.id, prompt)) as { runId: string };
       const result = await this.waitForReply(sent.runId, session.id);
-      const reply = result.text.trim(),
-        marker = /^[ \t]*【可记住】[：:]?[ \t]*/m.exec(reply);
-      // Memory proposals are split off the summary; they never become part of what members read.
-      const text = marker ? reply.slice(0, marker.index).trim() : reply;
-      const proposals = marker
+      const reply = result.text.trim();
+      const memMarker = /^[ \t]*【可记住】[：:]?[ \t]*/m.exec(reply);
+      const briefMarker = /^[ \t]*【门牌更新】[：:]?[ \t]*/m.exec(reply);
+      const markers = [
+        ...(memMarker ? [{ kind: "mem" as const, index: memMarker.index, end: memMarker.index + memMarker[0].length }] : []),
+        ...(briefMarker ? [{ kind: "brief" as const, index: briefMarker.index, end: briefMarker.index + briefMarker[0].length }] : []),
+      ].sort((a, b) => a.index - b.index);
+      const text = markers.length ? reply.slice(0, markers[0].index).trim() : reply;
+      const sectionBody = (kind: "mem" | "brief") => {
+        const i = markers.findIndex((m) => m.kind === kind);
+        if (i < 0) return "";
+        const nextIndex = i + 1 < markers.length ? markers[i + 1].index : reply.length;
+        return reply.slice(markers[i].end, nextIndex).trim();
+      };
+      const memRaw = sectionBody("mem");
+      const proposals = memRaw
         ? [
             ...new Set(
-              reply
-                .slice(marker.index + marker[0].length)
+              memRaw
                 .split("\n")
                 .map((line) =>
                   line.replace(/^\s*(?:[-*•·]|\d+[.)、．])\s*/, "").trim(),
@@ -7341,6 +7367,16 @@ export class Engine {
             ),
           ].slice(0, 8)
         : [];
+      let briefUpdated = false;
+      const briefRaw = sectionBody("brief").replace(/^```(?:markdown|md)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i, "$1").trim();
+      if (briefPath && currentBrief && briefRaw.length >= 20) {
+        try {
+          writeFileSync(briefPath, `${briefRaw}\n`, "utf8");
+          briefUpdated = true;
+        } catch {
+          /* Ignore disk errors so compression still succeeds. */
+        }
+      }
       if (
         result.status !== "done" ||
         !text ||
@@ -7365,7 +7401,7 @@ export class Engine {
         ...this.roomThread(thread.id),
         summary,
       });
-      return summary;
+      return briefUpdated ? Object.assign(summary, { briefUpdated: true }) : summary;
     } finally {
       // The run is marked finished before its execution clears (provider confirmation follows);
       // deleting earlier fails as busy and the leftover session then blocks archiving the topic.

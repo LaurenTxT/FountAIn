@@ -767,8 +767,8 @@ export class RoomDiscussionController {
     const leaderMember = leaderId ? this.store.members().find(m => m.id === leaderId) : undefined;
     const leaderHint = leaderMember
       ? member.id === leaderMember.id
-        ? ' 你是本房间当前的 Leader：每当目标、派工或阶段推进/收尾时，请顺手同步更新 ROOM_BRIEF.md（门牌）和 HANDOFF.md（交接日志），保持门牌与最新进展一致。'
-        : ` 本房间当前 Leader 为 ${leaderMember.name}（负责统筹与维护 ROOM_BRIEF.md 门牌）。`
+        ? ' 你是本房间当前的 Leader（负责统筹分工与汇总；ROOM_BRIEF.md 门牌会由上下文管理员在压缩上下文时自动同步更新，你无需每轮手动修改）。'
+        : ` 本房间当前 Leader 为 ${leaderMember.name}（负责统筹分工与汇总）。`
       : '';
     const priorityQuestion = d.interruption ? '优先直接回答用户刚插话的问题。' : '';
 
