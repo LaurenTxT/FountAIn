@@ -2296,10 +2296,10 @@ button.md-image-chip:hover {
 .room-parallel-row {
   display: flex;
   flex-shrink: 0;
-  gap: 12px;
+  gap: 32px;
   overflow-x: auto;
   align-items: stretch;
-  padding: 4px 2px 10px;
+  padding: 4px 2px 12px;
   scroll-snap-type: x proximity;
 }
 .ui-image-strip::-webkit-scrollbar,
@@ -2325,15 +2325,15 @@ button.md-image-chip:hover {
   display: none;
 }
 .room-parallel-row > .room-line {
-  flex: 1 0 340px;
-  min-width: 320px;
-  max-width: min(560px, 85%);
-  max-height: 520px;
+  flex: 0 0 min(640px, 86%);
+  min-width: 460px;
+  max-width: 720px;
+  max-height: 560px;
   overflow-y: auto;
-  border: 1px solid rgba(255, 255, 255, 0.065);
-  border-radius: 12px;
-  padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.018);
+  border: none;
+  border-radius: 0;
+  padding: 4px 8px 4px 0;
+  background: transparent;
   scroll-snap-align: start;
 }
 .room-parallel-row > .room-line::-webkit-scrollbar {
