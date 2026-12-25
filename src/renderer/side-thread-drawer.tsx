@@ -482,12 +482,14 @@ export function SideThreadDrawer({
         </div>
       </div>
 
-      <div className="side-thread-quote">
-        {target.image && <GeneratedImages images={[target.image]} invoke={invoke} />}
-        <p>{focusPreview.slice(0, 140)}{focusPreview.length > 140 ? '…' : ''}</p>
-      </div>
-
       <div className="side-thread-body" ref={listRef}>
+        <div className="side-thread-origin-row">
+          <Avatar member={members.find(m => m.id === target.message.author) ?? member} size={24} />
+          <div className="side-thread-origin-bubble">
+            {target.image && <GeneratedImages images={[target.image]} invoke={invoke} />}
+            <p>{focusPreview.slice(0, 180)}{focusPreview.length > 180 ? '…' : ''}</p>
+          </div>
+        </div>
         {turns.map(t => {
           if (t.role !== 'assistant') {
             return (

@@ -2283,28 +2283,24 @@ button.md-image-chip:hover {
   align-items: center;
   gap: 4px;
 }
-.side-thread-quote {
-  margin: 10px 14px 2px;
-  padding: 7px 11px;
-  border-radius: 8px;
-  border-left: 2.5px solid rgba(110, 162, 248, 0.72);
-  background: rgba(110, 162, 248, 0.06);
-  font-size: 12px;
+.side-thread-origin-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 88%;
+  align-self: flex-start;
 }
-.side-thread-quote small {
-  display: block;
-  color: var(--accent-ink);
-  font-size: 11px;
-  margin-bottom: 2px;
+.side-thread-origin-bubble {
+  padding: 8px 12px;
+  border-radius: 4px 14px 14px 14px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
 }
-.side-thread-quote p {
+.side-thread-origin-bubble p {
   margin: 0;
-  color: var(--ink-3);
+  color: var(--ink-2);
   line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .side-thread-body {
   flex: 1;
