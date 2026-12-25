@@ -1312,7 +1312,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         <div className="room-suggestions">{SUGGESTIONS.map(text => <button type="button" key={text} disabled={busy || state.active} onClick={() => { if (text.startsWith('开个会')) { setMode('meeting'); setDraft(text.replace(/^开个会：/, '')); textarea.current?.focus(); } else void send(text); }}>{text}</button>)}</div>
       </div>}
       {(() => {
-        const renderSingleMessage = (message: RoomMessage, index: number, hideWorkspaceDiff = false) => <Fragment key={message.id}>{index === dividerIndex && <div className="room-new-divider" role="separator"><span>以下是新消息</span></div>}{(() => {
+        const renderSingleMessage = (message: RoomMessage, index: number, isParallelMember = false) => <Fragment key={message.id}>{index === dividerIndex && <div className="room-new-divider" role="separator"><span>以下是新消息</span></div>}{(() => {
         if (message.contextOnly) return null;
         if (message.system || message.author === 'system') {
           if (message.link) return <RoomNote key={message.id} message={message} snapshot={snapshot} invoke={invoke} archived={archived} onOpen={(projectId, sessionId) => onOpenSession?.(projectId, sessionId)} />;
@@ -1550,11 +1550,20 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             {message.imageGeneration&&message.status==='speaking'&&!message.generatedImages?.length&&<small className="room-reply-note">正在生成图片，可以随时停止。</small>}
             <GeneratedImages images={message.generatedImages?.filter(img => !inlineImageIds.has(img.id))} allImages={message.generatedImages} captions={imageCaptions} invoke={invoke} onEdit={editGeneratedImage} onAsk={askGeneratedImage}/>
             {message.status === 'failed' && message.error && text && <small className="room-error">{message.error}</small>}
-            {!hideWorkspaceDiff && message.status !== 'speaking' && (() => {
+            {message.status !== 'speaking' && (() => {
               const gitFiles = msgGitChanges.get(message.id);
               let files: { target: string; detail?: string; added: number; deleted: number; created?: boolean }[] = [];
               if (gitFiles && gitFiles.length > 0) {
-                files = gitFiles;
+                if (isParallelMember) {
+                  const traceEdits = new Set((runTraces.get(message.id) ?? []).filter(s => s.kind === 'edit').map(s => (s.detail || s.target).replace(/\\/g, '/').split('/').pop()?.toLowerCase()).filter(Boolean));
+                  const bodyLower = (text || '').toLowerCase();
+                  files = gitFiles.filter(f => {
+                    const base = f.target.toLowerCase();
+                    return traceEdits.has(base) || (base.length >= 4 && bodyLower.includes(base));
+                  });
+                } else {
+                  files = gitFiles;
+                }
               } else {
                 const edits = (runTraces.get(message.id) ?? []).filter(s => s.kind === 'edit');
                 const byFile = new Map<string, { target: string; detail?: string; added: number; deleted: number }>();
