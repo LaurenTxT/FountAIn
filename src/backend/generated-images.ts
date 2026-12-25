@@ -27,8 +27,8 @@ function detectImageType(bytes: Buffer): { extension: string; mime: string } | u
 
 /** Extract local image files referenced via Markdown `![alt](path)` in a member's reply and store them safely as chat images. */
 export function extractMemberLocalImages(dataDirectory: string, text: string, baseDirs: string[] = []): GeneratedImage[] {
-  if (!text || !text.includes('![')) return [];
-  const pattern = /!\[([^\]]*)\]\(([^)\r\n]+)\)/g;
+  if (!text || !text.includes('](')) return [];
+  const pattern = /!?\[([^\]]*)\]\(([^)\r\n]+)\)/g;
   const results: GeneratedImage[] = [];
   const seen = new Set<string>();
   let match: RegExpExecArray | null;

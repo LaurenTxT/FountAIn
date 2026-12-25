@@ -183,7 +183,7 @@ export class RoomDiscussionController {
   }
   private save(d: RoomDiscussion, message?: RoomMessage, patch: Partial<RoomState> = {}) {
     let finalMessage = message;
-    if (finalMessage && finalMessage.author !== 'user' && finalMessage.author !== 'system' && finalMessage.status === 'done' && finalMessage.text.includes('![')) {
+    if (finalMessage && finalMessage.author !== 'user' && finalMessage.author !== 'system' && finalMessage.status === 'done' && finalMessage.text.includes('](')) {
       const baseDirs = [this.host.projectFiles?.()].filter((dir): dir is string => Boolean(dir));
       const localImages = extractMemberLocalImages(this.store.dataDirectory, finalMessage.text, baseDirs);
       if (localImages.length) {
@@ -1734,7 +1734,7 @@ ${JSON.stringify(payload)}`;
           if (reply) {
             const body = reply.body.trim();
             const baseDirs = [this.host.projectFiles?.()].filter((dir): dir is string => Boolean(dir));
-            const generatedImages = body && body.includes('![') ? extractMemberLocalImages(this.store.dataDirectory, body, baseDirs) : [];
+            const generatedImages = body && body.includes('](') ? extractMemberLocalImages(this.store.dataDirectory, body, baseDirs) : [];
             const latestD = this.get();
             const nextRev = latestD ? latestD.revision + 1 : (message.discussionRevision ?? 1) + 1;
             const doneMessage: RoomMessage = {
