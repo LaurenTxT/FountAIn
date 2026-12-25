@@ -1729,14 +1729,26 @@ ${JSON.stringify(payload)}`;
             const body = reply.body.trim();
             const baseDirs = [this.host.projectFiles?.()].filter((dir): dir is string => Boolean(dir));
             const generatedImages = body && body.includes('![') ? extractMemberLocalImages(this.store.dataDirectory, body, baseDirs) : [];
-            this.store.put('room_messages', message.id, {
+            const latestD = this.get();
+            const nextRev = latestD ? latestD.revision + 1 : (message.discussionRevision ?? 1) + 1;
+            const doneMessage: RoomMessage = {
               ...message,
               text: body,
               status: body ? 'done' : 'passed',
               discussionControl: !body,
+              discussionId: latestD?.id ?? message.discussionId,
+              discussionRevision: nextRev,
               error: undefined,
               ...(generatedImages.length ? { generatedImages } : {}),
-            });
+            };
+            this.store.put('room_messages', doneMessage.id, doneMessage);
+            if (latestD) {
+              this.save(
+                { ...latestD, revision: nextRev, seen: { ...latestD.seen, [author]: nextRev } },
+                undefined,
+                {},
+              );
+            }
           }
         }
       } finally {
