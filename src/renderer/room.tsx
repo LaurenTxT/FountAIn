@@ -1740,7 +1740,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                       <details className="ag-msg-changes room-parallel-changes">
                         <summary className="ag-msg-changes-bar">
                           <span className="ag-msg-changes-left">
-                            <span>本批共同改动 · {label}</span>
+                            <span>Shared · {label}</span>
                             {hasLineCounts && <em className="add">+{totalAdd}</em>}
                             {hasLineCounts && <em className="del">-{totalDel}</em>}
                             <span className="ag-msg-changes-chev" aria-hidden="true">›</span>
