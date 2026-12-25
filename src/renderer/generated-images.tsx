@@ -1,5 +1,5 @@
 import { MemberSelect } from './member-select';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ImageCarousel } from './ui-studio/ImageCarousel';
 import { Check, ChevronLeft, ChevronRight, Copy, Download, FolderOpen, GitBranch, ImagePlus, LoaderCircle } from 'lucide-react';
 import type { Attachment, GeneratedImage, Snapshot } from '../shared/types';
@@ -52,14 +52,28 @@ export function GeneratedImages({ images, allImages, captions, invoke, onEdit, o
   const [menu, setMenu] = useState<MenuState | null>(null);
   const preview = previewIdx !== null ? gallery[previewIdx] : undefined;
   const hasMultiple = gallery.length > 1;
+  const lastWheelAt = useRef(0);
   useEffect(() => {
     if (previewIdx === null || !hasMultiple) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') { e.preventDefault(); setPreviewIdx(i => i === null ? null : (i - 1 + gallery.length) % gallery.length); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); setPreviewIdx(i => i === null ? null : (i + 1) % gallery.length); }
     };
+    const onWheel = (e: WheelEvent) => {
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (Math.abs(delta) < 4) return;
+      e.preventDefault();
+      const now = Date.now();
+      if (now - lastWheelAt.current < 180) return;
+      lastWheelAt.current = now;
+      setPreviewIdx(i => i === null ? null : (delta > 0 ? (i + 1) % gallery.length : (i - 1 + gallery.length) % gallery.length));
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('wheel', onWheel);
+    };
   }, [previewIdx, hasMultiple, gallery.length]);
   if(!images?.length)return null;
   const openPreview = (image: GeneratedImage) => {
