@@ -222,13 +222,31 @@ export function ProjectNotebook({
         : lastNumberBefore(content, start) + 1;
       const cleanPaste = pasted.trim().replace(/\r\n?/g, '\n');
       const lines = cleanPaste.split('\n');
-      const indented = lines
-        .map((l, idx) => {
-          if (idx === 0) return `${nextNum}. ${l.replace(/^\d+[.)、]\s*/, '').trim()}`;
-          return l.trim() ? `   ${l.trimStart()}` : '';
-        })
-        .join('\n');
-      const suffix = content.slice(end).startsWith('\n') || !content.slice(end).trim() ? `\n${nextNum + 1}. ` : '';
+      // If the pasted text itself is a multi-item numbered list (starts with 1. and has 2. ...),
+      // promote each top-level numbered item to sequential notebook entries (N., N+1., N+2., ...)
+      // while keeping all descriptive lines indented under their respective item.
+      const isMultiNumbered =
+        /^1[.)、]\s+/.test(lines[0] ?? '') &&
+        lines.some((l, i) => i > 0 && /^2[.)、]\s+/.test(l));
+      let curNum = nextNum;
+      const indented = isMultiNumbered
+        ? lines
+            .map((l, idx) => {
+              const numM = l.match(/^(\d+)[.)、]\s+(.*)$/);
+              if (numM) {
+                const n = idx === 0 ? curNum : ++curNum;
+                return `${n}. ${numM[2].trim()}`;
+              }
+              return l.trim() ? `   ${l.trimStart()}` : '';
+            })
+            .join('\n')
+        : lines
+            .map((l, idx) => {
+              if (idx === 0) return `${nextNum}. ${l.replace(/^\d+[.)、]\s*/, '').trim()}`;
+              return l.trim() ? `   ${l.trimStart()}` : '';
+            })
+            .join('\n');
+      const suffix = content.slice(end).startsWith('\n') || !content.slice(end).trim() ? `\n${curNum + 1}. ` : '';
       const rawNext = content.slice(0, replaceStart) + indented + suffix + content.slice(end);
       const renumbered = renumberTopLevel(rawNext);
       const nextCaret = replaceStart + indented.length + suffix.length;
