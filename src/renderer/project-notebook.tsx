@@ -10,18 +10,28 @@ interface NotebookData {
   updatedAt?: number;
 }
 
-/** Auto-format & sequentially renumber notebook entries (clean spacing, uniform sub-bullets, 1. 2. 3. ...). */
+/** Auto-format & sequentially renumber notebook entries.
+ * - For structured Markdown docs (containing headings or tables), preserves all headings, tables,
+ *   bullets, blockquotes, code blocks, and prose untouched, and only renumbers each numbered-list
+ *   block (`1. 2. 3. ...`) independently.
+ * - For simple note lists (no headings/tables), auto-numbers all top-level lines cleanly.
+ */
 function formatNotebook(text: string): string {
-  const rawLines = text.replace(/\r\n?/g, '\n').split('\n');
+  const normalized = text.replace(/\r\n?/g, '\n');
+  const isStructuredDoc = /^(?:#{1,6}\s|\|)/m.test(normalized);
+  const rawLines = normalized.split('\n');
   const out: string[] = [];
   let n = 0;
   let blankRun = 0;
   let inFence = false;
+  let inNumberedList = false;
 
   for (const raw of rawLines) {
     const trimmedRight = raw.replace(/[ \t]+$/, '');
     if (/^```/.test(trimmedRight)) {
       inFence = !inFence;
+      inNumberedList = false;
+      n = 0;
       out.push(trimmedRight);
       blankRun = 0;
       continue;
@@ -41,30 +51,43 @@ function formatNotebook(text: string): string {
 
     // Indented sub-items or sub-lines -> normalize bullet style cleanly under parent item
     if (/^\s+/.test(trimmedRight)) {
-      const subBullet = trimmedRight.match(/^\s*(?:[-*+•·])\s+(.*)$/);
-      if (subBullet) {
-        out.push(`   - ${subBullet[1].trim()}`);
+      if (!isStructuredDoc || inNumberedList) {
+        const subBullet = trimmedRight.match(/^\s*(?:[-*+•·])\s+(.*)$/);
+        if (subBullet) {
+          out.push(`   - ${subBullet[1].trim()}`);
+        } else {
+          out.push(`   ${trimmedRight.trim()}`);
+        }
       } else {
-        out.push(`   ${trimmedRight.trim()}`);
+        out.push(trimmedRight);
       }
       continue;
     }
 
-    // Preserve Markdown headings, tables, blockquotes, horizontal rules, and bold callout lines untouched
-    if (/^(?:#{1,6}\s|---+|\*\*\*+|\||>|[*_]{2})/.test(trimmedRight)) {
-      out.push(trimmedRight);
-      continue;
-    }
-
-    // Top-level bullet or numbered item -> clean sequential "N. ..."
+    // Top-level numbered item -> clean sequential "N. ..."
     const topNum = trimmedRight.match(/^\d+[.)、]\s*(.*)$/);
-    const topBullet = !topNum ? trimmedRight.match(/^(?:[-*+•·])\s+(.*)$/) : null;
     if (topNum) {
+      inNumberedList = true;
       n += 1;
       const body = topNum[1].trim();
       out.push(body ? `${n}. ${body}` : `${n}. `);
       continue;
     }
+
+    // In structured Markdown docs, leave headings, tables, bullets, blockquotes, and prose untouched
+    if (isStructuredDoc) {
+      inNumberedList = false;
+      n = 0;
+      out.push(trimmedRight);
+      continue;
+    }
+
+    // Simple note list mode: preserve structural markers, auto-number bullets & plain note lines
+    if (/^(?:#{1,6}\s|---+|\*\*\*+|\||>|[*_]{2})/.test(trimmedRight)) {
+      out.push(trimmedRight);
+      continue;
+    }
+    const topBullet = trimmedRight.match(/^(?:[-*+•·])\s+(.*)$/);
     if (topBullet) {
       n += 1;
       out.push(`${n}. ${topBullet[1].trim()}`);
@@ -82,11 +105,13 @@ function formatNotebook(text: string): string {
 
 const renumberTopLevel = formatNotebook;
 
-/** Find the last top-level item number before a given character offset. */
+/** Find the last top-level item number before a given character offset (stopping at Markdown headings). */
 function lastNumberBefore(text: string, pos: number): number {
   const before = text.slice(0, pos).split('\n');
   for (let i = before.length - 1; i >= 0; i--) {
-    const m = before[i].match(/^(\d+)\.\s/);
+    const line = before[i];
+    if (/^#{1,6}\s/.test(line)) return 0;
+    const m = line.match(/^(\d+)\.\s/);
     if (m) return Number(m[1]);
   }
   return 0;
