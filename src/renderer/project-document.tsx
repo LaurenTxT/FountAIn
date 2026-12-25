@@ -91,6 +91,31 @@ function DocumentExplorer({ projectId, invoke, active, onOpen }: { projectId: st
   return <aside className="doc-explorer" aria-label="项目资源管理器"><div className="doc-explorer-head"><strong>资源管理器</strong><button className="icon-button" title="刷新文件树" aria-label="刷新文件树" onClick={() => { for (const dir of expanded) void load(dir); }}><RefreshCw size={13} /></button></div><div className="doc-explorer-tree">{render('')}</div></aside>;
 }
 
+function DirectoryListing({ projectId, dir, invoke, onOpen }: { projectId: string; dir: string; invoke: Invoke; onOpen: (target: string) => void }) {
+  const [entries, setEntries] = useState<ProjectTreeEntry[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    setEntries(null);
+    setError('');
+    void invoke<ProjectTreeEntry[]>('project.tree', { projectId, dir })
+      .then(list => { if (alive) setEntries(list); })
+      .catch(e => { if (alive) setError((e as Error).message); });
+    return () => { alive = false; };
+  }, [projectId, dir, invoke]);
+  if (error) return <p className="doc-explorer-note" role="alert">{error}</p>;
+  if (!entries) return <p className="doc-explorer-note" role="status"><LoaderCircle size={12} className="spin" /> 正在读取文件夹…</p>;
+  if (!entries.length) return <p className="doc-explorer-note">这是一个空文件夹。</p>;
+  return <div className="doc-dir-list" style={{ padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto' }}>
+    {entries.map(entry => (
+      <button key={entry.path} type="button" className="doc-tree-entry" style={{ paddingLeft: 10 }} title={entry.path} onClick={() => onOpen(entry.path)}>
+        {entry.isDir ? <Folder size={14} /> : <FileCode2 size={14} />}
+        <span>{entry.name}</span>
+      </button>
+    ))}
+  </div>;
+}
+
 function DocumentEditor({ doc, projectId, invoke, dispatch, save, reload }: { doc: OpenDocument; projectId: string; invoke: Invoke; dispatch: Dispatch<DocumentAction>; save: (id: string) => void; reload: (id: string) => void }) {
   const preview = doc.preview, editable = Boolean(preview?.document && !preview.document.truncated);
   async function open(mode: 'open' | 'reveal') {
@@ -111,7 +136,7 @@ function DocumentEditor({ doc, projectId, invoke, dispatch, save, reload }: { do
           if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); save(doc.id); }
           else if (event.key === 'Tab') { event.preventDefault(); const element = event.currentTarget, start = element.selectionStart, end = element.selectionEnd; dispatch({ type: 'draft', id: doc.id, draft: doc.draft.slice(0, start) + '  ' + doc.draft.slice(end) }); requestAnimationFrame(() => { if (element.isConnected) element.selectionStart = element.selectionEnd = start + 2; }); }
         }} /> : doc.draft.length > 0 && preview.document.language !== 'markdown' ? <LineNumberedCode label={`查看 ${fileName(doc.target)}`} value={doc.draft} /> : <div className="doc-file-preview">{doc.draft.length === 0 ? <p role="status">这是一个空文件。</p> : <Markdown text={doc.draft} />}</div>}
-    </> : preview && <p className="doc-explorer-note">{preview.previewError ?? (preview.directory ? '请在资源管理器中展开文件夹，选择要查看的文件。' : preview.openable ? '可用系统应用查看此文件。' : '此格式暂不支持内嵌预览，可打开文件位置查看。')}</p>}
+    </> : preview?.directory ? <DirectoryListing projectId={projectId} dir={preview.relativePath.replaceAll('\\', '/')} invoke={invoke} onOpen={target => dispatch({ type: 'open', targets: [target] })} /> : preview && <p className="doc-explorer-note">{preview.previewError ?? (preview.openable ? '可用系统应用查看此文件。' : '此格式暂不支持内嵌预览，可打开文件位置查看。')}</p>}
   </div>;
 }
 
