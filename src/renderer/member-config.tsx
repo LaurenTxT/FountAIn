@@ -17,11 +17,17 @@ export function MemberConfigFields({snapshot,member,value,onChange,invoke}:{snap
   function change(key:'model'|'effort',text:string){
     const next={...value,[key]:selectionValue(text)};if(next[key]===undefined)delete next[key];onChange(next);
   }
+  const formatModelOption = (m: { id: string; label?: string }) =>
+    m.label && m.label.toLowerCase() !== m.id.toLowerCase() ? `${m.label} (${m.id})` : (m.label || m.id);
+  const inheritedOption = inherited.model
+    ? catalog.find(m => m.id === inherited.model)
+    : catalog.find(m => m.isDefault);
+  const inheritedModelText = inheritedOption ? formatModelOption(inheritedOption) : (inherited.model || '程序默认');
   return <div className="member-project-config">
     <label className="field">模型<select aria-label={member.name+' 项目模型'} disabled={!configuration.modelConfigurable} value={inputValue(value.model)} onChange={e=>change('model',e.target.value)}>
-      <option value="inherit">沿用默认 · {inherited.model||'程序默认'}</option><option value="default">程序默认</option>
+      <option value="inherit">沿用默认 · {inheritedModelText}</option><option value="default">程序默认</option>
       {value.model&&!catalog.some(m=>m.id===value.model)&&<option value={'value:'+value.model}>{value.model}（需核对）</option>}
-      {catalog.map(m=><option key={m.id} value={'value:'+m.id}>{m.label}</option>)}
+      {catalog.map(m=><option key={m.id} value={'value:'+m.id}>{formatModelOption(m)}</option>)}
     </select></label>
     <label className="field">思考程度<select aria-label={member.name+' 项目思考程度'} value={inputValue(value.effort)} disabled={checking} onChange={e=>change('effort',e.target.value)}>
       <option value="inherit">沿用默认 · {inherited.effort||'程序默认'}</option><option value="default">程序默认</option>
