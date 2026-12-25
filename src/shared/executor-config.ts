@@ -8,7 +8,7 @@ export interface RequestedRunConfig {
   capturedAt: string; projectConfigRevision?: number;
 }
 export type ConfigStatus = 'reported' | 'accepted' | 'unreported' | 'default' | 'rejected';
-export interface EffectiveRunConfig { model?: string; effort?: string; modelStatus?: ConfigStatus; effortStatus?: ConfigStatus; source: string; at: string }
+export interface EffectiveRunConfig { model?: string; effort?: string; channel?: string; modelStatus?: ConfigStatus; effortStatus?: ConfigStatus; source: string; at: string }
 
 export function normalizeConfigSelection(value: unknown): ConfigSelection {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('成员配置必须是模型和思考程度的对象');
@@ -44,5 +44,5 @@ export function effectiveConfigText(request: RequestedRunConfig | undefined, eff
     if (status === 'accepted') return '已接受请求，实际值未报告';
     return request[key] ? '实际值未报告' : '程序默认，实际值未报告';
   };
-  return '请求：' + (request.model || '程序默认') + ' · ' + (request.effort || '默认思考程度') + '；实际：' + show('model') + ' · ' + show('effort');
+  return '请求：' + (request.model || '程序默认') + ' · ' + (request.effort || '默认思考程度') + '；实际：' + show('model') + ' · ' + show('effort') + (effective?.channel ? ' · ' + effective.channel : '');
 }

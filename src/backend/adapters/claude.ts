@@ -399,7 +399,7 @@ export class ClaudeAdapter implements Adapter {
       context.recordTiming?.('preflight');
       if (this.stopped) { context.markDelivery('withdrawn'); return { stopped: true }; }
       context.emit('status', context.settings.claudeAuthMode==='api'?'已确认 API Key 认证，按 API 用量计费。':'已确认 claude.ai 订阅认证。', { auth: context.settings.claudeAuthMode==='api'?'api':'subscription' }, 'derived');
-      if (route) context.emit('status', 'Claude 本次使用 CC Switch 渠道 · ' + route.name, { channel: route.name }, 'derived');
+      if (route) { context.recordConfig?.({ channel: route.name, source: 'claude.route' }); context.emit('status', 'Claude 本次使用 CC Switch 渠道 · ' + route.name, { channel: route.name }, 'derived'); }
       const roomSpeech=plainRoomSpeech(context),roomFiles=roomProjectFiles(context);
       if(!reuse){await this.closeTransport();if(!roomSpeech){this.permissionHost = new ClaudePermissionHost(context); await this.permissionHost.open();}}
       else this.permissionHost?.bind(context);

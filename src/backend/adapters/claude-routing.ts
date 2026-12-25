@@ -1,7 +1,16 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+
+export interface ClaudeRoutesConfig {
+  enabled: boolean;
+  daily: string;
+  work: string;
+  baseUrl: string;
+  dailyModel: 'opus' | 'sonnet';
+  availableProfiles: string[];
+}
 
 export function claudeLane(room: string | undefined, meeting: boolean, purpose?: string, formal = false) {
   if (formal || purpose?.startsWith('flow-') || purpose === 'room-minutes') return 'work';
@@ -14,12 +23,75 @@ export function dailyClaudeModel(home = homedir()) {
   const file = join(home, '.fountain', 'claude-routes.json');
   if (!existsSync(file)) return;
   try {
-    const model = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')).dailyModel;
+    const config = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+    if (config.enabled === false) return;
+    const model = config.dailyModel;
     return model === 'opus' || model === 'sonnet' ? model : undefined;
   } catch {
     // Invalid config blocks dispatch in claudeRoute.
     return;
   }
+}
+
+function listCcSwitchProfiles(home = homedir()): string[] {
+  const dbPath = join(home, '.cc-switch', 'cc-switch.db');
+  if (!existsSync(dbPath)) return [];
+  try {
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    try {
+      const rows = db.prepare("SELECT name FROM providers WHERE app_type='claude-desktop' ORDER BY name").all() as { name?: unknown }[];
+      return rows.map(r => (typeof r.name === 'string' ? r.name.trim() : '')).filter(Boolean);
+    } finally {
+      db.close();
+    }
+  } catch {
+    return [];
+  }
+}
+
+export function readClaudeRoutesConfig(home = homedir()): ClaudeRoutesConfig {
+  const file = join(home, '.fountain', 'claude-routes.json');
+  const availableProfiles = listCcSwitchProfiles(home);
+  if (!existsSync(file)) {
+    return {
+      enabled: false,
+      daily: availableProfiles.find(p => p === '日常') ?? availableProfiles[0] ?? '',
+      work: availableProfiles.find(p => p === '工作') ?? availableProfiles[1] ?? '',
+      baseUrl: '',
+      dailyModel: 'opus',
+      availableProfiles,
+    };
+  }
+  try {
+    const raw = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+    return {
+      enabled: raw.enabled !== false,
+      daily: typeof raw.daily === 'string' ? raw.daily : '',
+      work: typeof raw.work === 'string' ? raw.work : '',
+      baseUrl: typeof raw.baseUrl === 'string' ? raw.baseUrl : '',
+      dailyModel: raw.dailyModel === 'sonnet' ? 'sonnet' : 'opus',
+      availableProfiles,
+    };
+  } catch {
+    return { enabled: false, daily: '', work: '', baseUrl: '', dailyModel: 'opus', availableProfiles };
+  }
+}
+
+export function writeClaudeRoutesConfig(
+  input: { enabled: boolean; daily: string; work: string; baseUrl: string; dailyModel?: 'opus' | 'sonnet' },
+  home = homedir(),
+): ClaudeRoutesConfig {
+  const file = join(home, '.fountain', 'claude-routes.json');
+  const payload = {
+    enabled: Boolean(input.enabled),
+    daily: String(input.daily ?? '').trim(),
+    work: String(input.work ?? '').trim(),
+    baseUrl: String(input.baseUrl ?? '').trim(),
+    dailyModel: input.dailyModel === 'sonnet' ? 'sonnet' : 'opus',
+  };
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(payload, null, 2) + '\n', 'utf8');
+  return readClaudeRoutesConfig(home);
 }
 
 // Opt-in per computer. Never change CC Switch's global selection or copy its keys to disk.
@@ -28,6 +100,7 @@ export function claudeRoute(env: NodeJS.ProcessEnv, lane: 'daily' | 'work', home
   if (env.FOUNTAIN_CLAUDE_AUTH_MODE !== 'api' || !existsSync(file)) return;
   try {
     const config = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+    if (config.enabled === false) return;
     const base = new URL(config.baseUrl);
     if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash ||
         new URL(env.FOUNTAIN_CLAUDE_BASE_URL || '').href !== base.href) throw Error();

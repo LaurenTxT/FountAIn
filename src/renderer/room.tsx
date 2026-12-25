@@ -1403,7 +1403,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         const unknown = run?.status === 'unknown' && message.status !== 'speaking';
         const modelLabel = run?.effectiveConfig?.modelStatus === 'reported' ? run.effectiveConfig.model : run?.requestedConfig?.model;
         const effortLabel = run?.effectiveConfig?.effortStatus === 'reported' ? run.effectiveConfig.effort : run?.requestedConfig?.effort;
-        const actual = [modelLabel, effortLabel].filter(Boolean).join(' · ');
+        const actual = [modelLabel, effortLabel, run?.effectiveConfig?.channel].filter(Boolean).join(' · ');
         const silent = message.error ?? (unknown ? '成员程序结束了这一轮，但没有返回内容，结果待核对。可能是登录失效或连接中断，可在“设置与连接”检查这位成员。工作台不会自动重发。' : run?.error ?? '（没有说话）');
         const attachedQuestions = !archived && !personal && !surface?.readOnly
           ? pendingOwnerQuestions(discussion).filter(q => q.messageId === message.id)

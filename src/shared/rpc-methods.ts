@@ -62,6 +62,8 @@ export const RENDERER_METHODS: readonly string[] = [
   'room.react',
   'room.recall',
   'room.retryMessage',
+  'claude.routes.get',
+  'claude.routes.set',
   'room.handoff',
   'run.review',
   'run.verdict',

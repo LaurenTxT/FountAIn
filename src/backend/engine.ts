@@ -57,7 +57,7 @@ import {
   requestedConfig,
   type RequestedRunConfig,
 } from "../shared/executor-config";
-import { claudeLane, dailyClaudeModel } from './adapters/claude-routing';
+import { claudeLane, dailyClaudeModel, readClaudeRoutesConfig, writeClaudeRoutesConfig } from './adapters/claude-routing';
 import { applyCostModeToConfig, isLargeEngineeringProject, classifyCostTier } from "../shared/cost-mode";
 import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -3537,6 +3537,16 @@ export class Engine {
         return this.roomRecall(String(params.messageId ?? ""));
       case "room.retryMessage":
         return this.discussion.retryMessage(String(params.messageId ?? ""));
+      case "claude.routes.get":
+        return readClaudeRoutesConfig();
+      case "claude.routes.set":
+        return writeClaudeRoutesConfig({
+          enabled: Boolean(params.enabled),
+          daily: String(params.daily ?? ""),
+          work: String(params.work ?? ""),
+          baseUrl: String(params.baseUrl ?? this.settings.claudeApiBaseUrl ?? ""),
+          dailyModel: params.dailyModel === "sonnet" ? "sonnet" : "opus",
+        });
       case "room.clear":
         return this.roomClear();
       case "room.uninherit":

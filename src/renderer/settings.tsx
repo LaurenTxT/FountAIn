@@ -23,6 +23,90 @@ import { NOTIFY_KEY, notificationsEnabled } from './interactions';
 import { PROVIDERS, dateTime, providerSummary, runnable, useTicker, type Invoke, type Notify, versionText } from './ui';
 import { BackupSettings } from './backup';
 import { RunningVersionCard } from './version';
+
+interface ClaudeRoutesState {
+  enabled: boolean;
+  daily: string;
+  work: string;
+  baseUrl: string;
+  dailyModel: 'opus' | 'sonnet';
+  availableProfiles: string[];
+}
+
+function ClaudeRoutesPanel({ invoke, baseUrl, available }: { invoke: Invoke; baseUrl: string; available: boolean }) {
+  const [routes, setRoutes] = useState<ClaudeRoutesState | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!available) return;
+    let alive = true;
+    void invoke<ClaudeRoutesState>('claude.routes.get')
+      .then(data => { if (alive) setRoutes(data); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [available, invoke]);
+
+  if (!routes) return null;
+
+  const update = (patch: Partial<ClaudeRoutesState>) => {
+    const next: ClaudeRoutesState = {
+      ...routes,
+      ...patch,
+      baseUrl: (patch.baseUrl ?? routes.baseUrl) || baseUrl.trim(),
+    };
+    setRoutes(next);
+    setSaving(true);
+    void invoke<ClaudeRoutesState>('claude.routes.set', {
+      enabled: next.enabled,
+      daily: next.daily,
+      work: next.work,
+      baseUrl: next.baseUrl,
+      dailyModel: next.dailyModel,
+    }).then(saved => setRoutes(saved)).catch(() => {}).finally(() => setSaving(false));
+  };
+
+  const profiles = routes.availableProfiles;
+  const renderProfileField = (label: string, val: string, onChange: (v: string) => void) => (
+    <label className="field compact" style={{ flex: 1, minWidth: 120 }}>
+      {label}
+      {profiles.length > 0 ? (
+        <select value={val} disabled={saving} onChange={e => onChange(e.target.value)}>
+          {!profiles.includes(val) && val && <option value={val}>{val}</option>}
+          {profiles.map(p => <option key={p} value={p}>{p}</option>)}
+        </select>
+      ) : (
+        <input value={val} disabled={saving} onChange={e => onChange(e.target.value)} spellCheck={false} />
+      )}
+    </label>
+  );
+
+  return (
+    <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <label className="toggle-row">
+        <span><strong>CC Switch 自动分流</strong></span>
+        <input
+          type="checkbox"
+          checked={routes.enabled}
+          disabled={saving}
+          onChange={e => update({ enabled: e.target.checked })}
+        />
+      </label>
+      {routes.enabled && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          {renderProfileField('日常渠道（闲聊）', routes.daily, v => update({ daily: v }))}
+          {renderProfileField('工作渠道（正式）', routes.work, v => update({ work: v }))}
+          <label className="field compact" style={{ flex: 1, minWidth: 110 }}>
+            日常模型
+            <select value={routes.dailyModel} disabled={saving} onChange={e => update({ dailyModel: e.target.value as 'opus' | 'sonnet' })}>
+              <option value="opus">Opus</option>
+              <option value="sonnet">Sonnet</option>
+            </select>
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
 import { roomBackdropEnabled, setRoomBackdropEnabled } from './room-backdrop';
 
 export type Installs = Partial<Record<ProviderId, { version: string; startedAt: number }>>;
@@ -157,7 +241,7 @@ export function SettingsModal({ sharedUsage, snapshot, invoke, onClose, notify, 
               {provider !== 'deepseek' && <VersionPanel provider={provider} info={info} available={snapshot.backendReady} invoke={invoke} installing={installs[provider]} onInstall={version => onInstall(provider, version)} onSelectedPath={path => setSettings(previous => ({ ...previous, paths: { ...previous.paths, [provider]: path ?? undefined } }))} />}
               {provider==='claude'&&<>
                 <label className="field compact">Claude 登录方式<select aria-label="Claude 登录方式" value={settings.claudeAuthMode??'subscription'} onChange={event=>setSettings(previous=>({...previous,claudeAuthMode:event.target.value as 'subscription'|'api'}))}><option value="subscription">订阅登录（官方 Claude Code）</option><option value="api">API Key</option></select></label>
-                {settings.claudeAuthMode==='api'?<div className="catalog-login"><p className="provider-detail">{settings.claudeApiBaseUrl?.trim()?'用量按所填 API 服务的计费规则结算，与 Claude 订阅额度分开。':'用量按 Anthropic API 计费，与 Claude 订阅额度分开。'}{snapshot.claudeApiKeyConfigured?'密钥已加密保存。':''}</p><label className="field compact">API 服务地址（可选，第三方中转填这里）<input aria-label="Claude API 服务地址" value={settings.claudeApiBaseUrl??''} onChange={event=>setSettings(previous=>({...previous,claudeApiBaseUrl:event.target.value}))} placeholder="留空使用 https://api.anthropic.com" spellCheck={false}/></label><label className="field compact">密钥传递方式<select aria-label="Claude 密钥传递方式" value={settings.claudeApiKeyHeader??'x-api-key'} onChange={event=>setSettings(previous=>({...previous,claudeApiKeyHeader:event.target.value as 'x-api-key'|'bearer'}))}><option value="x-api-key">x-api-key（ANTHROPIC_API_KEY，官方默认）</option><option value="bearer">Bearer 令牌（ANTHROPIC_AUTH_TOKEN）</option></select></label><label className="field compact">Anthropic API Key<input type="password" autoComplete="off" value={claudeApi} aria-label="Anthropic API Key" onChange={event=>setClaudeApi(event.target.value)}/></label><button className="button secondary" disabled={!claudeApi.trim()||!snapshot.backendReady} onClick={()=>void saveClaudeApi(claudeApi)}>加密保存 API Key</button>{snapshot.claudeApiKeyConfigured&&<button className="button quiet danger" onClick={()=>void saveClaudeApi('')}>清除 API Key</button>}</div>:<p className="provider-detail">由你自己通过官方 Claude Code 登录，使用你自己的 Claude 订阅。FountAIn 只是启动官方程序，不经手你的账号；请遵守 Anthropic 的条款。</p>}
+                {settings.claudeAuthMode==='api'?<div className="catalog-login"><p className="provider-detail">{settings.claudeApiBaseUrl?.trim()?'用量按所填 API 服务的计费规则结算，与 Claude 订阅额度分开。':'用量按 Anthropic API 计费，与 Claude 订阅额度分开。'}{snapshot.claudeApiKeyConfigured?'密钥已加密保存。':''}</p><label className="field compact">API 服务地址（可选，第三方中转填这里）<input aria-label="Claude API 服务地址" value={settings.claudeApiBaseUrl??''} onChange={event=>setSettings(previous=>({...previous,claudeApiBaseUrl:event.target.value}))} placeholder="留空使用 https://api.anthropic.com" spellCheck={false}/></label><label className="field compact">密钥传递方式<select aria-label="Claude 密钥传递方式" value={settings.claudeApiKeyHeader??'x-api-key'} onChange={event=>setSettings(previous=>({...previous,claudeApiKeyHeader:event.target.value as 'x-api-key'|'bearer'}))}><option value="x-api-key">x-api-key（ANTHROPIC_API_KEY，官方默认）</option><option value="bearer">Bearer 令牌（ANTHROPIC_AUTH_TOKEN）</option></select></label><label className="field compact">Anthropic API Key<input type="password" autoComplete="off" value={claudeApi} aria-label="Anthropic API Key" onChange={event=>setClaudeApi(event.target.value)}/></label><button className="button secondary" disabled={!claudeApi.trim()||!snapshot.backendReady} onClick={()=>void saveClaudeApi(claudeApi)}>加密保存 API Key</button>{snapshot.claudeApiKeyConfigured&&<button className="button quiet danger" onClick={()=>void saveClaudeApi('')}>清除 API Key</button>}<ClaudeRoutesPanel invoke={invoke} baseUrl={settings.claudeApiBaseUrl ?? ''} available={snapshot.backendReady} /></div>:<p className="provider-detail">由你自己通过官方 Claude Code 登录，使用你自己的 Claude 订阅。FountAIn 只是启动官方程序，不经手你的账号；请遵守 Anthropic 的条款。</p>}
               </>}
               {provider === 'claude' && settings.claudeAuthMode!=='api' && snapshot.claudeTokenConfigured && <div className="token-login"><div className="token-login-heading"><strong>已有长期令牌（兼容保留）</strong><span className="ready-text">已保存</span></div>
                 <p className="provider-detail">此前保存的凭据继续保留。新增订阅登录使用官方 Claude Code 登录入口；也可以选择 API Key 登录。清除已有令牌后，通过官方程序重新登录。</p>
