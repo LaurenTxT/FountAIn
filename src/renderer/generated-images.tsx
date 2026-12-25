@@ -7,6 +7,7 @@ import { IMAGE_SEND_MAX } from '../shared/attachments';
 import { AttachButton, AttachmentTray, attachmentUrl, useAttachments } from './attachments';
 import { ContextMenu, type MenuState } from './interactions';
 import { Modal } from './modals';
+import { renderUnicodeSubSup } from './Markdown';
 import { useTeam } from './members';
 import type { Invoke } from './ui';
 
@@ -111,7 +112,7 @@ export function GeneratedImages({ images, allImages, captions, invoke, onEdit, o
         <button type="button" className="generated-image-preview" aria-label={label ? `查看 ${label}` : '查看生成图片大图'} onClick={()=>openPreview(image)} onContextMenu={e => openImageMenu(e, image)}>
           <img src={attachmentUrl(image)} alt={label ?? '生成的图片'} loading="lazy" />
         </button>
-        {label && <span className="generated-image-badge" title={label}>{label}</span>}
+        {label && <span className="generated-image-badge" title={label}>{renderUnicodeSubSup(label, `cap-${image.id}`)}</span>}
       </div>
     );
   });

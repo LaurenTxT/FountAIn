@@ -350,7 +350,7 @@ const UNICODE_SUP: Record<string, string> = {
 };
 const UNICODE_SUBSUP_RE = /([₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓᵢⱼₖₘₙ]+)|([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ]+)|(?<=[A-Za-z0-9)\]}ΣΩα-ωΑ-Ω])\^(?:\{([^{}]+)\}|\(([^()]+)\)|([0-9]+|[A-Za-z*+]))|(?<![A-Za-z_])([A-Za-zΣΩΓΔα-ωΑ-Ω])_\{([^{}]+)\}|(?<![A-Za-z0-9_])(EQ|HALT|ALL|REGULAR|CFL|[A-Za-z][0-9]|[A-Za-zΣΩΓΔα-ωΑ-Ω])_(?:(DFA|NFA|REX|CFG|PDA|TM|LBA|CFL|REG|[0-9]+|[ijkmnε]|acc(?:ept)?|rej(?:ect)?|start|init|halt|loop|rip|min|max)|(?<=(?:[A-ZΣΩΓΔα-ωΑ-Ω]|[a-z][0-9])_)(?:([A-Z])|([a-z][0-9]+(?:[a-z][0-9]+)*)|([a-z]{1,4})))(?![A-Za-z0-9_])/g;
 
-function renderUnicodeSubSup(text: string, keyPrefix: string): ReactNode {
+export function renderUnicodeSubSup(text: string, keyPrefix: string): ReactNode {
   UNICODE_SUBSUP_RE.lastIndex = 0;
   if (!UNICODE_SUBSUP_RE.test(text)) return text;
   const re = new RegExp(UNICODE_SUBSUP_RE.source, 'g');
