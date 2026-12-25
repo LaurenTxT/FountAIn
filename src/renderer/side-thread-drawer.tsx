@@ -479,19 +479,13 @@ export function SideThreadDrawer({
         {(() => {
           const originMember = members.find(m => m.id === target.message.author) ?? member;
           const rawQuote = (target.excerpt || target.message.text).trim();
-          const clippedQuote = rawQuote.length > 320 ? `${rawQuote.slice(0, 320).trimEnd()}…` : rawQuote;
+          const clippedQuote = rawQuote.length > 360 ? `${rawQuote.slice(0, 360).trimEnd()}…` : rawQuote;
           return (
-            <div className="side-thread-origin-row">
-              <Avatar member={originMember} size={28} />
-              <div className="side-thread-origin-bubble">
-                <div className="side-thread-origin-head">
-                  <strong style={originMember?.color ? { color: originMember.color } : undefined}>{originMember?.name ?? '成员'}</strong>
-                  <span>原片段</span>
-                </div>
+            <div className="side-thread-row is-left">
+              <Avatar member={originMember} size={26} />
+              <div className="side-thread-bubble is-left">
                 {target.image && <GeneratedImages images={[target.image]} invoke={invoke} />}
-                <div className="side-thread-origin-text">
-                  <Markdown text={clippedQuote} onDocument={onDocument} />
-                </div>
+                <Markdown text={clippedQuote} onDocument={onDocument} />
               </div>
             </div>
           );
@@ -499,8 +493,10 @@ export function SideThreadDrawer({
         {turns.map(t => {
           if (t.role !== 'assistant') {
             return (
-              <div key={t.id} className="side-thread-msg is-user">
-                <span>{t.text}</span>
+              <div key={t.id} className="side-thread-row is-right">
+                <div className="side-thread-bubble is-right">
+                  <span>{t.text}</span>
+                </div>
               </div>
             );
           }
@@ -544,14 +540,14 @@ export function SideThreadDrawer({
           const bodyNode = <Markdown text={t.text} onDocument={onDocument} renderImage={renderInlineImage} renderImageGroup={renderInlineImageGroup} />;
           const remainingImages = turnImages.filter(img => !renderedIds.has(img.id));
           return (
-            <div
-              key={t.id}
-              className="side-thread-msg is-assistant"
-            >
-              {bodyNode}
-              {remainingImages.length > 0 && (
-                <GeneratedImages images={remainingImages} allImages={turnImages} captions={turnCaptions} invoke={invoke} />
-              )}
+            <div key={t.id} className="side-thread-row is-left">
+              <Avatar member={member} size={26} />
+              <div className="side-thread-bubble is-left">
+                {bodyNode}
+                {remainingImages.length > 0 && (
+                  <GeneratedImages images={remainingImages} allImages={turnImages} captions={turnCaptions} invoke={invoke} />
+                )}
+              </div>
             </div>
           );
         })}

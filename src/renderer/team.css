@@ -2283,41 +2283,39 @@ button.md-image-chip:hover {
   align-items: center;
   gap: 4px;
 }
-.side-thread-origin-row {
+.side-thread-row {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  align-self: stretch;
-  padding: 2px 2px 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  margin-bottom: 4px;
+  gap: 8px;
+  width: 100%;
 }
-.side-thread-origin-bubble {
-  flex: 1;
-  min-width: 0;
-  font-size: 12.5px;
+.side-thread-row.is-right {
+  justify-content: flex-end;
+}
+.side-thread-bubble {
+  font-size: 13px;
   line-height: 1.55;
+  color: var(--ink);
+  word-break: break-word;
 }
-.side-thread-origin-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 3px;
-  font-size: 12px;
+.side-thread-bubble.is-left {
+  max-width: calc(100% - 36px);
+  width: fit-content;
+  padding: 9px 13px;
+  border-radius: 4px 15px 15px 15px;
+  background: rgba(255, 255, 255, 0.055);
 }
-.side-thread-origin-head span {
-  font-size: 11px;
-  color: var(--ink-3);
+.side-thread-bubble.is-right {
+  max-width: 82%;
+  width: fit-content;
+  padding: 8px 13px;
+  border-radius: 15px 4px 15px 15px;
+  background: rgba(110, 162, 248, 0.2);
 }
-.side-thread-origin-text {
-  color: var(--ink-2);
-  max-height: 150px;
-  overflow-y: auto;
-}
-.side-thread-origin-text .markdown > :first-child {
+.side-thread-bubble .markdown > :first-child {
   margin-top: 0;
 }
-.side-thread-origin-text .markdown > :last-child {
+.side-thread-bubble .markdown > :last-child {
   margin-bottom: 0;
 }
 .side-thread-body {
