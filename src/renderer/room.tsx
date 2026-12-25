@@ -577,11 +577,26 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   const hasSpeaking = messages.some(message => message.status === 'speaking');
   const [sideThreads, setSideThreads] = useState<(SideThreadTarget & { _id: string })[]>([]);
   const openSideThread = (target: SideThreadTarget) => {
-    const id = `${target.message.id}::${(target.excerpt ?? '').trim().slice(0, 60)}::${target.image?.id ?? ''}`;
+    let resolvedTarget = target;
+    if (!target.excerpt && !target.image) {
+      const sel = window.getSelection();
+      const selText = sel?.toString().trim() ?? '';
+      if (sel && selText.length >= 1 && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        const candidates = [sel.anchorNode, sel.focusNode, range.commonAncestorContainer]
+          .map(n => (n instanceof HTMLElement ? n : n?.parentElement))
+          .filter((el): el is HTMLElement => Boolean(el));
+        const lineEl = candidates.map(el => el.closest('[data-message-id]') as HTMLElement | null).find(Boolean);
+        if (lineEl?.getAttribute('data-message-id') === target.message.id) {
+          resolvedTarget = { ...target, excerpt: selText.slice(0, 400) };
+        }
+      }
+    }
+    const id = `${resolvedTarget.message.id}::${(resolvedTarget.excerpt ?? '').trim().slice(0, 60)}::${resolvedTarget.image?.id ?? ''}`;
     setSideThreads(prev => {
       const existing = prev.find(t => t._id === id);
       if (existing) return [...prev.filter(t => t._id !== id), existing];
-      return [...prev, { ...target, _id: id }];
+      return [...prev, { ...resolvedTarget, _id: id }];
     });
   };
   const focusSideThread = (id: string) => {
@@ -595,22 +610,38 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   const [selectionAsk, setSelectionAsk] = useState<{ message: RoomMessage; excerpt: string; x: number; y: number } | null>(null);
   useEffect(() => { setSideThreads([]); setSelectionAsk(null); }, [roomId]);
   useEffect(() => {
-    const onMouseUp = () => {
-      const sel = window.getSelection();
-      const text = sel?.toString().trim() ?? '';
-      if (!sel || text.length < 4 || sel.rangeCount === 0) { setSelectionAsk(null); return; }
-      const node = sel.anchorNode instanceof HTMLElement ? sel.anchorNode : sel.anchorNode?.parentElement;
-      const lineEl = node?.closest?.('[data-message-id]') as HTMLElement | null;
-      const bubbleEl = node?.closest?.('.room-bubble');
-      if (!lineEl || !bubbleEl) { setSelectionAsk(null); return; }
-      const mid = lineEl.getAttribute('data-message-id');
-      const msg = messages.find(m => m.id === mid && m.author !== 'user' && m.status !== 'speaking');
-      if (!msg) { setSelectionAsk(null); return; }
-      const rect = sel.getRangeAt(0).getBoundingClientRect();
-      setSelectionAsk({ message: msg, excerpt: text.slice(0, 400), x: Math.min(window.innerWidth - 180, Math.max(16, rect.left)), y: Math.max(12, rect.top - 36) });
+    const updateSelectionAsk = (e?: Event) => {
+      if (e?.target instanceof Element && e.target.closest('.side-thread-sel-pill')) return;
+      window.requestAnimationFrame(() => {
+        const sel = window.getSelection();
+        const text = sel?.toString().trim() ?? '';
+        if (!sel || text.length < 1 || sel.rangeCount === 0) { setSelectionAsk(null); return; }
+        const range = sel.getRangeAt(0);
+        const candidates = [sel.anchorNode, sel.focusNode, range.commonAncestorContainer]
+          .map(n => (n instanceof HTMLElement ? n : n?.parentElement))
+          .filter((el): el is HTMLElement => Boolean(el));
+        const lineEl = candidates.map(el => el.closest('[data-message-id]') as HTMLElement | null).find(Boolean) ?? null;
+        const bubbleEl = candidates.map(el => el.closest('.room-bubble')).find(Boolean) ?? null;
+        if (!lineEl || !bubbleEl) { setSelectionAsk(null); return; }
+        const mid = lineEl.getAttribute('data-message-id');
+        const msg = messages.find(m => m.id === mid && m.author !== 'user' && m.status !== 'speaking');
+        if (!msg) { setSelectionAsk(null); return; }
+        const rect = range.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) { setSelectionAsk(null); return; }
+        setSelectionAsk({
+          message: msg,
+          excerpt: text.slice(0, 400),
+          x: Math.min(window.innerWidth - 44, Math.max(12, rect.left)),
+          y: Math.max(12, rect.top - 36),
+        });
+      });
     };
-    document.addEventListener('mouseup', onMouseUp);
-    return () => document.removeEventListener('mouseup', onMouseUp);
+    document.addEventListener('mouseup', updateSelectionAsk);
+    document.addEventListener('keyup', updateSelectionAsk);
+    return () => {
+      document.removeEventListener('mouseup', updateSelectionAsk);
+      document.removeEventListener('keyup', updateSelectionAsk);
+    };
   }, [messages]);
   const [msgGitChanges, setMsgGitChanges] = useState<Map<string, { target: string; detail: string; added: number; deleted: number; created?: boolean }[]>>(() => {
     try {
