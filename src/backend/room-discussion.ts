@@ -1600,9 +1600,21 @@ ${JSON.stringify(payload)}`;
     }
     const nextPriority = [...latest.priority];
     let updatedMeetingRound = latest.meetingRound;
-    if (latest.meetingRound?.delegatedClose && !latest.meetingRound.pending.length) {
-      const leadId = latest.meetingRound.delegatedClose.leadId;
-      if (!batchSet.has(leadId) && !handoffTargets.includes(leadId)) handoffTargets.unshift(leadId);
+    const closeLeadId = latest.meetingRound?.delegatedClose?.leadId ?? (hasSubstantive ? this.host.leaderId?.() : undefined);
+    if (
+      closeLeadId &&
+      (!updatedMeetingRound || !updatedMeetingRound.pending.length) &&
+      !batchSet.has(closeLeadId) &&
+      latest.members.includes(closeLeadId) &&
+      !latest.stoppedMembers?.includes(closeLeadId) &&
+      !latest.skippedMembers?.[closeLeadId] &&
+      !this.host.working?.(closeLeadId) &&
+      !this.store.roomState().restingMemberIds?.includes(closeLeadId) &&
+      this.host.quotaPreference?.(closeLeadId) !== 0 &&
+      !handoffTargets.includes(closeLeadId)
+    ) {
+      if (latest.meetingRound?.delegatedClose) handoffTargets.unshift(closeLeadId);
+      else handoffTargets.push(closeLeadId);
     }
     if (handoffTargets.length) {
       if (updatedMeetingRound) {
