@@ -16,6 +16,7 @@ interface HiveBoardProps {
   people: TeamMember[];
   leadId?: string;
   speakingId?: string;
+  speakingIds?: string[];
   rounds?: Round[];
   tasks: Task[];
   runs: Pick<Run, 'id' | 'projectId' | 'sessionId' | 'status'>[];
@@ -271,6 +272,7 @@ export function HiveBoard({
   people,
   leadId,
   speakingId,
+  speakingIds,
   tasks,
   runs,
   sessions,
@@ -287,6 +289,7 @@ export function HiveBoard({
   const [nowClock, setNowClock] = useState(Date.now);
   const anyActiveRun =
     Boolean(speakingId) ||
+    Boolean(speakingIds?.length) ||
     runs.some((r) => r.projectId === projectId && ['running', 'queued'].includes(r.status)) ||
     activeTasksAll.some((t) => ACTIVE_STATUSES.has(t.status));
   useEffect(() => {
@@ -328,7 +331,7 @@ export function HiveBoard({
   const buildMemberCardData = (member: TeamMember) => {
     const mine = activeTasksAll.filter((t) => t.memberId === member.id);
     const liveRuns = liveRunsByMember.get(member.id) ?? [];
-    const isSpeaking = speakingId === member.id;
+    const isSpeaking = speakingId === member.id || Boolean(speakingIds?.includes(member.id));
     const subagents: SubagentItem[] = [];
 
     // 1. Live running tasks / subagents

@@ -537,7 +537,9 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
     :live&&openDecisions.length?{label:'处理当前决定',run:()=>revealStep('[data-flow-next="decision"]')}
     :roundToAccept?{label:'查看成品并验收',run:openAcceptance}
     :live&&flow!.dispatchMode!=='running'&&allowed(data!.allowedActions,'projectFlow.resume')?{label:flow!.waitingForFirstRoundStart?'启动第一轮':'继续这段工作',run:()=>void mutate('projectFlow.resume',{flowId:flow!.id,expectedRevision:flow!.revision},'已继续派发。')}:undefined;
-  const speakingId = snapshot.rooms?.find(room => room.roomId === roomId)?.state.speaking;
+  const currentRoomState = snapshot.rooms?.find(room => room.roomId === roomId)?.state;
+  const speakingId = currentRoomState?.speaking;
+  const speakingIds = currentRoomState?.speakingIds;
   const attentionAlerts = (snapshot.attention?.items ?? []).filter(item =>
     (item.roomId === roomId || item.projectId === project.id) && ['unknown', 'approval', 'login'].includes(item.kind),
   );
@@ -569,6 +571,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         people={people}
         leadId={live ? flow?.leadMemberId : project.meetingLeaderId}
         speakingId={speakingId}
+        speakingIds={speakingIds}
         rounds={rounds}
         tasks={tasks}
         runs={snapshot.runs}
