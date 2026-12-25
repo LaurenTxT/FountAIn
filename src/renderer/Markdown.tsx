@@ -140,7 +140,7 @@ const LATEX_SYMBOLS: Record<string, string> = {
   longrightarrow: '⟶', longleftarrow: '⟵', longleftrightarrow: '⟷',
   Longrightarrow: '⟹', Longleftarrow: '⟸', Longleftrightarrow: '⟺', longmapsto: '⟼',
   gets: '←', impliedby: '⇐',
-  in: '∈', notin: '∉', subset: '⊂', subseteq: '⊆', supset: '⊃', supseteq: '⊇', cup: '∪', cap: '∩', setminus: '∖',
+  in: '∈', notin: '∉', subset: '⊂', subseteq: '⊆', subsetneq: '⊊', subsetneqq: '⫋', nsubseteq: '⊈', supset: '⊃', supseteq: '⊇', supsetneq: '⊋', supsetneqq: '⫌', nsupseteq: '⊉', cup: '∪', cap: '∩', setminus: '∖',
   emptyset: '∅', varnothing: '∅', forall: '∀', exists: '∃', nexists: '∄', neg: '¬', lnot: '¬', not: '¬', land: '∧', lor: '∨',
   sqcup: '⊔', sqcap: '⊓', bigcup: '⋃', bigcap: '⋂', star: '⋆', circ: '∘', vdash: '⊢', dashv: '⊣',
   implies: '⇒', leftrightarrow: '↔', lvert: '|', rvert: '|',
@@ -228,6 +228,8 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
       </span>, ...renderLatexNodes(expr.slice(cases.end), `${keyPrefix}-after`)];
   }
   const s = expr
+    .replace(/\\xrightarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '—$1→')
+    .replace(/\\xleftarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '←$1—')
     .replace(/\\(overline|underline|tilde|widetilde|hat|widehat|bar|vec|dot|ddot|breve|check|acute|grave)(?![a-zA-Z])\s*(\\[a-zA-Z]+|[^\s{}\\])/g, '\\$1{$2}')
     .replace(/\\(?:text|mathrm|operatorname|mathbf|mathit|mathsf|mathtt|mathcal|mathbb)\{([^{}]*)\}/g, '$1')
     .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)')
