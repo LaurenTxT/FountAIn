@@ -937,8 +937,7 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
         </div>
       {boardView==='notebook'?<ProjectNotebook project={project} invoke={invoke}/>:boardView==='progress'?<ProjectProgressView project={project} snapshot={snapshot} invoke={invoke}/>:boardView==='terminal'?<WorkspaceTerminalPanel project={project} roomId={roomId} roster={roster} invoke={invoke} focusTerminalId={focusTerminalId}/>:boardView==='code'?<WorkspaceCodePanel project={project} roomId={roomId} roster={roster} invoke={invoke} scriptsOpen={false} onToggleScripts={()=>setBoardView('terminal')} onOpenDocument={(rel, edit)=>setDocument({projectId:project.id,target:rel,edit})} checkpointTrigger={checkpointTrigger}/>:boardView==='workshop'?workshopPanel:boardView==='plan'?<div className="side-workspace" ref={nextStepBody}>
         {data && (fresh || live) && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>复核程度</span>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
             <label className="project-control-pill" title={`复核程度：${REVIEW_LEVEL_HINTS[fresh ? newReviewLevel : reviewLevel(flow!)]}\n调整只影响尚未开始的复核，已完成和在途的复核记录保留。`}>
               <ShieldCheck size={13} className="pill-ico-accent" />
               <select aria-label="项目复核程度" disabled={busy} value={fresh ? newReviewLevel : reviewLevel(flow!)} onChange={event => { const level = event.target.value as ReviewLevel; if (fresh) setNewReviewLevel(level); else void mutate('projectFlow.review.configure', { flowId: flow!.id, expectedRevision: flow!.revision, reviewLevel: level }, '复核程度已调整，已完成的记录保留。'); }}>
