@@ -223,6 +223,60 @@ export default function App() {
   // The chat room lives in a hidden project; project lists and pickers only show real work.
   const loungeId = snapshot.projects.find(project => project.kind === 'lounge')?.id;
   const workProjects = useMemo(() => snapshot.projects.filter(project => !project.kind), [snapshot.projects]);
+  const [unreadRooms, setUnreadRooms] = useState<Set<string>>(() => new Set());
+  const roomRevisionsRef = useRef<Map<string, number>>(new Map());
+  const roomRevisionsReadyRef = useRef(false);
+  const currentViewedRoomId = view === 'room' ? 'global' : view === 'project' && projectId ? `project:${projectId}` : '';
+
+  useEffect(() => {
+    if (!currentViewedRoomId) return;
+    setUnreadRooms(prev => {
+      if (!prev.has(currentViewedRoomId)) return prev;
+      const next = new Set(prev);
+      next.delete(currentViewedRoomId);
+      return next;
+    });
+  }, [currentViewedRoomId]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const rooms = snapshot.rooms ?? [];
+    if (!roomRevisionsReadyRef.current) {
+      const init = new Map<string, number>();
+      for (const r of rooms) {
+        if (r.roomId === 'global' || r.roomId.startsWith('project:')) init.set(r.roomId, r.revision ?? 0);
+      }
+      roomRevisionsRef.current = init;
+      roomRevisionsReadyRef.current = true;
+      return;
+    }
+    const newlyUnread: string[] = [];
+    for (const r of rooms) {
+      if (r.roomId !== 'global' && !r.roomId.startsWith('project:')) continue;
+      const prev = roomRevisionsRef.current.get(r.roomId);
+      const rev = r.revision ?? 0;
+      if (rev > (prev ?? 0) && r.roomId !== currentViewedRoomId) {
+        newlyUnread.push(r.roomId);
+      }
+      roomRevisionsRef.current.set(r.roomId, rev);
+    }
+    if (newlyUnread.length > 0) {
+      setUnreadRooms(prev => {
+        if (newlyUnread.every(id => prev.has(id))) return prev;
+        const next = new Set(prev);
+        for (const id of newlyUnread) next.add(id);
+        return next;
+      });
+    }
+  }, [loaded, snapshot.rooms, currentViewedRoomId]);
+
+  const activeProjectRooms = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of snapshot.rooms ?? []) {
+      if (r.roomId.startsWith('project:') && r.state?.active) set.add(r.roomId.slice(8));
+    }
+    return set;
+  }, [snapshot.rooms]);
   useEffect(() => {
     if (projectId && !workProjects.some(project => project.id === projectId)) setProjectId('');
   }, [workProjects, projectId]);
@@ -497,7 +551,7 @@ export default function App() {
       <nav className="place-list" aria-label="房间">
       <button type="button" className={`room-entry ${view === 'room' ? 'selected' : ''} ${snapshot.room.state.active ? 'active' : ''}`} aria-current={view==='room'?'page':undefined} title={snapshot.room.state.active ? `${team.get(snapshot.room.state.speaking)?.name ?? '大家'} 正在说话…` : snapshot.room.messages.length ? `${snapshot.room.messages.length} 条消息` : '闲聊或开会，不绑定项目'} onClick={() => setView('room')}>
         <MessagesSquare size={16} /><span><strong>茶歇室</strong></span>
-        {snapshot.room.state.active && <span className="status-dot active" />}
+        {snapshot.room.state.active ? <span className="status-dot active" title="正在发言…" /> : unreadRooms.has('global') ? <span className="sidebar-unread-dot" title="有新消息" /> : null}
       </button>
       <button type="button" className={'room-entry '+(view==='roundtable'?'selected':'')} aria-current={view==='roundtable'?'page':undefined} title={snapshot.roundtable?.topics.length?snapshot.roundtable.topics.length+' 个议题':'独立评审、比稿与方案比较'} onClick={()=>{setView('roundtable');setSessionId('');}}><Users size={16}/><span><strong>圆桌</strong></span></button>
       <AttentionEntry summary={snapshot.attention} onOpen={openAttention} onIgnore={item=>invoke('attention.dismiss',{id:item.id,fingerprint:item.fingerprint})} />
@@ -535,7 +589,18 @@ export default function App() {
               if(target)void reorderProject(item,target,up?'before':'after');
             }} aria-selected={item.id===projectId} aria-expanded={hasChildren?!collapsedProjects.has(item.id):undefined} style={{paddingLeft:Math.min(depth,6)*13}} onContextMenu={event => openMenu(event, projectMenuItems(item))}>
             {hasChildren?<button type="button" className="project-tree-toggle" aria-label={(collapsedProjects.has(item.id)?'展开':'收起')+' '+item.name+' 的子项目'} onClick={()=>setCollapsedProjects(old=>{const next=new Set(old);if(next.has(item.id))next.delete(item.id);else next.add(item.id);return next;})}>{collapsedProjects.has(item.id)?<ChevronRight size={13}/>:<ChevronDown size={13}/>}</button>:<span className="project-tree-spacer"/>}
-            <button type="button" className="list-row-main" onClick={() => openProject(item)} onDoubleClick={() => { window.clearTimeout(inviteTimer.current); setRenaming({ kind: 'project', id: item.id, value: item.name }); }} title={treePath.join(' / ')+' · '+item.directory}>{item.id === projectId ? <FolderOpen size={15} /> : <Folder size={15} />}<span>{item.name}</span></button>
+            <button type="button" className="list-row-main" onClick={() => openProject(item)} onDoubleClick={() => { window.clearTimeout(inviteTimer.current); setRenaming({ kind: 'project', id: item.id, value: item.name }); }} title={treePath.join(' / ')+' · '+item.directory}>
+              {item.id === projectId ? <FolderOpen size={15} /> : <Folder size={15} />}
+              <span className="project-item-name">{item.name}</span>
+              {(() => {
+                const checkIds = hasChildren && collapsedProjects.has(item.id) ? descendantIds(workProjects, item.id) : [item.id];
+                const isActive = checkIds.some(id => activeProjectRooms.has(id));
+                const isUnread = checkIds.some(id => unreadRooms.has(`project:${id}`));
+                if (isActive) return <span className="status-dot active" title="有成员正在回复…" />;
+                if (isUnread) return <span className="sidebar-unread-dot" title="有新消息" />;
+                return null;
+              })()}
+            </button>
             <button type="button" className="row-more" aria-label={`${item.name} 的更多操作`} onClick={event => openMenu(event, projectMenuItems(item))}><MoreHorizontal size={15} /></button>
           </div>)}
       </div>

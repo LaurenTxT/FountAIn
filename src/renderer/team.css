@@ -2517,3 +2517,19 @@ button.md-image-chip:hover {
   outline: none;
   border-color: var(--accent);
 }
+
+
+/* Sidebar unread message dot for project rooms & lounge */
+.sidebar-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none !important;
+  overflow: visible !important;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.24);
+}
+.project-item .status-dot {
+  flex: none !important;
+  overflow: visible !important;
+}
