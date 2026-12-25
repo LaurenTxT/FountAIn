@@ -557,7 +557,7 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink, rende
     last = pattern.lastIndex;
   }
   if (last < text.length) nodes.push(text.slice(last));
-  return nodes.flatMap<ReactNode>((node, index) => typeof node === 'string' ? node.replace(PROSE_LONG_ARROW, (_, command: string) => LATEX_SYMBOLS[command]).split('\n').flatMap((part, line) => {
+  return nodes.flatMap<ReactNode>((node, index) => typeof node === 'string' ? node.replace(PROSE_LONG_ARROW, (_, command: string) => LATEX_SYMBOLS[command]).replace(/<br\s*\/?>/gi, '\n').split('\n').flatMap((part, line) => {
     const highlighted = highlightMentions(part, `${key}-m-${index}-${line}`).flatMap((piece, pi) =>
       typeof piece === 'string' ? highlightBareMath(piece, `${key}-t-${index}-${line}-${pi}`) : [piece],
     );
@@ -567,7 +567,7 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink, rende
 
 /** Plain one-line text for previews: markdown punctuation removed. */
 export function plainText(text: string) {
-  return text.replace(/```[\s\S]*?```/g, ' ').replace(/[*_`~>#|]+/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+  return text.replace(/```[\s\S]*?```/g, ' ').replace(/<br\s*\/?>/gi, ' ').replace(/[*_`~>#|]+/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 }
 
 function CodeBlock({ lang, text }: { lang: string; text: string }) {
