@@ -793,7 +793,6 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
       {flow && live && <div className="project-room-numbers" aria-label="本段工作进度">
         <span><strong>{data!.overview.working}</strong>在做</span><span><strong>{data!.overview.remaining}</strong>待完成</span>
         <span className={data!.overview.needsUser ? 'needs-user' : ''}><strong>{data!.overview.needsUser}</strong>待你决定</span></div>}
-      {data&&(fresh||live)&&<label className="project-control-pill" title={`复核程度：${REVIEW_LEVEL_HINTS[fresh?newReviewLevel:reviewLevel(flow!)]}\n调整只影响尚未开始的复核，已完成和在途的复核记录保留。`}><ShieldCheck size={13} className="pill-ico-accent" /><select aria-label="项目复核程度" disabled={busy} value={fresh?newReviewLevel:reviewLevel(flow!)} onChange={event=>{const level=event.target.value as ReviewLevel;if(fresh)setNewReviewLevel(level);else void mutate('projectFlow.review.configure',{flowId:flow!.id,expectedRevision:flow!.revision,reviewLevel:level},'复核程度已调整，已完成的记录保留。');}}>{(['high','medium','low'] as const).map(level=><option key={level} value={level}>{REVIEW_LEVEL_LABELS[level]}</option>)}</select></label>}
       {flow && live && <div className="project-room-controls">
         {flow.dispatchMode === 'running' && !canRetry
           ? <button type="button" className="button small secondary" disabled={busy || !allowed(data!.allowedActions, 'projectFlow.pause')} title="已在做的任务会做完并保存；之后不派新任务" onClick={() => void mutate('projectFlow.pause', { flowId: flow.id, expectedRevision: flow.revision, mode: 'dispatch' }, '已暂停派发新任务；在做的任务会做完。')}><Pause size={13} />暂停</button>
@@ -937,6 +936,17 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
           </span>
         </div>
       {boardView==='notebook'?<ProjectNotebook project={project} invoke={invoke}/>:boardView==='progress'?<ProjectProgressView project={project} snapshot={snapshot} invoke={invoke}/>:boardView==='terminal'?<WorkspaceTerminalPanel project={project} roomId={roomId} roster={roster} invoke={invoke} focusTerminalId={focusTerminalId}/>:boardView==='code'?<WorkspaceCodePanel project={project} roomId={roomId} roster={roster} invoke={invoke} scriptsOpen={false} onToggleScripts={()=>setBoardView('terminal')} onOpenDocument={(rel, edit)=>setDocument({projectId:project.id,target:rel,edit})} checkpointTrigger={checkpointTrigger}/>:boardView==='workshop'?workshopPanel:boardView==='plan'?<div className="side-workspace" ref={nextStepBody}>
+        {data && (fresh || live) && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>复核程度</span>
+            <label className="project-control-pill" title={`复核程度：${REVIEW_LEVEL_HINTS[fresh ? newReviewLevel : reviewLevel(flow!)]}\n调整只影响尚未开始的复核，已完成和在途的复核记录保留。`}>
+              <ShieldCheck size={13} className="pill-ico-accent" />
+              <select aria-label="项目复核程度" disabled={busy} value={fresh ? newReviewLevel : reviewLevel(flow!)} onChange={event => { const level = event.target.value as ReviewLevel; if (fresh) setNewReviewLevel(level); else void mutate('projectFlow.review.configure', { flowId: flow!.id, expectedRevision: flow!.revision, reviewLevel: level }, '复核程度已调整，已完成的记录保留。'); }}>
+                {(['high', 'medium', 'low'] as const).map(level => <option key={level} value={level}>{REVIEW_LEVEL_LABELS[level]}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
         {hasUnarchivedFlow ? <>
           {!live && flow && <div className="dock-row" style={{ marginBottom: 8 }}>
             <CheckCircle2 size={14} />
