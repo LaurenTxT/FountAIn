@@ -4,7 +4,18 @@ import { randomUUID } from 'node:crypto';
 import type { Attachment, MemberProfile, RoomMessage, RoomState,Run,Session } from '../shared/types';
 import type { AgreedPoint, DiscussionReply, HandBallot, RoomDiscussion } from '../shared/discussion';
 import { appendAgreedPoint, chooseHandSpeaker, detectDelegatedClose, discussionCommand, hasMeetingRemarks, isUserAgreement, nextDiscussionSpeaker, nextMainObjective, parseDiscussionReply, parseHandVote, pendingDiscussionQuestion, pendingOwnerQuestions, requiredDiscussionSpeaker, summarizeAgreedSnippet } from '../shared/discussion';
-import { DiscussionFormatError } from '../shared/discussion-format';
+import { DiscussionFormatError, streamDiscussionBody } from '../shared/discussion-format';
+
+function salvagePlainDiscussionReply(raw: string, turn: string, revision: number, reason: string): DiscussionReply | undefined {
+  const streamed = streamDiscussionBody(raw, turn, revision).trim();
+  if (streamed) {
+    return { version: 1, turn, revision, action: 'speak', body: streamed, formatWarnings: [`已直接采用正文（${reason}）`] };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('{') || /^```(?:json)?\s*\{/i.test(trimmed)) return undefined;
+  return { version: 1, turn, revision, action: 'speak', body: trimmed, formatWarnings: [`已直接采用正文（${reason}）`] };
+}
 import { roomMentions, roomNaturalMentions, toggleReaction } from '../shared/room';
 import { extractMemberLocalImages } from './generated-images';
 import { resolveAttachments, withoutPath } from './attachments';
@@ -1122,6 +1133,13 @@ ${JSON.stringify(payload)}`;
             if (message.runId) this.host.warning?.(message.runId,`旧轮次回复未采用：${reason}`);
             this.save(d,{...message,text:'',status:'failed',error:reason,discussionStale:true}); break;
           }
+          if (d.revision === revision && active(d) && d.phase !== 'closing' && error instanceof DiscussionFormatError) {
+            const salvaged = salvagePlainDiscussionReply(result.text, turn, revision, reason);
+            if (salvaged) {
+              reply = salvaged;
+              break;
+            }
+          }
           if (attempt === 0 && error instanceof DiscussionFormatError && error.retryable && this.host.alive() && !d.skippedMembers?.[author]) {
             if(this.host.quotaPreference?.(author)===0){this.save(this.failedMember(d,author,'格式补正前成员报告额度用尽，已跳过。',message.runId,false,true),this.failedMessage(message,reason));break;}
             if (this.atBudget(d,0)) {
@@ -1498,6 +1516,13 @@ ${JSON.stringify(payload)}`;
         } catch (error) {
           reply = undefined;
           const reason = (error as Error).message;
+          if (error instanceof DiscussionFormatError) {
+            const salvaged = salvagePlainDiscussionReply(result.text, turn, revision, reason);
+            if (salvaged) {
+              reply = salvaged;
+              break;
+            }
+          }
           if (attempt === 0 && error instanceof DiscussionFormatError && error.retryable && this.host.alive()) {
             repairReason = reason;
             message = { ...message, runId: undefined, text: '', status: 'speaking', error: undefined };

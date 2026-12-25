@@ -199,7 +199,7 @@ export function parseDiscussionReply(text: string, turn: string, revision: numbe
       warnings.push(`已自动对齐 ${key}`);
     }
   }
-  if (!['speak','pass','react','propose','accept','reject','ask_user'].includes(value.action) || typeof value.body !== 'string' || value.body.length > 12000) throw new DiscussionFormatError('讨论动作或正文格式无效。', true);
+  if (!['speak','pass','react','propose','accept','reject','ask_user'].includes(value.action) || typeof value.body !== 'string' || value.body.length > 100000) throw new DiscussionFormatError('讨论动作或正文格式无效。', true);
   const silent = ['pass','react','accept'].includes(value.action);
   const invalidBody = silent ? value.body.trim() !== '' : !value.body.trim();
   const silentControl = silent && (value.next || value.questions !== undefined && (!Array.isArray(value.questions) || value.questions.length) || value.answers !== undefined && (!Array.isArray(value.answers) || value.answers.length));
