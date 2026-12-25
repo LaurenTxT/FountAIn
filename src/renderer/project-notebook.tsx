@@ -16,9 +16,20 @@ function formatNotebook(text: string): string {
   const out: string[] = [];
   let n = 0;
   let blankRun = 0;
+  let inFence = false;
 
   for (const raw of rawLines) {
     const trimmedRight = raw.replace(/[ \t]+$/, '');
+    if (/^```/.test(trimmedRight)) {
+      inFence = !inFence;
+      out.push(trimmedRight);
+      blankRun = 0;
+      continue;
+    }
+    if (inFence) {
+      out.push(trimmedRight);
+      continue;
+    }
     if (!trimmedRight.trim()) {
       if (out.length > 0 && blankRun === 0) {
         out.push('');
@@ -39,8 +50,8 @@ function formatNotebook(text: string): string {
       continue;
     }
 
-    // Preserve Markdown headings, horizontal rules, and fenced code blocks untouched
-    if (/^(?:#{1,6}\s|---+|\*\*\*+|```)/.test(trimmedRight)) {
+    // Preserve Markdown headings, tables, blockquotes, horizontal rules, and bold callout lines untouched
+    if (/^(?:#{1,6}\s|---+|\*\*\*+|\||>|[*_]{2})/.test(trimmedRight)) {
       out.push(trimmedRight);
       continue;
     }
@@ -93,7 +104,7 @@ export function ProjectNotebook({
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | undefined>();
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(true);
   const timerRef = useRef<number | undefined>(undefined);
   const dirtyRef = useRef(false);
   const latestContentRef = useRef('');
@@ -102,19 +113,23 @@ export function ProjectNotebook({
   useEffect(() => {
     let alive = true;
     setLoaded(false);
-    setPreview(false);
     dirtyRef.current = false;
     void invoke<NotebookData>('project.notebook.read', { projectId: project.id })
       .then((res) => {
         if (!alive || !res) return;
-        setContent(res.content ?? '');
-        latestContentRef.current = res.content ?? '';
+        const text = res.content ?? '';
+        setContent(text);
+        latestContentRef.current = text;
         setRelativePath(res.relativePath || 'NOTEBOOK.md');
         setSavedAt(res.updatedAt);
+        setPreview(Boolean(text.trim()));
         setLoaded(true);
       })
       .catch(() => {
-        if (alive) setLoaded(true);
+        if (alive) {
+          setPreview(false);
+          setLoaded(true);
+        }
       });
     return () => {
       alive = false;
@@ -256,6 +271,8 @@ export function ProjectNotebook({
 
   const handleBlur = () => {
     if (!content.trim()) return;
+    // Don't auto-renumber structured Markdown documents with headings or tables on blur
+    if (/^(?:#{1,6}\s|\|)/m.test(content)) return;
     const formatted = formatNotebook(content);
     if (formatted !== content) {
       updateContent(formatted);
@@ -303,7 +320,14 @@ export function ProjectNotebook({
         {!loaded ? (
           <div className="project-notebook-loading">正在读取笔记本…</div>
         ) : preview ? (
-          <div className="project-notebook-preview">
+          <div
+            className="project-notebook-preview"
+            onDoubleClick={() => {
+              setPreview(false);
+              requestAnimationFrame(() => editorRef.current?.focus());
+            }}
+            title="双击进入编辑模式"
+          >
             {content.trim() ? (
               <Markdown text={content} />
             ) : (
