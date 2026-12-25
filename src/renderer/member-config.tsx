@@ -17,8 +17,13 @@ export function MemberConfigFields({snapshot,member,value,onChange,invoke}:{snap
   function change(key:'model'|'effort',text:string){
     const next={...value,[key]:selectionValue(text)};if(next[key]===undefined)delete next[key];onChange(next);
   }
-  const formatModelOption = (m: { id: string; label?: string }) =>
-    m.label && m.label.toLowerCase() !== m.id.toLowerCase() ? `${m.label} (${m.id})` : (m.label || m.id);
+  const formatModelOption = (m: { id: string; label?: string; aliases?: string[] }) => {
+    const resolved = m.aliases?.[0];
+    if (resolved && resolved.toLowerCase() !== (m.label ?? '').toLowerCase() && resolved.toLowerCase() !== m.id.toLowerCase()) {
+      return `${m.label || m.id} · ${resolved}`;
+    }
+    return m.label && m.label.toLowerCase() !== m.id.toLowerCase() ? `${m.label} (${m.id})` : (m.label || m.id);
+  };
   const inheritedOption = inherited.model
     ? catalog.find(m => m.id === inherited.model)
     : catalog.find(m => m.isDefault);
