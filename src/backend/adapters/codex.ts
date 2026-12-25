@@ -344,7 +344,7 @@ export class CodexAdapter implements Adapter {
       this.threadId = result.thread.id;
       context.persistNativeSession(this.threadId!, connected.isolated ? 'fountain' : 'shared');
       context.recordConfig?.({source:'codex.thread',...(typeof result.model==='string'?{model:result.model,modelStatus:'reported'}:{}),...(typeof result.reasoningEffort==='string'?{effort:result.reasoningEffort,effortStatus:'reported'}:{})});
-      if(selectedModel&&typeof result.model==='string'&&result.model!==selectedModel){context.recordConfig?.({modelStatus:'rejected',source:'codex.thread'});throw new Error('ChatGPT 报告的实际模型与选择不同，任务尚未发送。');}
+      if(effectiveModel&&typeof result.model==='string'&&result.model!==effectiveModel){context.emit('warning',`ChatGPT 实际使用模型 ${result.model}（请求为 ${effectiveModel}）。`,undefined,'derived');}
       context.emit('session', 'ChatGPT 原生会话已连接。', { nativeId: this.threadId });
       context.recordTiming?.('connected');
       if (this.stopping) return { stopped: true };
