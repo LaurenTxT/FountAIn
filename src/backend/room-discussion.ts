@@ -767,8 +767,8 @@ export class RoomDiscussionController {
     const leaderMember = leaderId ? this.store.members().find(m => m.id === leaderId) : undefined;
     const leaderHint = leaderMember
       ? member.id === leaderMember.id
-        ? ' 你是本房间当前的 Leader（负责统筹分工与汇总；ROOM_BRIEF.md 门牌会由上下文管理员在压缩上下文时自动同步更新，你无需每轮手动修改）。'
-        : ` 本房间当前 Leader 为 ${leaderMember.name}（负责统筹分工与汇总）。`
+        ? ' 你是本房间默认的兜底 Leader（当用户未指定特定发起人时由你统筹与汇总；若其他成员被用户点名发起本轮任务，则由该发起人直接分工并在大家做完后统一汇总；ROOM_BRIEF.md 门牌会由上下文管理员在压缩上下文时自动同步）。'
+        : ` 本房间默认兜底 Leader 为 ${leaderMember.name}；若本轮任务由你发起或被用户点名牵头，请直接定分工并在大家并行做完后由你统一汇总，无需强行转交给 ${leaderMember.name}。`
       : '';
     const priorityQuestion = d.interruption ? '优先直接回答用户刚插话的问题。' : '';
 
@@ -1607,7 +1607,14 @@ ${JSON.stringify(payload)}`;
     }
     const nextPriority = [...latest.priority];
     let updatedMeetingRound = latest.meetingRound;
-    const closeLeadId = latest.meetingRound?.delegatedClose?.leadId ?? (hasSubstantive ? this.host.leaderId?.() : undefined);
+    const dispatcherAuthor = latest.handoffFromMessageId
+      ? this.store.get<RoomMessage>('room_messages', latest.handoffFromMessageId)?.author
+      : undefined;
+    const initiatorId = dispatcherAuthor && dispatcherAuthor !== 'user' && dispatcherAuthor !== 'system'
+      ? dispatcherAuthor
+      : undefined;
+    const closeLeadId = latest.meetingRound?.delegatedClose?.leadId
+      ?? (hasSubstantive ? (initiatorId ?? this.host.leaderId?.()) : undefined);
     if (
       closeLeadId &&
       (!updatedMeetingRound || !updatedMeetingRound.pending.length) &&
