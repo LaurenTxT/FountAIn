@@ -296,7 +296,9 @@ export class CodexAdapter implements Adapter {
       let effectiveModel = selectedModel;
       if(selectedModel||selectedEffort){
         let options:ModelOption[]=this.modelOptions??[];
-        if(!options.length)try{options=codexModelOptions(await this.rpc.request('model/list',{},10000));if(options.length)this.modelOptions=options;}catch{context.emit('warning','本次模型目录未能读取，配置是否接受以原生会话返回为准。',undefined,'derived');}
+        if(!options.length || (selectedModel && !options.some(option=>option.id===selectedModel))) {
+          try{const fresh=codexModelOptions(await this.rpc.request('model/list',{},10000));if(fresh.length){options=fresh;this.modelOptions=fresh;}}catch{if(!options.length)context.emit('warning','本次模型目录未能读取，配置是否接受以原生会话返回为准。',undefined,'derived');}
+        }
         let choice=selectedModel?options.find(option=>option.id===selectedModel):options.find(option=>option.isDefault);
         if(selectedModel&&options.length&&!choice){
           const fallback=options.find(option=>option.isDefault)??options[0];
