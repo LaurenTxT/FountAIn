@@ -326,8 +326,8 @@ function isFilePathCode(code: string): boolean {
   const trimmed = code.trim();
   if (!trimmed || trimmed.length > 200 || /[\r\n$`=<>|*?"]/.test(trimmed)) return false;
   if (/^https?:\/\//i.test(trimmed) || /^[/\\]+$/.test(trimmed)) return false;
-  // Do not treat short math set-difference notation like `Q\F` or `A\B` as a Windows file path.
-  if (/^[A-Za-z][0-9']*\\[A-Za-z][0-9']*$/.test(trimmed)) return false;
+  // Do not treat short math fractions/ratios/set-differences like `m/n`, `0/1`, `L/R`, `Q\F` as file paths.
+  if (/^[A-Za-z0-9][0-9']*[/\\][A-Za-z0-9][0-9']*$/.test(trimmed)) return false;
   if (/[/\\]$/.test(trimmed)) return /^[\w.\-/\\\u4e00-\u9fff]+[/\\]$/.test(trimmed);
   return FILE_PATH_CODE.test(trimmed);
 }
