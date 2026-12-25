@@ -833,7 +833,7 @@ kbd { display: inline-block; min-width: 18px; padding: 0 5px; margin: 0 2px; bor
 .composer.dragging { border-style: dashed; border-color: var(--m); background: var(--m-soft); }
 
 /* Generated pictures use the local attachment store in both the room and project replies. */
-.generated-images { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; max-width: 100%; }
+.generated-images { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: 100%; margin: 10px 0; max-width: 100%; }
 .generated-image { width: min(360px, 100%); max-width: 100%; }
 .generated-image-preview { position: relative; display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); cursor: zoom-in; overflow: hidden; }
 .generated-image-badge { display: block; margin-top: 5px; padding: 0 2px; text-align: center; color: var(--ink-3); font-size: 11.5px; font-weight: 500; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
