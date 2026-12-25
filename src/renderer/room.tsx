@@ -1575,17 +1575,25 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                     </button>
                   </summary>
                   <div className="ag-msg-changes-list">
-                    {files.map(f => (
-                      <div key={f.target} className="ag-msg-changes-row">
-                        <span className="ag-msg-changes-file" title={f.detail}>{f.target}</span>
+                    {files.map(f => {
+                      const pathTarget = f.detail || f.target;
+                      const inner = <>
+                        <span className="ag-msg-changes-file" title={pathTarget}>{f.target}</span>
                         {(f.added > 0 || f.deleted > 0) && (
                           <span className="ag-trace-diff">
                             <em className="add">+{f.added}</em>
                             <em className="del">-{f.deleted}</em>
                           </span>
                         )}
-                      </div>
-                    ))}
+                      </>;
+                      return onDocument ? (
+                        <button key={pathTarget} type="button" className="ag-msg-changes-row is-clickable" title={`查看 ${pathTarget}`} onClick={() => onDocument(pathTarget)}>
+                          {inner}
+                        </button>
+                      ) : (
+                        <div key={pathTarget} className="ag-msg-changes-row">{inner}</div>
+                      );
+                    })}
                   </div>
                 </details>
               );

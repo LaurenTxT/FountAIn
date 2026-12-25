@@ -2184,6 +2184,25 @@ button.md-image-chip:hover {
   font-size: 12px;
   font-family: var(--mono);
 }
+.ag-msg-changes-row.is-clickable {
+  width: calc(100% + 12px);
+  border: 0;
+  background: transparent;
+  padding: 3px 6px;
+  margin: 0 -6px;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+.ag-msg-changes-row.is-clickable:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.ag-msg-changes-row.is-clickable:hover .ag-msg-changes-file {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .ag-msg-changes-file {
   color: var(--ink-2);
   overflow: hidden;
