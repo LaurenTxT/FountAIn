@@ -293,15 +293,29 @@ export class CodexAdapter implements Adapter {
       // Each image request gets its own native turn/context. Large image history is not replayed or persisted.
       // Validate choices against this running CLI's catalogue when it reports one.
       const selectedModel=context.settings.models.codex,selectedEffort=context.settings.efforts.codex;
+      let effectiveModel = selectedModel;
       if(selectedModel||selectedEffort){
         let options:ModelOption[]=this.modelOptions??[];
         if(!options.length)try{options=codexModelOptions(await this.rpc.request('model/list',{},10000));if(options.length)this.modelOptions=options;}catch{context.emit('warning','本次模型目录未能读取，配置是否接受以原生会话返回为准。',undefined,'derived');}
-        const choice=selectedModel?options.find(option=>option.id===selectedModel):options.find(option=>option.isDefault);
-        if(selectedModel&&options.length&&!choice){context.recordConfig?.({modelStatus:'rejected',source:'codex.catalogue'});throw new Error('ChatGPT 不支持所选模型，任务尚未发送。');}
-        if(selectedEffort&&choice?.efforts.length&&!choice.efforts.includes(selectedEffort)){context.recordConfig?.({effortStatus:'rejected',source:'codex.catalogue'});throw new Error('ChatGPT 不支持所选思考程度，任务尚未发送。');}
+        let choice=selectedModel?options.find(option=>option.id===selectedModel):options.find(option=>option.isDefault);
+        if(selectedModel&&options.length&&!choice){
+          const fallback=options.find(option=>option.isDefault)??options[0];
+          if(fallback){
+            choice=fallback;
+            effectiveModel=fallback.id;
+            context.recordConfig?.({model:fallback.id,modelStatus:'reported',source:'codex.catalogue'});
+            context.emit('warning',`ChatGPT 当前目录不含 ${selectedModel}，已自动回退到 ${fallback.id}。`,undefined,'derived');
+          } else {
+            context.recordConfig?.({modelStatus:'rejected',source:'codex.catalogue'});
+            throw new Error('ChatGPT 不支持所选模型，任务尚未发送。');
+          }
+        }
+        if(selectedEffort&&choice?.efforts.length&&!choice.efforts.includes(selectedEffort)){
+          context.emit('warning',`ChatGPT 模型 ${choice.id} 不支持思考程度 ${selectedEffort}，已使用默认设置。`,undefined,'derived');
+        }
       }
       if(context.session.purpose==='room-image')parameters.ephemeral=true;
-      if (context.settings.models.codex) parameters.model = context.settings.models.codex;
+      if (effectiveModel) parameters.model = effectiveModel;
       const nativeId=context.session.purpose==='room-hand'||context.session.purpose==='room-image'||context.session.purpose==='room-minutes'?undefined:context.session.nativeId;
       if (nativeId) parameters.threadId = nativeId;
       let resuming = Boolean(nativeId);
