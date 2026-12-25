@@ -29,6 +29,7 @@ interface DiscussionHost {
   random?(): number;
   quotaPreference?(memberId:string):number;
   working?(memberId:string):boolean;
+  leaderId?(): string | undefined;
   available?(member:MemberProfile):boolean;
   taskStatus?(memberId:string):unknown;
   read?(memberId:string,messageIds:string[]):void;
@@ -755,6 +756,13 @@ export class RoomDiscussionController {
     const restingHint = restingList.length
       ? ` 当前休息中成员：${restingList.map(m => m.name).join('、')}（暂离，不要 @ 他们、不要派工给他们或等待他们回复）。`
       : '';
+    const leaderId = this.host.leaderId?.();
+    const leaderMember = leaderId ? this.store.members().find(m => m.id === leaderId) : undefined;
+    const leaderHint = leaderMember
+      ? member.id === leaderMember.id
+        ? ' 你是本房间当前的 Leader：每当目标、派工或阶段推进/收尾时，请顺手同步更新 ROOM_BRIEF.md（门牌）和 HANDOFF.md（交接日志），保持门牌与最新进展一致。'
+        : ` 本房间当前 Leader 为 ${leaderMember.name}（负责统筹与维护 ROOM_BRIEF.md 门牌）。`
+      : '';
     const priorityQuestion = d.interruption ? '优先直接回答用户刚插话的问题。' : '';
 
     // Lean context object — strip noisy internal scheduler flags unless actually relevant
@@ -763,6 +771,7 @@ export class RoomDiscussionController {
       turn,
       revision: d.revision,
       you: member.id,
+      ...(leaderMember ? { leader: { id: leaderMember.id, name: leaderMember.name } } : {}),
       ...(userTitle ? { callUserAs: userTitle } : {}),
       ...(d.mainObjective ? { mainObjective: d.mainObjective.text } : {}),
       ...(d.agreedPoints?.length ? { agreedPoints: d.agreedPoints.slice(-6).map(p => p.text) } : {}),
@@ -786,7 +795,7 @@ export class RoomDiscussionController {
       const toolHint = files
         ? `当前项目目录：${files}（可按需读写文件和执行命令；要改动或验证时请先用工具做完，再把结果写进回复）。`
         : '本轮纯文字对话，不调用工具。';
-      return `你是 ${member.name}，正在与用户 1 对 1 直接对话，请像在原生应用里一样自然、直接、充分地回答，不用套话或人为压缩篇幅。${titleHint}${workPriorityHint}${restingHint}${mainObjectiveHint}${priorityQuestion}${toolHint}${notebookHint}
+      return `你是 ${member.name}，正在与用户 1 对 1 直接对话，请像在原生应用里一样自然、直接、充分地回答，不用套话或人为压缩篇幅。${titleHint}${workPriorityHint}${leaderHint}${restingHint}${mainObjectiveHint}${priorityQuestion}${toolHint}${notebookHint}
 只返回一个 JSON 对象：{"version":1,"turn":"${turn}","revision":${d.revision},"action":"speak","body":"你的完整自然回复"}（需用户确认决策时 action 可用 "ask_user"；如需请其他在场成员接棒，可在正文 @成员名）。
 FOUNTAIN_CONTEXT
 ${JSON.stringify(context)}`;
@@ -833,7 +842,7 @@ ${JSON.stringify(context)}`;
       ...(files && userAskedBranches ? ['spawnBranches', 'startFanout'] : []),
     ].join(',');
 
-    return `你是 ${member.name}，正在多人${chat ? '聊天' : '会议'}中与用户和在场成员自然对话。请直接针对用户需求或前文观点给出真实判断、执行结果或具体补充，不用客套或人为压缩篇幅；如需请其他成员接棒，直接在正文 @成员名 即可。${titleHint}${workPriorityHint}${restingHint}${mainObjectiveHint}${priorityQuestion}${delegatedRule}${toolHint}${notebookHint}${materialHint}${kickoffHint}${branchHint}
+    return `你是 ${member.name}，正在多人${chat ? '聊天' : '会议'}中与用户和在场成员自然对话。请直接针对用户需求或前文观点给出真实判断、执行结果或具体补充，不用客套或人为压缩篇幅；如需请其他成员接棒，直接在正文 @成员名 即可。${titleHint}${workPriorityHint}${leaderHint}${restingHint}${mainObjectiveHint}${priorityQuestion}${delegatedRule}${toolHint}${notebookHint}${materialHint}${kickoffHint}${branchHint}
 只返回一个 JSON 对象（字段：${allowedFields}），原样带回 version:1、turn、revision，正文放 body。${chat ? 'action 用 speak（没话可说用 pass，只贴表情用 react，body 为空）。' : 'action 用 speak（必须等待用户拍板时用 ask_user），不 pass 或空回复。'}
 FOUNTAIN_CONTEXT
 ${JSON.stringify(context)}`;

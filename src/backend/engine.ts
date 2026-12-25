@@ -978,6 +978,10 @@ export class Engine {
       },
       working: (memberId) => workingRoomMember(this.store, roomId, memberId),
       taskStatus: (memberId) => roomTaskStatus(this.store, roomId, memberId),
+      leaderId: () => {
+        if (!roomId.startsWith("project:")) return undefined;
+        return this.store.get<Project>("projects", roomId.slice(8))?.meetingLeaderId;
+      },
       notebook: () => {
         if (!roomId.startsWith("project:")) return undefined;
         const proj = this.store.get<Project>("projects", roomId.slice(8));
