@@ -3,12 +3,14 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+export type DailyClaudeModel = 'opus' | 'sonnet' | 'fable' | 'inherit';
+
 export interface ClaudeRoutesConfig {
   enabled: boolean;
   daily: string;
   work: string;
   baseUrl: string;
-  dailyModel: 'opus' | 'sonnet';
+  dailyModel: DailyClaudeModel;
   availableProfiles: string[];
 }
 
@@ -26,7 +28,7 @@ export function dailyClaudeModel(home = homedir()) {
     const config = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
     if (config.enabled === false) return;
     const model = config.dailyModel;
-    return model === 'opus' || model === 'sonnet' ? model : undefined;
+    return model === 'opus' || model === 'sonnet' || model === 'fable' ? model : undefined;
   } catch {
     // Invalid config blocks dispatch in claudeRoute.
     return;
@@ -49,6 +51,10 @@ function listCcSwitchProfiles(home = homedir()): string[] {
   }
 }
 
+function normalizeDailyModel(value: unknown): DailyClaudeModel {
+  return value === 'sonnet' || value === 'fable' || value === 'inherit' ? value : 'opus';
+}
+
 export function readClaudeRoutesConfig(home = homedir()): ClaudeRoutesConfig {
   const file = join(home, '.fountain', 'claude-routes.json');
   const availableProfiles = listCcSwitchProfiles(home);
@@ -69,7 +75,7 @@ export function readClaudeRoutesConfig(home = homedir()): ClaudeRoutesConfig {
       daily: typeof raw.daily === 'string' ? raw.daily : '',
       work: typeof raw.work === 'string' ? raw.work : '',
       baseUrl: typeof raw.baseUrl === 'string' ? raw.baseUrl : '',
-      dailyModel: raw.dailyModel === 'sonnet' ? 'sonnet' : 'opus',
+      dailyModel: normalizeDailyModel(raw.dailyModel),
       availableProfiles,
     };
   } catch {
@@ -78,7 +84,7 @@ export function readClaudeRoutesConfig(home = homedir()): ClaudeRoutesConfig {
 }
 
 export function writeClaudeRoutesConfig(
-  input: { enabled: boolean; daily: string; work: string; baseUrl: string; dailyModel?: 'opus' | 'sonnet' },
+  input: { enabled: boolean; daily: string; work: string; baseUrl: string; dailyModel?: DailyClaudeModel },
   home = homedir(),
 ): ClaudeRoutesConfig {
   const file = join(home, '.fountain', 'claude-routes.json');
@@ -87,7 +93,7 @@ export function writeClaudeRoutesConfig(
     daily: String(input.daily ?? '').trim(),
     work: String(input.work ?? '').trim(),
     baseUrl: String(input.baseUrl ?? '').trim(),
-    dailyModel: input.dailyModel === 'sonnet' ? 'sonnet' : 'opus',
+    dailyModel: normalizeDailyModel(input.dailyModel),
   };
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(payload, null, 2) + '\n', 'utf8');

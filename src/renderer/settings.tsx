@@ -29,7 +29,7 @@ interface ClaudeRoutesState {
   daily: string;
   work: string;
   baseUrl: string;
-  dailyModel: 'opus' | 'sonnet';
+  dailyModel: 'opus' | 'sonnet' | 'fable' | 'inherit';
   availableProfiles: string[];
 }
 
@@ -97,9 +97,11 @@ function ClaudeRoutesPanel({ invoke, baseUrl, available }: { invoke: Invoke; bas
           {renderProfileField('工作渠道（正式）', routes.work, v => update({ work: v }))}
           <label className="field compact" style={{ flex: 1, minWidth: 110 }}>
             日常模型
-            <select value={routes.dailyModel} disabled={saving} onChange={e => update({ dailyModel: e.target.value as 'opus' | 'sonnet' })}>
+            <select value={routes.dailyModel} disabled={saving} onChange={e => update({ dailyModel: e.target.value as ClaudeRoutesState['dailyModel'] })}>
               <option value="opus">Opus</option>
+              <option value="fable">Fable</option>
               <option value="sonnet">Sonnet</option>
+              <option value="inherit">跟随主模型</option>
             </select>
           </label>
         </div>

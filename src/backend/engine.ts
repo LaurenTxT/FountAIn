@@ -3545,7 +3545,12 @@ export class Engine {
           daily: String(params.daily ?? ""),
           work: String(params.work ?? ""),
           baseUrl: String(params.baseUrl ?? this.settings.claudeApiBaseUrl ?? ""),
-          dailyModel: params.dailyModel === "sonnet" ? "sonnet" : "opus",
+          dailyModel:
+            params.dailyModel === "sonnet" ||
+            params.dailyModel === "fable" ||
+            params.dailyModel === "inherit"
+              ? params.dailyModel
+              : "opus",
         });
       case "room.clear":
         return this.roomClear();
