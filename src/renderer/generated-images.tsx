@@ -97,6 +97,7 @@ export function GeneratedImages({ images, allImages, captions, invoke, onEdit, o
       y: e.clientY,
       items: [
         ...(onAsk ? [{ label: '分支追问这张图', icon: <GitBranch size={14} />, onSelect: () => { setPreviewIdx(null); onAsk(image); } }] : []),
+        ...(onEdit ? [{ label: '修改这张图', icon: <ImagePlus size={14} />, onSelect: () => { setPreviewIdx(null); onEdit(image); } }] : []),
         { label: '复制图片', icon: <Copy size={14} />, onSelect: () => copyImg(image) },
         { label: '保存图片', icon: <Download size={14} />, onSelect: () => save(image) },
         { label: '查看位置', icon: <FolderOpen size={14} />, onSelect: () => void invoke('attachment.reveal', { id: image.id, name: image.name }).catch(() => {}) },
@@ -114,10 +115,7 @@ export function GeneratedImages({ images, allImages, captions, invoke, onEdit, o
       </div>
     );
   });
-  const previewLabel = preview ? imageBadgeLabel(preview, captions) : undefined;
-  const modalTitle = previewLabel
-    ? (hasMultiple ? `${previewLabel}（${(previewIdx ?? 0) + 1} / ${gallery.length}）` : previewLabel)
-    : (hasMultiple ? `图片预览（${(previewIdx ?? 0) + 1} / ${gallery.length}）` : '图片预览');
+  const modalTitle = `${(previewIdx ?? 0) + 1} / ${gallery.length}`;
   return <div className="generated-images" aria-label="生成的图片">
     {cards.length >= 3 ? <ImageCarousel slides={cards} /> : cards}
     {preview && previewIdx !== null && (
