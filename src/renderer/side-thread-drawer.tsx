@@ -134,6 +134,8 @@ export function SideThreadDrawer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fetchedEvents, setFetchedEvents] = useState<TimelineEvent[]>([]);
+  const [pendingRunBaselineId, setPendingRunBaselineId] = useState<string | null>(null);
+  const [pendingStartedAt, setPendingStartedAt] = useState<number>(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [box, setBox] = useState(() => {
     const w = Math.min(440, window.innerWidth - 36);
@@ -195,16 +197,25 @@ export function SideThreadDrawer({
     persistSavedThread(storageKey, { sessionId, memberId, turns, excerpt: target.excerpt, updatedAt: Date.now() });
   }, [storageKey, sessionId, memberId, turns, target.excerpt]);
 
-  const activeRun = useMemo(() => {
+  const latestRun = useMemo(() => {
     if (!sessionId) return undefined;
     return snapshot.runs.filter(r => r.sessionId === sessionId).at(-1);
   }, [sessionId, snapshot.runs]);
+
+  useEffect(() => {
+    if (pendingRunBaselineId && latestRun?.id && latestRun.id !== pendingRunBaselineId) {
+      setPendingRunBaselineId(null);
+    }
+  }, [pendingRunBaselineId, latestRun?.id]);
+
+  // Ignore the previous turn's completed run while waiting for the newly sent turn's run to appear
+  const activeRun = pendingRunBaselineId && latestRun?.id === pendingRunBaselineId ? undefined : latestRun;
 
   const activeRunStatus = activeRun?.status;
 
   // Fetch persisted session events on run creation/completion so replies never get missed if snapshot.events rotates
   useEffect(() => {
-    if (!sessionId) { setFetchedEvents([]); return; }
+    if (!sessionId || !activeRun) { setFetchedEvents([]); return; }
     let alive = true;
     void invoke<TimelineEvent[]>('session.events', { sessionId }, undefined, { background: true })
       .then(evs => { if (alive) setFetchedEvents(evs); })
@@ -260,7 +271,7 @@ export function SideThreadDrawer({
         reasoning = ev.text.trim().slice(-400);
       }
     }
-    const startMs = activeRun?.createdAt ? Date.parse(activeRun.createdAt) : nowMs;
+    const startMs = activeRun?.createdAt ? Date.parse(activeRun.createdAt) : (pendingStartedAt || nowMs);
     const totalSec = Math.max(0, Math.floor((nowMs - (Number.isFinite(startMs) ? startMs : nowMs)) / 1000));
     const lastMs = lastEventAt ? Date.parse(lastEventAt) : NaN;
     const idleSec = Number.isFinite(lastMs) ? Math.max(0, Math.floor((nowMs - lastMs) / 1000)) : totalSec;
@@ -270,7 +281,7 @@ export function SideThreadDrawer({
       ? (idleSec < 5 ? '刚刚有动态' : `${fmt(idleSec)} 前有动态`)
       : (idleSec >= 90 ? `已静默 ${fmt(idleSec)}` : '');
     return { phaseLabel, steps: steps.slice(-4), reasoning, totalText: fmt(totalSec), heartbeat, tone };
-  }, [running, activeRunStatus, activeRun?.createdAt, mergedEvents, nowMs]);
+  }, [running, activeRunStatus, activeRun?.createdAt, pendingStartedAt, mergedEvents, nowMs]);
 
   // Surface run errors immediately instead of silently hanging
   useEffect(() => {
@@ -303,6 +314,8 @@ export function SideThreadDrawer({
     if (!q || running || !member) return;
     setError('');
     setDraft('');
+    setPendingRunBaselineId(latestRun?.id ?? null);
+    setPendingStartedAt(Date.now());
     setBusy(true);
     setTurns(prev => [...prev, { id: `u-${Date.now()}`, role: 'user', text: q }]);
     try {
@@ -350,6 +363,7 @@ export function SideThreadDrawer({
         ...(target.image && !turns.length ? { attachments: [target.image] } : {}),
       });
     } catch (e) {
+      setPendingRunBaselineId(null);
       setError((e as Error).message || '发送失败');
     } finally {
       setBusy(false);
@@ -369,6 +383,8 @@ export function SideThreadDrawer({
     setSessionId(null);
     setTurns([]);
     setFetchedEvents([]);
+    setPendingRunBaselineId(null);
+    setPendingStartedAt(0);
     setError('');
     persistSavedThread(storageKey, null);
   }
