@@ -57,7 +57,7 @@ import {
   requestedConfig,
   type RequestedRunConfig,
 } from "../shared/executor-config";
-import { claudeLane } from './adapters/claude-routing';
+import { claudeLane, dailyClaudeModel } from './adapters/claude-routing';
 import { applyCostModeToConfig, isLargeEngineeringProject, classifyCostTier } from "../shared/cost-mode";
 import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -7531,6 +7531,11 @@ export class Engine {
       session.flowId ? undefined : session,
       this.store.executors().find((item) => item.id === member.executor),
     );
+    if (member.executor === 'claude' && this.settings.claudeAuthMode === 'api' &&
+        claudeLane(session.roomId ?? rawProject.roomId, isMeeting, session.purpose, !!session.flowId) === 'daily') {
+      const model = dailyClaudeModel();
+      if (model) return applyCostModeToConfig({ ...baseConfig, model }, { ...member, costMode: 'normal' }, routing, modelOptions);
+    }
     return applyCostModeToConfig(baseConfig, member, routing, modelOptions);
   }
   createSession(

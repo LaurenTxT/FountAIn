@@ -1,0 +1,52 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export function claudeLane(room: string | undefined, meeting: boolean, purpose?: string, formal = false) {
+  if (formal || purpose?.startsWith('flow-') || purpose === 'room-minutes') return 'work';
+  if (purpose === 'room-summary' || purpose === 'room-hand') return 'daily';
+  if (room === 'global' || room?.startsWith('report:')) return 'daily';
+  return room?.startsWith('project:') && !meeting ? 'daily' : 'work';
+}
+
+export function dailyClaudeModel(home = homedir()) {
+  const file = join(home, '.fountain', 'claude-routes.json');
+  if (!existsSync(file)) return;
+  try {
+    const model = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')).dailyModel;
+    return model === 'opus' || model === 'sonnet' ? model : undefined;
+  } catch {
+    // Invalid config blocks dispatch in claudeRoute.
+    return;
+  }
+}
+
+// Opt-in per computer. Never change CC Switch's global selection or copy its keys to disk.
+export function claudeRoute(env: NodeJS.ProcessEnv, lane: 'daily' | 'work', home = homedir()) {
+  const file = join(home, '.fountain', 'claude-routes.json');
+  if (env.FOUNTAIN_CLAUDE_AUTH_MODE !== 'api' || !existsSync(file)) return;
+  try {
+    const config = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+    const base = new URL(config.baseUrl);
+    if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash ||
+        new URL(env.FOUNTAIN_CLAUDE_BASE_URL || '').href !== base.href) throw Error();
+    const db = new DatabaseSync(join(home, '.cc-switch', 'cc-switch.db'), { readOnly: true });
+    try {
+      const rows = db.prepare("SELECT name, settings_config FROM providers WHERE app_type='claude-desktop' AND name IN (?, ?)").all(config.daily, config.work);
+      const name = config[lane];
+      if (rows.length !== 2 || new Set(rows.map(row => row.name)).size !== 2) throw Error();
+      const keys = rows.map(row => {
+        const source = JSON.parse(String(row.settings_config)).env;
+        if (new URL(source.ANTHROPIC_BASE_URL).href !== base.href) throw Error();
+        const key = source.ANTHROPIC_AUTH_TOKEN || source.ANTHROPIC_API_KEY;
+        if (typeof key !== 'string' || !key.trim()) throw Error();
+        return key.trim();
+      });
+      if (keys[0] === keys[1]) throw Error();
+      return { name: String(name), key: keys[rows.findIndex(row => row.name === name)]! };
+    } finally { db.close(); }
+  } catch {
+    throw new Error('Claude 自动选路失败，请检查 CC Switch 的两条独立配置及 API 地址。已停止发送，避免误用其他渠道。');
+  }
+}

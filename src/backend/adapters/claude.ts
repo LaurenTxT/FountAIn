@@ -1,3 +1,4 @@
+import { claudeRoute } from './claude-routing';
 import { observeVersion } from '../compatibility';
 import { readClaudeModels } from './claude-models';
 import { plainRoomSpeech, ROOM_READ_TOOLS, roomProjectFiles, studyReadRoots } from './chat-policy';
@@ -88,6 +89,7 @@ function claudeKeyVariable(env:NodeJS.ProcessEnv):'ANTHROPIC_API_KEY'|'ANTHROPIC
  *  logins kept losing their refresh token before the first renewal ("OAuth refresh token is no longer valid"). */
 let oauthToken: string | undefined;
 let apiKey:string|undefined;
+const routedKeys = new WeakMap<NodeJS.ProcessEnv, string>();
 export function setClaudeApiKey(value?:string){apiKey=value?.trim()||undefined;if(apiKey)registerSecret(apiKey);checks.clear();}
 export const claudeApiKeyConfigured=()=>!!apiKey;
 export function setClaudeOAuthToken(value?: string) { oauthToken = value?.trim() || undefined; checks.clear(); }
@@ -147,7 +149,8 @@ export function requireClaudeSubscription(status: unknown): void {
 export function requireClaudeAuthentication(status:unknown,env:NodeJS.ProcessEnv){
   if(env.FOUNTAIN_CLAUDE_AUTH_MODE!=='api')return requireClaudeSubscription(status);
   const variable=claudeKeyVariable(env);
-  if(!apiKey||env[variable]!==apiKey)throw new Error('Claude API Key 尚未保存，请在 FountAIn 设置中填写。');
+  const expectedKey = routedKeys.get(env) ?? apiKey;
+  if(!expectedKey||env[variable]!==expectedKey)throw new Error('Claude API Key 尚未保存，请在 FountAIn 设置中填写。');
   // Verified with Claude CLI 2.1.x: ANTHROPIC_API_KEY reports `api_key`, ANTHROPIC_AUTH_TOKEN reports `oauth_token`;
   // a custom ANTHROPIC_BASE_URL still reports apiProvider `firstParty`.
   const auth=object(status),expected=variable==='ANTHROPIC_AUTH_TOKEN'?'oauth_token':'api_key';
@@ -365,6 +368,12 @@ export class ClaudeAdapter implements Adapter {
   async start(context: AdapterContext, text: string): Promise<AdapterResult> {
     if (this.context) throw new Error('这个 Claude 适配器已有活动任务。');
     const envPreview = claudeEnvironment(context.env);
+    const route = claudeRoute(context.env, context.claudeLane ?? 'work');
+    if (route) {
+      registerSecret(route.key);
+      envPreview[claudeKeyVariable(context.env)] = route.key;
+      routedKeys.set(envPreview, route.key);
+    }
     const limitKB = context.settings.nativeContextLimitKB ?? DEFAULT_NATIVE_CONTEXT_LIMIT_KB;
     const bloatedTranscriptBytes =
       limitKB > 0 &&
@@ -376,13 +385,13 @@ export class ClaudeAdapter implements Adapter {
         ? claudeTranscriptBytes(context.session.nativeId, envPreview.CLAUDE_CONFIG_DIR!)
         : 0;
     const resetBloated = limitKB > 0 && bloatedTranscriptBytes > limitKB * 1024;
-    const stamp=this.runtimeFingerprint(context),reuse=!resetBloated&&context.roomRuntime&&context.session.purpose!=='room-hand'&&this.canReuse()&&this.stamp===stamp&&this.nativeSessionId===context.session.nativeId;
+    const stamp=this.runtimeFingerprint(context) + (route ? createHash('sha256').update(route.key).digest('hex') : ''),reuse=!resetBloated&&context.roomRuntime&&context.session.purpose!=='room-hand'&&this.canReuse()&&this.stamp===stamp&&this.nativeSessionId===context.session.nativeId;
     this.context = context; this.stopped = false; this.sent = false; this.acknowledged = false;
     this.strictTurn=!!reuse;this.correlated=false;this.streamCorrelation=true;this.malformed=false;this.streamOwners.clear();this.messageOwners.clear();this.matchedAssistantMessages=0;this.turnTools.clear();
     this.result = undefined; this.textStreamed = false; this.thinkingStreamed = false; this.lastText = '';this.rejectedLimit=false;
     let keep=false;
     try {
-      const env = claudeEnvironment(context.env);
+      const env = envPreview;
       const command = resolveCli('claude', context.settings, env);
       const checked = await this.check(command, env, context.cwd);
       const selected = checked.models.find(model => model.id === context.settings.models.claude || model.aliases?.includes(context.settings.models.claude ?? '')) ?? (!context.settings.models.claude ? checked.models.find(model => model.isDefault) : undefined);
@@ -390,6 +399,7 @@ export class ClaudeAdapter implements Adapter {
       context.recordTiming?.('preflight');
       if (this.stopped) { context.markDelivery('withdrawn'); return { stopped: true }; }
       context.emit('status', context.settings.claudeAuthMode==='api'?'已确认 API Key 认证，按 API 用量计费。':'已确认 claude.ai 订阅认证。', { auth: context.settings.claudeAuthMode==='api'?'api':'subscription' }, 'derived');
+      if (route) context.emit('status', 'Claude 本次使用 CC Switch 渠道 · ' + route.name, { channel: route.name }, 'derived');
       const roomSpeech=plainRoomSpeech(context),roomFiles=roomProjectFiles(context);
       if(!reuse){await this.closeTransport();if(!roomSpeech){this.permissionHost = new ClaudePermissionHost(context); await this.permissionHost.open();}}
       else this.permissionHost?.bind(context);

@@ -461,6 +461,7 @@ export interface FountainBridge {
   pathForFile?(file: File): string;
 }
 export interface AdapterContext {
+  claudeLane?: 'daily' | 'work';
   recordConfig?(config: Omit<import('./executor-config').EffectiveRunConfig, 'at'>): void;
   run: Run; session: Session; settings: Settings; cwd: string; env: NodeJS.ProcessEnv;
   /** Positively identified chat surfaces. Flow tasks keep their complete task briefing. */
