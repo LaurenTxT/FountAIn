@@ -265,17 +265,12 @@ export class RoomDiscussionController {
     if (!participants.length) throw new Error(resting.size ? '当前没有可参会的成员，请先邀请成员或请休息中的成员回来。' : '请至少邀请一位成员');
     const absent=mentions.ids.filter(id=>!participants.includes(id)&&!this.host.working?.(id));
     if (absent.length) throw new Error(`请先在顶部「在场」栏点一下邀请 ${absent.map(id=>team.find(m=>m.id===id)!.name).join('、')}，再点名。`);
-    if (!command && mentions.ids.length && mentions.ids.every(id => sameStyle && d?.skippedMembers?.[id])) {
-      throw new Error('所选成员已被跳过，请先核对上轮结果并重新加入成员，再发送这条回复。');
-    }
     if (!continuing) {
-      const retained=sameStyle?d:undefined;
-      const unknown=[...new Set([...(retained?.unknownRunIds??[]),...(retained?.unknownRunId?[retained.unknownRunId]:[])])].filter(id=>!retained?.acknowledgedRunIds?.includes(id));
       const allowance = params.maxCalls===undefined?discussionAllowance(params.style==='chat'?'chat':'work',participants.length,this.host.callLimits?.()):bounded(params.maxCalls,0,1000), minutes = bounded(params.maxMinutes,0,1440);
       d = { id: randomUUID(), members: participants, phase: 'talking', revision: 0, style: params.style === 'chat' ? 'chat' : 'work', seen: {}, lastSpoke: {}, priority: [],
         calls: 0, speechCalls:0, budgetKind:params.maxCalls===undefined?'speech':'calls',limit: allowance, allowance, minutes, deadline: minutes ? Date.now() + minutes * 60000 : 0,
         handRaise: params.handRaise === true && params.style !== 'chat', hostPick:params.hostPick!==false, handCalls: 0,
-        questions: [], reviewRequired: [], noProgress: 0, latestUserId: '',skippedMembers:retained?.skippedMembers,unknownRunId:unknown[0],unknownRunIds:unknown.length?unknown:undefined,acknowledgedRunIds:retained?.acknowledgedRunIds };
+        questions: [], reviewRequired: [], noProgress: 0, latestUserId: '' };
     }
     const wasRaising = d!.handRound?.status === 'collecting';
     // Pause/resume commands control the pending minutes; an actual new remark invalidates their consensus.
@@ -320,7 +315,7 @@ export class RoomDiscussionController {
         }
       }
     }
-    if(!command)d.stoppedMembers=[];
+    if(!command){d.stoppedMembers=[];d.skippedMembers=undefined;d.unknownRunId=undefined;d.unknownRunIds=undefined;}
     const delegated = !command ? detectDelegatedClose(text, mentions.ids, d.members.filter(id => !d!.skippedMembers?.[id])) : undefined;
     if (delegated && d.style === 'chat') {
       d.style = 'work';
