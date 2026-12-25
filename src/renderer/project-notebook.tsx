@@ -39,6 +39,12 @@ function formatNotebook(text: string): string {
       continue;
     }
 
+    // Preserve Markdown headings, horizontal rules, and fenced code blocks untouched
+    if (/^(?:#{1,6}\s|---+|\*\*\*+|```)/.test(trimmedRight)) {
+      out.push(trimmedRight);
+      continue;
+    }
+
     // Top-level bullet or numbered item -> clean sequential "N. ..."
     const topNum = trimmedRight.match(/^\d+[.)、]\s*(.*)$/);
     const topBullet = !topNum ? trimmedRight.match(/^(?:[-*+•·])\s+(.*)$/) : null;
@@ -110,16 +116,7 @@ export function ProjectNotebook({
       .catch(() => {
         if (alive) setLoaded(true);
       });
-    const handleBlur = () => {
-    if (!content.trim()) return;
-    const formatted = formatNotebook(content);
-    if (formatted !== content) {
-      updateContent(formatted);
-      void flushSave(formatted);
-    }
-  };
-
-  return () => {
+    return () => {
       alive = false;
       if (timerRef.current) window.clearTimeout(timerRef.current);
       if (dirtyRef.current) {
@@ -212,20 +209,28 @@ export function ProjectNotebook({
     const end = el.selectionEnd;
     const lineStart = content.lastIndexOf('\n', start - 1) + 1;
     const linePrefix = content.slice(lineStart, start);
+    const emptyLine = !linePrefix.trim();
+    const emptyNumPrefix = /^\d+\.\s+$/.test(linePrefix);
 
-    // If pasting onto an empty line (or empty notebook), auto-prefix next number!
-    if (!linePrefix.trim() && !/^\d+\.\s/.test(pasted.trim())) {
+    // Pasting onto an empty line or empty "N. " marker: group the pasted block cleanly under one entry
+    if (emptyLine || emptyNumPrefix) {
       e.preventDefault();
-      const nextNum = lastNumberBefore(content, start) + 1;
+      const replaceStart = emptyNumPrefix ? lineStart : start;
+      const nextNum = emptyNumPrefix
+        ? Number(linePrefix.match(/^(\d+)\./)?.[1] ?? lastNumberBefore(content, lineStart) + 1)
+        : lastNumberBefore(content, start) + 1;
       const cleanPaste = pasted.trim().replace(/\r\n?/g, '\n');
-      const indented = cleanPaste
-        .split('\n')
-        .map((l, idx) => (idx === 0 ? `${nextNum}. ${l}` : l.trim() ? `   ${l}` : ''))
+      const lines = cleanPaste.split('\n');
+      const indented = lines
+        .map((l, idx) => {
+          if (idx === 0) return `${nextNum}. ${l.replace(/^\d+[.)、]\s*/, '').trim()}`;
+          return l.trim() ? `   ${l.trimStart()}` : '';
+        })
         .join('\n');
       const suffix = content.slice(end).startsWith('\n') || !content.slice(end).trim() ? `\n${nextNum + 1}. ` : '';
-      const rawNext = content.slice(0, start) + indented + suffix + content.slice(end);
+      const rawNext = content.slice(0, replaceStart) + indented + suffix + content.slice(end);
       const renumbered = renumberTopLevel(rawNext);
-      const nextCaret = start + indented.length + suffix.length;
+      const nextCaret = replaceStart + indented.length + suffix.length;
       updateContent(renumbered, nextCaret);
     }
   };
