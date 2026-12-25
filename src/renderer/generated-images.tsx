@@ -115,7 +115,10 @@ export function GeneratedImages({ images, allImages, captions, invoke, onEdit, o
       </div>
     );
   });
-  const modalTitle = `${(previewIdx ?? 0) + 1} / ${gallery.length}`;
+  const previewLabel = preview ? imageBadgeLabel(preview, captions) : undefined;
+  const modalTitle = previewLabel
+    ? `${(previewIdx ?? 0) + 1} / ${gallery.length} · ${previewLabel}`
+    : `${(previewIdx ?? 0) + 1} / ${gallery.length}`;
   return <div className="generated-images" aria-label="生成的图片">
     {cards.length >= 3 ? <ImageCarousel slides={cards} /> : cards}
     {preview && previewIdx !== null && (
