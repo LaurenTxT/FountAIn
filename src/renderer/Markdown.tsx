@@ -84,7 +84,7 @@ function cells(line: string): string[] {
   let token = protectedToken.exec(source), cell = '';
   const result: string[] = [];
   for (let i = 0; i < source.length;) {
-    if (token && i === token.index) { cell += token[0]; i += token[0].length; token = protectedToken.exec(source); continue; }
+    if (token && i === token.index) { cell += token[0].replace(/\\\|/g, '|'); i += token[0].length; token = protectedToken.exec(source); continue; }
     if (source[i] === '\\' && i + 1 < source.length) {
       cell += source[i + 1] === '|' ? '|' : source.slice(i, i + 2); i += 2; continue;
     }
@@ -343,6 +343,7 @@ const UNICODE_SUP: Record<string, string> = {
 const UNICODE_SUBSUP_RE = /([₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓᵢⱼₖₘₙ]+)|([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ]+)|(?<=[A-Za-z0-9)\]}ΣΩα-ωΑ-Ω])\^(?:\{([^{}]+)\}|\(([^()]+)\)|([0-9]+|[A-Za-z*+]))|(?<![A-Za-z0-9_])([A-Za-z][0-9]|[A-Za-zΣΩΓΔα-ωΑ-Ω])_(?:\{([^{}]+)\}|([0-9]+|[ijkmnε]|acc(?:ept)?|rej(?:ect)?|start|init|halt|loop|min|max)|(?<=(?:[A-ZΣΩΓΔα-ωΑ-Ω]|[a-z][0-9])_)(?:([A-Z])|([a-z][0-9]+(?:[a-z][0-9]+)*)|([a-z]{1,4})))(?![A-Za-z0-9_])/g;
 
 function renderUnicodeSubSup(text: string, keyPrefix: string): ReactNode {
+  UNICODE_SUBSUP_RE.lastIndex = 0;
   if (!UNICODE_SUBSUP_RE.test(text)) return text;
   const re = new RegExp(UNICODE_SUBSUP_RE.source, 'g');
   const out: ReactNode[] = [];
@@ -443,6 +444,7 @@ const BARE_ASCII_EQ = /(?<![A-Za-z0-9_/:.?&\-])(?:\([A-Za-z0-9_*+'·]+\)\*?|[A-Z
 const BARE_MATH = new RegExp(`(${BARE_UNICODE_MATH.source})|(${BARE_ASCII_EQ.source})`, 'g');
 
 function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
+  BARE_MATH.lastIndex = 0;
   if (!BARE_MATH.test(segment)) return [renderUnicodeSubSup(segment, `${keyPrefix}-u`)];
   const re = new RegExp(BARE_MATH.source, 'g');
   const out: ReactNode[] = [];
