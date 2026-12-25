@@ -480,11 +480,11 @@ select option {
 }
 
 
-/* Tinted Inline Code Chips & Math Formula Highlights (Unified Blue) */
+/* Tinted Inline Code Chips & Math Formula Highlights (Per-AI Tint in Chat, Blue Fallback Elsewhere) */
 .markdown :not(pre) > code {
-  color: color-mix(in srgb, #6ea2f8 58%, #e4e4e7) !important;
-  background: color-mix(in srgb, #6ea2f8 6%, transparent) !important;
-  border: 1px solid color-mix(in srgb, #6ea2f8 13%, transparent) !important;
+  color: color-mix(in srgb, var(--member-accent, #6ea2f8) 54%, #e4e4e7) !important;
+  background: color-mix(in srgb, var(--member-accent, #6ea2f8) 5.5%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--member-accent, #6ea2f8) 11%, transparent) !important;
   border-radius: 4px !important;
   padding: 0 4.5px !important;
   margin: 0 1px;
@@ -495,9 +495,9 @@ select option {
 }
 
 .markdown .md-math:not(.md-math-display) {
-  color: color-mix(in srgb, #6ea2f8 58%, #e4e4e7) !important;
-  background: color-mix(in srgb, #6ea2f8 6%, transparent) !important;
-  border: 1px solid color-mix(in srgb, #6ea2f8 13%, transparent) !important;
+  color: color-mix(in srgb, var(--member-accent, #6ea2f8) 54%, #e4e4e7) !important;
+  background: color-mix(in srgb, var(--member-accent, #6ea2f8) 5.5%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--member-accent, #6ea2f8) 11%, transparent) !important;
   border-radius: 4px !important;
   padding: 0 4.5px !important;
   margin: 0 1px;
@@ -507,9 +507,9 @@ select option {
 
 .markdown .md-math-display {
   display: block;
-  color: color-mix(in srgb, #6ea2f8 62%, #ececf1) !important;
-  background: color-mix(in srgb, #6ea2f8 5%, transparent) !important;
-  border: 1px solid color-mix(in srgb, #6ea2f8 13%, transparent) !important;
+  color: color-mix(in srgb, var(--member-accent, #6ea2f8) 60%, #ececf1) !important;
+  background: color-mix(in srgb, var(--member-accent, #6ea2f8) 4.5%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--member-accent, #6ea2f8) 11%, transparent) !important;
   border-radius: 8px !important;
   padding: 8px 14px !important;
   margin: 8px 0 !important;
@@ -517,15 +517,15 @@ select option {
 }
 
 :root[data-theme="light"] .markdown :not(pre) > code {
-  color: color-mix(in srgb, #1d4ed8 70%, #1e293b) !important;
-  background: color-mix(in srgb, #2563eb 5%, transparent) !important;
-  border-color: color-mix(in srgb, #2563eb 12%, transparent) !important;
+  color: color-mix(in srgb, var(--member-accent, #1d4ed8) 70%, #1e293b) !important;
+  background: color-mix(in srgb, var(--member-accent, #2563eb) 5%, transparent) !important;
+  border-color: color-mix(in srgb, var(--member-accent, #2563eb) 12%, transparent) !important;
 }
 :root[data-theme="light"] .markdown .md-math:not(.md-math-display),
 :root[data-theme="light"] .markdown .md-math-display {
-  color: color-mix(in srgb, #1d4ed8 70%, #1e293b) !important;
-  background: color-mix(in srgb, #2563eb 5%, transparent) !important;
-  border-color: color-mix(in srgb, #2563eb 12%, transparent) !important;
+  color: color-mix(in srgb, var(--member-accent, #1d4ed8) 70%, #1e293b) !important;
+  background: color-mix(in srgb, var(--member-accent, #2563eb) 5%, transparent) !important;
+  border-color: color-mix(in srgb, var(--member-accent, #2563eb) 12%, transparent) !important;
 }
 
 

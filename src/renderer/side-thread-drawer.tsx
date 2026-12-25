@@ -538,7 +538,6 @@ export function SideThreadDrawer({
             <div
               key={t.id}
               className="side-thread-msg is-assistant"
-              style={member?.color ? ({ '--member-accent': member.color } as Record<string, string>) : undefined}
             >
               {bodyNode}
               {remainingImages.length > 0 && (
