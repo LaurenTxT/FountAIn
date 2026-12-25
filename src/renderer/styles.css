@@ -603,7 +603,7 @@ p, li, dd, small { text-wrap: pretty; }
 .welcome-footer > span { display: inline-flex; align-items: center; gap: 6px; }
 
 /* ───────────── Modals ───────────── */
-.modal-overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgb(7 10 18 / 56%); backdrop-filter: blur(6px); animation: fade-in .18s ease both; }
+.modal-overlay { position: fixed; inset: 0; z-index: 260; display: grid; place-items: center; padding: 24px; background: rgb(7 10 18 / 56%); backdrop-filter: blur(6px); animation: fade-in .18s ease both; }
 .modal.work-log-modal { width: min(760px, 94vw); }
 .work-log-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .work-log-modal pre { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -790,7 +790,7 @@ p, li, dd, small { text-wrap: pretty; }
 
 .rename-input { width: 100%; margin: 2px 0; padding: 7px 10px; border-radius: var(--r-md); border: 1.5px solid var(--focus); background: var(--surface); outline: 0; font-size: var(--fs-base); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent); }
 
-.context-menu { position: fixed; z-index: 70; min-width: 196px; padding: 5px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-lg); animation: pop .14s var(--ease) both; }
+.context-menu { position: fixed; z-index: 280; min-width: 196px; padding: 5px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-lg); animation: pop .14s var(--ease) both; }
 .context-menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border-radius: var(--r-sm); font-size: var(--fs-md); text-align: left; color: var(--ink); }
 .context-menu button svg { color: var(--ink-3); flex: none; }
 .context-menu button:hover:not(:disabled), .context-menu button:focus-visible { background: var(--sunken); outline: none; }

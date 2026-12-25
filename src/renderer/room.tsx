@@ -1972,6 +1972,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         recentMessages={messages}
         snapshot={snapshot}
         invoke={rawInvoke}
+        onDocument={onDocument}
         onClose={() => closeSideThread(st._id)}
         onBringBack={(summary) => composer.update(prev => ({ ...prev, text: prev.text ? `${prev.text}\n\n${summary}` : summary }))}
       />

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GitBranch, Send, CornerUpLeft, StopCircle, Trash2, X } from 'lucide-react';
 import type { GeneratedImage, RoomMessage, Snapshot, TimelineEvent } from '../shared/types';
-import { attachmentUrl } from './attachments';
+import { GeneratedImages } from './generated-images';
 import type { Invoke } from './ui';
 import { Avatar, type TeamMember } from './members';
 import { Markdown } from './Markdown';
@@ -101,6 +101,7 @@ export function SideThreadDrawer({
   recentMessages,
   snapshot,
   invoke,
+  onDocument,
   onClose,
   onBringBack,
   stackIndex = 0,
@@ -113,6 +114,7 @@ export function SideThreadDrawer({
   recentMessages: RoomMessage[];
   snapshot: Snapshot;
   invoke: Invoke;
+  onDocument?: (target: string) => void;
   onClose: () => void;
   onBringBack: (summary: string) => void;
   stackIndex?: number;
@@ -372,6 +374,32 @@ export function SideThreadDrawer({
   }
 
   const lastAssistantText = [...turns].reverse().find(t => t.role === 'assistant')?.text;
+  const knownImages = useMemo(() => {
+    const out: GeneratedImage[] = [];
+    const seen = new Set<string>();
+    const push = (img?: GeneratedImage) => {
+      if (!img || seen.has(img.id)) return;
+      seen.add(img.id);
+      out.push(img);
+    };
+    push(target.image);
+    for (const img of target.message.generatedImages ?? []) push(img);
+    for (let i = recentMessages.length - 1; i >= 0; i--) {
+      for (const img of recentMessages[i]?.generatedImages ?? []) push(img);
+    }
+    return out;
+  }, [target.image, target.message.generatedImages, recentMessages]);
+
+  function matchKnownImage(rawTarget: string): GeneratedImage | undefined {
+    if (!knownImages.length) return undefined;
+    const raw = rawTarget.replace(/^<|>$/g, '').replace(/[?#].*$/, '');
+    let clean = raw;
+    try { clean = decodeURIComponent(raw); } catch { /* keep raw */ }
+    const base = (clean.split(/[\\/]/).pop() ?? '').toLowerCase();
+    if (!base) return undefined;
+    return knownImages.find(img => img.name.toLowerCase() === base || clean.toLowerCase().endsWith('/' + img.name.toLowerCase()));
+  }
+
   const focusPreview = (target.excerpt || target.message.text)
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/[*_`#>~$]+/g, '')
@@ -438,26 +466,71 @@ export function SideThreadDrawer({
       </div>
 
       <div className="side-thread-quote">
-        {target.image && (
-          <img
-            src={attachmentUrl(target.image)}
-            alt={target.image.name}
-            style={{ maxWidth: '100%', maxHeight: 140, borderRadius: 8, marginBottom: 6, display: 'block', objectFit: 'contain' }}
-          />
-        )}
+        {target.image && <GeneratedImages images={[target.image]} invoke={invoke} />}
         <p>{focusPreview.slice(0, 140)}{focusPreview.length > 140 ? '…' : ''}</p>
       </div>
 
       <div className="side-thread-body" ref={listRef}>
-        {turns.map(t => (
-          <div
-            key={t.id}
-            className={`side-thread-msg is-${t.role}`}
-            style={t.role === 'assistant' && member?.color ? ({ '--member-accent': member.color } as Record<string, string>) : undefined}
-          >
-            {t.role === 'assistant' ? <Markdown text={t.text} /> : <span>{t.text}</span>}
-          </div>
-        ))}
+        {turns.map(t => {
+          if (t.role !== 'assistant') {
+            return (
+              <div key={t.id} className="side-thread-msg is-user">
+                <span>{t.text}</span>
+              </div>
+            );
+          }
+          const turnImages: GeneratedImage[] = [];
+          const turnImageIds = new Set<string>();
+          const turnCaptions: Record<string, string> = {};
+          const imgRe = /!?\[([^\]]*)\]\(([^)\s]+)\)/g;
+          let im: RegExpExecArray | null;
+          while ((im = imgRe.exec(t.text))) {
+            const found = matchKnownImage(im[2]);
+            if (found) {
+              if (!turnImageIds.has(found.id)) {
+                turnImageIds.add(found.id);
+                turnImages.push(found);
+              }
+              const cap = im[1].trim();
+              if (cap && !turnCaptions[found.id]) turnCaptions[found.id] = cap;
+            }
+          }
+          const renderedIds = new Set<string>();
+          const renderInlineImage = (imgTarget: string, _label: string, key: string) => {
+            const found = matchKnownImage(imgTarget);
+            if (!found) return null;
+            renderedIds.add(found.id);
+            return <GeneratedImages key={key} images={[found]} allImages={turnImages} captions={turnCaptions} invoke={invoke} />;
+          };
+          const renderInlineImageGroup = (targets: string[], key: string) => {
+            const matched: GeneratedImage[] = [];
+            const seen = new Set<string>();
+            for (const itemTarget of targets) {
+              const found = matchKnownImage(itemTarget);
+              if (found && !seen.has(found.id)) {
+                seen.add(found.id);
+                renderedIds.add(found.id);
+                matched.push(found);
+              }
+            }
+            if (!matched.length) return null;
+            return <GeneratedImages key={key} images={matched} allImages={turnImages} captions={turnCaptions} invoke={invoke} />;
+          };
+          const bodyNode = <Markdown text={t.text} onDocument={onDocument} renderImage={renderInlineImage} renderImageGroup={renderInlineImageGroup} />;
+          const remainingImages = turnImages.filter(img => !renderedIds.has(img.id));
+          return (
+            <div
+              key={t.id}
+              className="side-thread-msg is-assistant"
+              style={member?.color ? ({ '--member-accent': member.color } as Record<string, string>) : undefined}
+            >
+              {bodyNode}
+              {remainingImages.length > 0 && (
+                <GeneratedImages images={remainingImages} allImages={turnImages} captions={turnCaptions} invoke={invoke} />
+              )}
+            </div>
+          );
+        })}
         {running && (turns.at(-1)?.role === 'user' || !liveReply) && activity && (
           <div
             className={`room-thinking tone-${activity.tone}`}
