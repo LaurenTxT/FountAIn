@@ -2295,6 +2295,7 @@ button.md-image-chip:hover {
 }
 .room-parallel-row {
   display: flex;
+  flex-shrink: 0;
   gap: 12px;
   overflow-x: auto;
   align-items: flex-start;
