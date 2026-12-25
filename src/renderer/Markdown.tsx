@@ -153,6 +153,9 @@ const LATEX_SYMBOLS: Record<string, string> = {
   theta: 'θ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ',
   phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
   Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
+  oplus: '⊕', otimes: '⊗', bot: '⊥', top: '⊤', models: '⊨', cong: '≅', propto: '∝', therefore: '∴', because: '∵',
+  log: 'log', ln: 'ln', min: 'min', max: 'max', lim: 'lim', sup: 'sup', inf: 'inf', gcd: 'gcd', mod: 'mod', bmod: 'mod',
+  left: '', right: '', big: '', Big: '', bigg: '', Bigg: '',
   mathbb: '',
 };
 
@@ -326,9 +329,14 @@ function isFilePathCode(code: string): boolean {
   const trimmed = code.trim();
   if (!trimmed || trimmed.length > 200 || /[\r\n$`=<>|*?"]/.test(trimmed)) return false;
   if (/^https?:\/\//i.test(trimmed) || /^[/\\]+$/.test(trimmed)) return false;
-  // Do not treat short math fractions/ratios/set-differences like `m/n`, `0/1`, `L/R`, `Q\F` as file paths.
-  if (/^[A-Za-z0-9][0-9']*[/\\][A-Za-z0-9][0-9']*$/.test(trimmed)) return false;
   if (/[/\\]$/.test(trimmed)) return /^[\w.\-/\\\u4e00-\u9fff]+[/\\]$/.test(trimmed);
+  if (/[/\\]/.test(trimmed)) {
+    // Multi-segment path must have a file extension or explicit relative/drive prefix,
+    // so prose/math slashes like `m/n`, `DFA/NFA`, `part1/2/3`, `L3_P19/P20`, `Q\F` are never treated as file links.
+    const hasExt = /\.[A-Za-z0-9]{1,8}$/.test(trimmed);
+    const hasExplicitPrefix = /^(?:\.\.?[/\\]|[A-Za-z]:[/\\])/.test(trimmed);
+    if (!hasExt && !hasExplicitPrefix) return false;
+  }
   return FILE_PATH_CODE.test(trimmed);
 }
 
@@ -340,7 +348,7 @@ const UNICODE_SUP: Record<string, string> = {
   '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9',
   '⁺': '+', '⁻': '-', '⁼': '=', '⁽': '(', '⁾': ')', 'ⁿ': 'n', 'ⁱ': 'i',
 };
-const UNICODE_SUBSUP_RE = /([₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓᵢⱼₖₘₙ]+)|([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ]+)|(?<=[A-Za-z0-9)\]}ΣΩα-ωΑ-Ω])\^(?:\{([^{}]+)\}|\(([^()]+)\)|([0-9]+|[A-Za-z*+]))|(?<![A-Za-z0-9_])(EQ|HALT|ALL|REGULAR|CFL|[A-Za-z][0-9]|[A-Za-zΣΩΓΔα-ωΑ-Ω])_(?:\{([^{}]+)\}|(DFA|NFA|REX|CFG|PDA|TM|LBA|CFL|REG|[0-9]+|[ijkmnε]|acc(?:ept)?|rej(?:ect)?|start|init|halt|loop|min|max)|(?<=(?:[A-ZΣΩΓΔα-ωΑ-Ω]|[a-z][0-9])_)(?:([A-Z])|([a-z][0-9]+(?:[a-z][0-9]+)*)|([a-z]{1,4})))(?![A-Za-z0-9_])/g;
+const UNICODE_SUBSUP_RE = /([₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓᵢⱼₖₘₙ]+)|([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ]+)|(?<=[A-Za-z0-9)\]}ΣΩα-ωΑ-Ω])\^(?:\{([^{}]+)\}|\(([^()]+)\)|([0-9]+|[A-Za-z*+]))|(?<![A-Za-z_])([A-Za-zΣΩΓΔα-ωΑ-Ω])_\{([^{}]+)\}|(?<![A-Za-z0-9_])(EQ|HALT|ALL|REGULAR|CFL|[A-Za-z][0-9]|[A-Za-zΣΩΓΔα-ωΑ-Ω])_(?:(DFA|NFA|REX|CFG|PDA|TM|LBA|CFL|REG|[0-9]+|[ijkmnε]|acc(?:ept)?|rej(?:ect)?|start|init|halt|loop|rip|min|max)|(?<=(?:[A-ZΣΩΓΔα-ωΑ-Ω]|[a-z][0-9])_)(?:([A-Z])|([a-z][0-9]+(?:[a-z][0-9]+)*)|([a-z]{1,4})))(?![A-Za-z0-9_])/g;
 
 function renderUnicodeSubSup(text: string, keyPrefix: string): ReactNode {
   UNICODE_SUBSUP_RE.lastIndex = 0;
@@ -364,9 +372,13 @@ function renderUnicodeSubSup(text: string, keyPrefix: string): ReactNode {
       out.push(<sup key={`${keyPrefix}-sup-${idx}`}>{m[3] || m[4] ? renderUnicodeSubSup(inner, `${keyPrefix}-sup-${idx}`) : inner}</sup>);
     } else if (m[6]) {
       out.push(m[6]);
-      const inner = m[7] ?? m[8] ?? m[9] ?? m[10] ?? m[11];
       const idx = k++;
-      out.push(<sub key={`${keyPrefix}-sub-${idx}`}>{m[7] ? renderUnicodeSubSup(inner, `${keyPrefix}-sub-${idx}`) : inner}</sub>);
+      out.push(<sub key={`${keyPrefix}-sub-${idx}`}>{renderUnicodeSubSup(m[7], `${keyPrefix}-sub-${idx}`)}</sub>);
+    } else if (m[8]) {
+      out.push(m[8]);
+      const inner = m[9] ?? m[10] ?? m[11] ?? m[12];
+      const idx = k++;
+      out.push(<sub key={`${keyPrefix}-sub-${idx}`}>{inner}</sub>);
     }
     last = re.lastIndex;
   }
