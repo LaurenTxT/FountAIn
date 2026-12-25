@@ -338,7 +338,7 @@ const UNICODE_SUP: Record<string, string> = {
   '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9',
   '⁺': '+', '⁻': '-', '⁼': '=', '⁽': '(', '⁾': ')', 'ⁿ': 'n', 'ⁱ': 'i',
 };
-const UNICODE_SUBSUP_RE = /([₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓᵢⱼₖₘₙ]+)|([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ]+)|(?<=[A-Za-z0-9)\]}ΣΩα-ωΑ-Ω])\^(?:\{([^{}]+)\}|([A-Za-z0-9*+]+))|(?<![A-Za-z0-9_])([A-Za-zΣΩΓΔα-ωΑ-Ω])_(?:\{([^{}]+)\}|([0-9]+|[ijkmnε])|(?<=[A-ZΣΩΓΔα-ωΑ-Ω]_)(?:([a-z][0-9]+(?:[a-z][0-9]+)*)|([a-z]{1,2})))(?![A-Za-z0-9_])/g;
+const UNICODE_SUBSUP_RE = /([₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓᵢⱼₖₘₙ]+)|([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ]+)|(?<=[A-Za-z0-9)\]}ΣΩα-ωΑ-Ω])\^(?:\{([^{}]+)\}|\(([^()]+)\)|([A-Za-z0-9*+]+))|(?<![A-Za-z0-9_])([A-Za-zΣΩΓΔα-ωΑ-Ω])_(?:\{([^{}]+)\}|([0-9]+|[ijkmnε])|(?<=[A-ZΣΩΓΔα-ωΑ-Ω]_)(?:([a-z][0-9]+(?:[a-z][0-9]+)*)|([a-z]{1,2})))(?![A-Za-z0-9_])/g;
 
 function renderUnicodeSubSup(text: string, keyPrefix: string): ReactNode {
   if (!UNICODE_SUBSUP_RE.test(text)) return text;
@@ -355,11 +355,15 @@ function renderUnicodeSubSup(text: string, keyPrefix: string): ReactNode {
     } else if (m[2]) {
       const normal = [...m[2]].map(ch => UNICODE_SUP[ch] ?? ch).join('');
       out.push(<sup key={`${keyPrefix}-sup-${k++}`}>{normal}</sup>);
-    } else if (m[3] || m[4]) {
-      out.push(<sup key={`${keyPrefix}-sup-${k++}`}>{m[3] ?? m[4]}</sup>);
-    } else if (m[5]) {
-      out.push(m[5]);
-      out.push(<sub key={`${keyPrefix}-sub-${k++}`}>{m[6] ?? m[7] ?? m[8] ?? m[9]}</sub>);
+    } else if (m[3] || m[4] || m[5]) {
+      const inner = m[3] ?? m[4] ?? m[5];
+      const idx = k++;
+      out.push(<sup key={`${keyPrefix}-sup-${idx}`}>{m[3] || m[4] ? renderUnicodeSubSup(inner, `${keyPrefix}-sup-${idx}`) : inner}</sup>);
+    } else if (m[6]) {
+      out.push(m[6]);
+      const inner = m[7] ?? m[8] ?? m[9] ?? m[10];
+      const idx = k++;
+      out.push(<sub key={`${keyPrefix}-sub-${idx}`}>{m[7] ? renderUnicodeSubSup(inner, `${keyPrefix}-sub-${idx}`) : inner}</sub>);
     }
     last = re.lastIndex;
   }
