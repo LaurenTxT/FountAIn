@@ -806,6 +806,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     target.scrollIntoView({ block: 'center' }); target.classList.remove('focus-flash'); void target.offsetWidth; target.classList.add('focus-flash');
   }, [messages, focus?.nonce]);
   const [midTurnTargetId, setMidTurnTargetId] = useState<string | undefined>();
+  const [expandedParallel, setExpandedParallel] = useState<Record<string, string | null>>({});
   const speaking = state.active ? team.get(state.speaking) : undefined;
   const activeSpeakers = useMemo(() => {
     if (!state.active || state.compressing || state.generatingImage) return [];
@@ -1636,9 +1637,40 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               group.push({ msg: messages[i], idx: i });
             }
             if (group.length >= 2) {
+              const selectedId = expandedParallel[pgid] ?? null;
+              const selectedItem = selectedId ? group.find(g => g.msg.id === selectedId) : undefined;
               rendered.push(
-                <div key={`pg-${pgid}`} className="room-parallel-row">
-                  {group.map(g => renderSingleMessage(g.msg, g.idx))}
+                <div key={`pg-${pgid}`} className="room-parallel-group">
+                  <div className="room-parallel-pills" role="tablist" aria-label="并行成员结果">
+                    {group.map(g => {
+                      const pm = team.get(g.msg.author);
+                      const isSpeaking = g.msg.status === 'speaking';
+                      const isFailed = g.msg.status === 'failed' || g.msg.status === 'stopped';
+                      const statusText = isSpeaking ? '执行中…' : isFailed ? '未完成' : '已完成';
+                      const isActive = selectedId === g.msg.id;
+                      return (
+                        <button
+                          key={g.msg.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          className={`room-parallel-pill${isActive ? ' is-active' : ''}${isSpeaking ? ' is-speaking' : ''}${isFailed ? ' is-failed' : ''}`}
+                          style={pm?.color ? ({ '--member-accent': pm.color } as Record<string, string>) : undefined}
+                          onClick={() => setExpandedParallel(prev => ({ ...prev, [pgid]: prev[pgid] === g.msg.id ? null : g.msg.id }))}
+                        >
+                          <Avatar member={pm} id={g.msg.author} size={22} />
+                          <span className="room-parallel-pill-name">{name(g.msg)}</span>
+                          <span className="room-parallel-pill-dot" aria-hidden="true" />
+                          <span className="room-parallel-pill-status">{statusText}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedItem && (
+                    <div className="room-parallel-detail">
+                      {renderSingleMessage(selectedItem.msg, selectedItem.idx)}
+                    </div>
+                  )}
                 </div>
               );
               continue;
