@@ -34,7 +34,17 @@ async function copyImageToClipboard(url: string): Promise<boolean> {
   }
 }
 
-export function GeneratedImages({ images, allImages, invoke, onEdit, onAsk }: { images?: GeneratedImage[]; allImages?: GeneratedImage[]; invoke: Invoke; onEdit?: (image:GeneratedImage)=>void; onAsk?: (image:GeneratedImage)=>void }) {
+function imageBadgeLabel(image: GeneratedImage, captions?: Record<string, string>): string | undefined {
+  const cap = captions?.[image.id]?.trim();
+  if (cap) return cap;
+  const stem = image.name.replace(/\.[^.]+$/, '').trim();
+  if (!stem) return undefined;
+  if (/^(?:image|img|screenshot|media|generated)[-_]?\d*$/i.test(stem)) return undefined;
+  if (/^[0-9a-f-]{16,}$/i.test(stem)) return undefined;
+  return stem.replace(/[_-]+/g, ' ');
+}
+
+export function GeneratedImages({ images, allImages, captions, invoke, onEdit, onAsk }: { images?: GeneratedImage[]; allImages?: GeneratedImage[]; captions?: Record<string, string>; invoke: Invoke; onEdit?: (image:GeneratedImage)=>void; onAsk?: (image:GeneratedImage)=>void }) {
   const gallery = allImages?.length ? allImages : (images ?? []);
   const [previewIdx, setPreviewIdx] = useState<number | null>(null);
   const [saved, setSaved] = useState<string>();
@@ -79,17 +89,27 @@ export function GeneratedImages({ images, allImages, invoke, onEdit, onAsk }: { 
       ],
     });
   };
-  const cards = images.map(image => (
-    <div className="generated-image" key={image.id}>
-      <button type="button" className="generated-image-preview" aria-label="查看生成图片大图" onClick={()=>openPreview(image)} onContextMenu={e => openImageMenu(e, image)}><img src={attachmentUrl(image)} alt="生成的图片" loading="lazy" /></button>
-      <div className="generated-image-actions"><button type="button" className="link-button" onClick={()=>save(image)}><Download size={13}/>{saved===image.id?'已保存':'保存图片'}</button><button type="button" className="link-button" onClick={()=>void invoke('attachment.reveal',{id:image.id,name:image.name}).catch(()=>{})}><FolderOpen size={13}/>查看位置</button>{onEdit&&<button type="button" className="link-button" onClick={()=>onEdit(image)}><ImagePlus size={13}/>修改这张图</button>}</div>
-    </div>
-  ));
+  const cards = images.map(image => {
+    const label = imageBadgeLabel(image, captions);
+    return (
+      <div className="generated-image" key={image.id}>
+        <button type="button" className="generated-image-preview" aria-label={label ? `查看 ${label}` : '查看生成图片大图'} onClick={()=>openPreview(image)} onContextMenu={e => openImageMenu(e, image)}>
+          {label && <span className="generated-image-badge" title={label}>{label}</span>}
+          <img src={attachmentUrl(image)} alt={label ?? '生成的图片'} loading="lazy" />
+        </button>
+        <div className="generated-image-actions"><button type="button" className="link-button" onClick={()=>save(image)}><Download size={13}/>{saved===image.id?'已保存':'保存图片'}</button><button type="button" className="link-button" onClick={()=>void invoke('attachment.reveal',{id:image.id,name:image.name}).catch(()=>{})}><FolderOpen size={13}/>查看位置</button>{onEdit&&<button type="button" className="link-button" onClick={()=>onEdit(image)}><ImagePlus size={13}/>修改这张图</button>}</div>
+      </div>
+    );
+  });
+  const previewLabel = preview ? imageBadgeLabel(preview, captions) : undefined;
+  const modalTitle = previewLabel
+    ? (hasMultiple ? `${previewLabel}（${(previewIdx ?? 0) + 1} / ${gallery.length}）` : previewLabel)
+    : (hasMultiple ? `图片预览（${(previewIdx ?? 0) + 1} / ${gallery.length}）` : '图片预览');
   return <div className="generated-images" aria-label="生成的图片">
     {cards.length >= 3 ? <ImageCarousel slides={cards} /> : cards}
     {preview && previewIdx !== null && (
       <Modal
-        title={hasMultiple ? `图片预览（${previewIdx + 1} / ${gallery.length}）` : '图片预览'}
+        title={modalTitle}
         onClose={() => setPreviewIdx(null)}
         className="generated-image-modal"
       >
