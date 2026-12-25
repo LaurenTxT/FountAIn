@@ -6,6 +6,13 @@ import type { AgreedPoint, DiscussionReply, HandBallot, RoomDiscussion } from '.
 import { appendAgreedPoint, chooseHandSpeaker, detectDelegatedClose, discussionCommand, hasMeetingRemarks, isUserAgreement, nextDiscussionSpeaker, nextMainObjective, parseDiscussionReply, parseHandVote, pendingDiscussionQuestion, pendingOwnerQuestions, requiredDiscussionSpeaker, summarizeAgreedSnippet } from '../shared/discussion';
 import { DiscussionFormatError, streamDiscussionBody } from '../shared/discussion-format';
 
+function activeMentionBody(body: string): string {
+  return body
+    .split(/\r?\n/)
+    .filter(line => !/^\s*(?:[-*•]|\d+[.)、])\s*(?:回[复覆]?|选[择]?|若|如果)[「『"“【\s]/u.test(line))
+    .join('\n');
+}
+
 function salvagePlainDiscussionReply(raw: string, turn: string, revision: number, reason: string): DiscussionReply | undefined {
   const streamed = streamDiscussionBody(raw, turn, revision).trim();
   if (streamed) {
@@ -796,7 +803,7 @@ export class RoomDiscussionController {
         ? `当前项目目录：${files}（可按需读写文件和执行命令；要改动或验证时请先用工具做完，再把结果写进回复）。`
         : '本轮纯文字对话，不调用工具。';
       return `你是 ${member.name}，正在与用户 1 对 1 直接对话，请像在原生应用里一样自然、直接、充分地回答，不用套话或人为压缩篇幅。${titleHint}${workPriorityHint}${leaderHint}${restingHint}${mainObjectiveHint}${priorityQuestion}${toolHint}${notebookHint}
-只返回一个 JSON 对象：{"version":1,"turn":"${turn}","revision":${d.revision},"action":"speak","body":"你的完整自然回复"}（需用户确认决策时 action 可用 "ask_user"；如需请其他在场成员接棒，可在正文 @成员名）。
+只返回一个 JSON 对象：{"version":1,"turn":"${turn}","revision":${d.revision},"action":"speak","body":"你的完整自然回复"}（需用户确认决策时 action 可用 "ask_user"；仅在需要其他在场成员立刻接棒时才在正文写 @成员名，给用户列选项或等拍板时写纯名字不要加 @）。
 FOUNTAIN_CONTEXT
 ${JSON.stringify(context)}`;
     }
@@ -842,7 +849,7 @@ ${JSON.stringify(context)}`;
       ...(files && userAskedBranches ? ['spawnBranches', 'startFanout'] : []),
     ].join(',');
 
-    return `你是 ${member.name}，正在多人${chat ? '聊天' : '会议'}中与用户和在场成员自然对话。请直接针对用户需求或前文观点给出真实判断、执行结果或具体补充，不用客套或人为压缩篇幅；如需请其他成员接棒，直接在正文 @成员名 即可。${titleHint}${workPriorityHint}${leaderHint}${restingHint}${mainObjectiveHint}${priorityQuestion}${delegatedRule}${toolHint}${notebookHint}${materialHint}${kickoffHint}${branchHint}
+    return `你是 ${member.name}，正在多人${chat ? '聊天' : '会议'}中与用户和在场成员自然对话。请直接针对用户需求或前文观点给出真实判断、执行结果或具体补充，不用客套或人为压缩篇幅；仅在需要其他成员立刻接棒时才在正文写 @成员名，给用户列选项、提方案或等拍板时写纯名字不要加 @，避免误唤醒。${titleHint}${workPriorityHint}${leaderHint}${restingHint}${mainObjectiveHint}${priorityQuestion}${delegatedRule}${toolHint}${notebookHint}${materialHint}${kickoffHint}${branchHint}
 只返回一个 JSON 对象（字段：${allowedFields}），原样带回 version:1、turn、revision，正文放 body。${chat ? 'action 用 speak（没话可说用 pass，只贴表情用 react，body 为空）。' : 'action 用 speak（必须等待用户拍板时用 ask_user），不 pass 或空回复。'}
 FOUNTAIN_CONTEXT
 ${JSON.stringify(context)}`;
@@ -1262,7 +1269,7 @@ ${JSON.stringify(payload)}`;
         if (reply.next && !d.meetingRound?.mentionedOnly) d.handoff = reply.next;
         if (substantive && !reply.unverifiedVote && !priorityTarget) {
           const replied = reply.replyTo ? this.store.get<RoomMessage>('room_messages',reply.replyTo) : undefined;
-          const mentionedIds = roomMentions(body,this.store.members()).ids;
+          const mentionedIds = roomMentions(activeMentionBody(body),this.store.members()).ids;
           d.relevant = [...new Set([...mentionedIds, ...(replied && d.members.includes(replied.author) ? [replied.author] : [])])];
           // In meeting mode, explicit @mentions always hand off to the named member (even in mentionedOnly rounds),
           // while implicit `next` handoffs are only honored when the user didn't restrict the round to specific members.
@@ -1582,7 +1589,7 @@ ${JSON.stringify(payload)}`;
     const teamMembers = this.store.members();
     const handoffTargets: string[] = [];
     for (const r of finishedReplies) {
-      const mentionedIds = roomMentions(r.body, teamMembers).ids;
+      const mentionedIds = roomMentions(activeMentionBody(r.body), teamMembers).ids;
       for (const tid of [...mentionedIds, ...(r.next ? [r.next] : [])]) {
         if (
           tid &&
