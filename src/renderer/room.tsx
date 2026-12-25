@@ -1364,14 +1364,14 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           return message.generatedImages?.find(img => img.name.toLowerCase() === base || cleanTarget.toLowerCase().endsWith('/' + img.name.toLowerCase()));
         };
         if (text && message.generatedImages?.length) {
-          const imgRe = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
+          const imgRe = /!?\[([^\]]*)\]\(([^)\s]+)\)/g;
           let im: RegExpExecArray | null;
           while ((im = imgRe.exec(text))) {
             const found = matchGeneratedImage(im[2]);
             if (found) {
               inlineImageIds.add(found.id);
               const cap = im[1].trim();
-              if (cap) imageCaptions[found.id] = cap;
+              if (cap && !imageCaptions[found.id]) imageCaptions[found.id] = cap;
             }
           }
         }
@@ -1383,8 +1383,15 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           : undefined;
         const renderInlineImageGroup = message.generatedImages?.length
           ? (targets: string[], key: string) => {
-              const matched = targets.map(matchGeneratedImage).filter((img): img is NonNullable<RoomMessage['generatedImages']>[number] => Boolean(img));
-              if (matched.length !== targets.length) return null;
+              const seenIds = new Set<string>();
+              const matched = targets
+                .map(matchGeneratedImage)
+                .filter((img): img is NonNullable<RoomMessage['generatedImages']>[number] => {
+                  if (!img || seenIds.has(img.id)) return false;
+                  seenIds.add(img.id);
+                  return true;
+                });
+              if (!matched.length) return null;
               return <GeneratedImages key={key} images={matched} allImages={message.generatedImages} captions={imageCaptions} invoke={invoke} onEdit={editGeneratedImage} onAsk={askGeneratedImage} />;
             }
           : undefined;

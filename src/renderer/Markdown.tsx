@@ -569,6 +569,16 @@ export function Markdown({ text, className = '', onDocument, renderImage, render
       case 'code': rendered.push(<CodeBlock key={key} lang={block.lang} text={block.text} />); break;
       case 'heading': rendered.push(createElement(`h${Math.min(6, block.level + 2)}`, { key }, ...renderInline(block.text, key))); break;
       case 'list': {
+        const listImageTargets: string[] = [];
+        const collectListImages = (listBlock: ListBlock) => {
+          for (const item of listBlock.items) {
+            const re = /!?\[[^\]]*\]\(([^)\s]+\.(?:png|jpe?g|webp|gif)(?:[?#][^)\s]*)?)\)/gi;
+            let m: RegExpExecArray | null;
+            while ((m = re.exec(item.text))) listImageTargets.push(m[1]);
+            if (item.children) for (const child of item.children) collectListImages(child);
+          }
+        };
+        if (renderImageGroup) collectListImages(block);
         const renderList = (listBlock: ListBlock, listKey: string): ReactNode =>
           createElement(
             listBlock.ordered ? 'ol' : 'ul',
@@ -581,6 +591,10 @@ export function Markdown({ text, className = '', onDocument, renderImage, render
             )),
           );
         rendered.push(renderList(block, key));
+        if (renderImageGroup && listImageTargets.length) {
+          const groupNode = renderImageGroup(listImageTargets, `${key}-imgs`);
+          if (groupNode) rendered.push(groupNode);
+        }
         break;
       }
       case 'quote': rendered.push(<blockquote key={key}>{renderInline(block.text, key)}</blockquote>); break;
