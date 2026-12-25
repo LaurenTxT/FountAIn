@@ -1312,7 +1312,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         <div className="room-suggestions">{SUGGESTIONS.map(text => <button type="button" key={text} disabled={busy || state.active} onClick={() => { if (text.startsWith('开个会')) { setMode('meeting'); setDraft(text.replace(/^开个会：/, '')); textarea.current?.focus(); } else void send(text); }}>{text}</button>)}</div>
       </div>}
       {(() => {
-        const renderSingleMessage = (message: RoomMessage, index: number) => <Fragment key={message.id}>{index === dividerIndex && <div className="room-new-divider" role="separator"><span>以下是新消息</span></div>}{(() => {
+        const renderSingleMessage = (message: RoomMessage, index: number, hideWorkspaceDiff = false) => <Fragment key={message.id}>{index === dividerIndex && <div className="room-new-divider" role="separator"><span>以下是新消息</span></div>}{(() => {
         if (message.contextOnly) return null;
         if (message.system || message.author === 'system') {
           if (message.link) return <RoomNote key={message.id} message={message} snapshot={snapshot} invoke={invoke} archived={archived} onOpen={(projectId, sessionId) => onOpenSession?.(projectId, sessionId)} />;
@@ -1550,7 +1550,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             {message.imageGeneration&&message.status==='speaking'&&!message.generatedImages?.length&&<small className="room-reply-note">正在生成图片，可以随时停止。</small>}
             <GeneratedImages images={message.generatedImages?.filter(img => !inlineImageIds.has(img.id))} allImages={message.generatedImages} captions={imageCaptions} invoke={invoke} onEdit={editGeneratedImage} onAsk={askGeneratedImage}/>
             {message.status === 'failed' && message.error && text && <small className="room-error">{message.error}</small>}
-            {message.status !== 'speaking' && (() => {
+            {!hideWorkspaceDiff && message.status !== 'speaking' && (() => {
               const gitFiles = msgGitChanges.get(message.id);
               let files: { target: string; detail?: string; added: number; deleted: number; created?: boolean }[] = [];
               if (gitFiles && gitFiles.length > 0) {
@@ -1707,9 +1707,66 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                       );
                     })}
                   </div>
+                  {(() => {
+                    if (!group.some(g => g.msg.status !== 'speaking')) return null;
+                    const merged = new Map<string, { target: string; detail?: string; added: number; deleted: number; created?: boolean }>();
+                    for (const g of group) {
+                      const list = msgGitChanges.get(g.msg.id) ?? [];
+                      for (const f of list) {
+                        const key = (f.detail || f.target).replace(/\\/g, '/');
+                        const prev = merged.get(key);
+                        if (prev) {
+                          prev.added = Math.max(prev.added, f.added);
+                          prev.deleted = Math.max(prev.deleted, f.deleted);
+                          prev.created = Boolean(prev.created || f.created);
+                        } else {
+                          merged.set(key, { ...f });
+                        }
+                      }
+                    }
+                    const groupFiles = [...merged.values()];
+                    if (!groupFiles.length) return null;
+                    const totalAdd = groupFiles.reduce((s, f) => s + f.added, 0);
+                    const totalDel = groupFiles.reduce((s, f) => s + f.deleted, 0);
+                    const hasLineCounts = totalAdd > 0 || totalDel > 0;
+                    const createdCount = groupFiles.filter(f => f.created).length;
+                    const changedCount = groupFiles.length - createdCount;
+                    const label = createdCount === groupFiles.length
+                      ? `${createdCount} ${createdCount === 1 ? 'file' : 'files'} created`
+                      : createdCount === 0
+                        ? `${changedCount} ${changedCount === 1 ? 'file' : 'files'} changed`
+                        : `${createdCount} created, ${changedCount} changed`;
+                    return (
+                      <details className="ag-msg-changes room-parallel-changes">
+                        <summary className="ag-msg-changes-bar">
+                          <span className="ag-msg-changes-left">
+                            <span>本批共同改动 · {label}</span>
+                            {hasLineCounts && <em className="add">+{totalAdd}</em>}
+                            {hasLineCounts && <em className="del">-{totalDel}</em>}
+                            <span className="ag-msg-changes-chev" aria-hidden="true">›</span>
+                          </span>
+                          <button type="button" className="ag-msg-review-btn" onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); window.dispatchEvent(new CustomEvent('fountain:cmd', { detail: 'open-code' })); }}>Review</button>
+                        </summary>
+                        <div className="ag-msg-changes-list">
+                          {groupFiles.map(f => {
+                            const pathTarget = f.detail || f.target;
+                            const inner = <>
+                              <span className="ag-msg-changes-file" title={pathTarget}>{f.target}</span>
+                              {(f.added > 0 || f.deleted > 0) && (<span className="ag-trace-diff"><em className="add">+{f.added}</em><em className="del">-{f.deleted}</em></span>)}
+                            </>;
+                            return onDocument ? (
+                              <button key={pathTarget} type="button" className="ag-msg-changes-row is-clickable" title={`查看 ${pathTarget}`} onClick={() => onDocument(pathTarget)}>{inner}</button>
+                            ) : (
+                              <div key={pathTarget} className="ag-msg-changes-row">{inner}</div>
+                            );
+                          })}
+                        </div>
+                      </details>
+                    );
+                  })()}
                   {selectedItem && (
                     <div className="room-parallel-detail">
-                      {renderSingleMessage(selectedItem.msg, selectedItem.idx)}
+                      {renderSingleMessage(selectedItem.msg, selectedItem.idx, true)}
                     </div>
                   )}
                 </div>

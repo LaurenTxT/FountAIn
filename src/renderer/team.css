@@ -2326,6 +2326,10 @@ button.md-image-chip:hover {
   justify-content: center;
   gap: 10px;
 }
+.room-parallel-changes {
+  width: min(680px, 100%);
+  margin: 0 auto;
+}
 .room-parallel-pill {
   display: inline-flex;
   align-items: center;
