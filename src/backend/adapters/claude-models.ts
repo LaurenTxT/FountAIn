@@ -6,7 +6,7 @@ import { stopOwned } from '../process-supervisor';
 export function claudeModelOptions(models: unknown): ModelOption[] {
   if (!Array.isArray(models)) return [];
   return models.filter(item => typeof item?.value === 'string').map(item => ({
-    id: item.value, label: typeof item.displayName === 'string' ? item.displayName : item.value,
+    id: item.value, label: typeof item.displayName === 'string' ? (typeof item.resolvedModel === 'string' && !/\d/.test(item.displayName) ? `${item.displayName} · ${item.resolvedModel}` : item.displayName) : item.value,
     description: [item.description, item.resolvedModel].filter(value => typeof value === 'string').join(' · '),
     efforts: item.supportsEffort === true && Array.isArray(item.supportedEffortLevels) ? item.supportedEffortLevels.filter((value: unknown) => typeof value === 'string') : [],
     effortSource: item.supportsEffort === true && Array.isArray(item.supportedEffortLevels) ? 'reported' : item.supportsEffort === false ? 'unsupported' : 'unreported',
