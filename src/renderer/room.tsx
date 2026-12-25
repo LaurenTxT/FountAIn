@@ -668,6 +668,12 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     return new Map();
   });
   const gitBeforeRef = useRef<Map<string, Map<string, { added: number; deleted: number; mtimeMs?: number; size?: number; lines?: number }> | 'loading'>>(new Map());
+  const lastUserNotebookSaveRef = useRef(0);
+  useEffect(() => {
+    const mark = () => { lastUserNotebookSaveRef.current = Date.now(); };
+    window.addEventListener('fountain:notebook-saved', mark);
+    return () => window.removeEventListener('fountain:notebook-saved', mark);
+  }, []);
   const gitProjectId = roomId.startsWith('project:') ? roomId.slice(8) : undefined;
   useEffect(() => {
     if (!gitProjectId) return;
@@ -738,7 +744,10 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                   }
                 }
               }
-              if (changed.length > 0 && changed.length <= 120) next.set(id, changed);
+              const recentUserNotebook = Date.now() - lastUserNotebookSaveRef.current < 90_000;
+              const aiEditedNotebook = (runTraces.get(id) ?? []).some(s => s.kind === 'edit' && /NOTEBOOK\.md$/i.test(s.detail || s.target));
+              const filtered = recentUserNotebook && !aiEditedNotebook ? changed.filter(c => !/NOTEBOOK\.md$/i.test(c.detail || c.target)) : changed;
+              if (filtered.length > 0 && filtered.length <= 120) next.set(id, filtered);
             }
             try {
               const entries = [...next.entries()].slice(-200);

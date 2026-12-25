@@ -137,6 +137,7 @@ export function ProjectNotebook({
         content: nextText,
       });
       dirtyRef.current = false;
+      window.dispatchEvent(new Event('fountain:notebook-saved'));
       if (res?.relativePath) setRelativePath(res.relativePath);
       setSavedAt(res?.updatedAt ?? Date.now());
     } finally {
