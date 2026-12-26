@@ -2533,3 +2533,13 @@ button.md-image-chip:hover {
   flex: none !important;
   overflow: visible !important;
 }
+
+/* LaTeX \boxed{...} / \fbox{...} */
+.md-math-boxed {
+  display: inline-block;
+  padding: 1px 6px;
+  margin: 0 2px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  line-height: 1.3;
+}

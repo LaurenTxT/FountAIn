@@ -248,7 +248,7 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
     .replace(/\*\*([^*\n]+?)\*\*/g, '\\textbf{$1}')
     .replace(/\\(overline|underline|tilde|widetilde|hat|widehat|bar|vec|dot|ddot|breve|check|acute|grave)(?![a-zA-Z])\s*(\\[a-zA-Z]+|[^\s{}\\])/g, '\\$1{$2}')
     .replace(/\\(?:text|mathrm|operatorname|mathbf|mathit|mathsf|mathtt|mathcal|mathbb)\{([^{}]*)\}/g, '$1')
-    .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)')
+    .replace(/\\(?:d|t)?frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)')
     .replace(/\\([a-zA-Z]+)/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
     .replace(/\\([{}_^%$&#])/g, (_, literal: string) => LATEX_LITERAL_ESCAPES[literal] ?? literal)
     .replace(/\\[,;:! ]/g, ' ');
@@ -290,6 +290,16 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
           {!over && <>{mark}{annotation}</>}
         </span>);
         i = label?.end ?? body.end; continue;
+      }
+    }
+    const boxed = s.slice(i).match(/^\\(?:boxed|fbox)\s*(?=\{)/);
+    if (boxed) {
+      const argument = mathArgument(s, i + boxed[0].length);
+      if (argument) {
+        flush();
+        const id = `${keyPrefix}-box-${k++}`;
+        out.push(<span key={id} className="md-math-boxed">{renderLatexNodes(argument.content, id)}</span>);
+        i = argument.end; continue;
       }
     }
     const decoration = s.slice(i).match(/^\\(overline|underline|dot|tilde|widetilde|hat|widehat|bar|vec|ddot|breve|check|acute|grave)\s*\{/);
@@ -583,8 +593,8 @@ export function plainText(text: string) {
     .replace(/<br\s*\/?>/gi, ' ')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}/g, '$1/$2')
-    .replace(/\\(?:text|mathrm|mathbf|textbf|textit|emph|operatorname)\{([^{}]+)\}/g, '$1')
+    .replace(/\\(?:d|t)?frac\{([^{}]+)\}\{([^{}]+)\}/g, '$1/$2')
+    .replace(/\\(?:text|mathrm|mathbf|textbf|textit|emph|operatorname|boxed|fbox)\{([^{}]+)\}/g, '$1')
     .replace(/\\([{}])/g, '$1')
     .replace(/(?<![\w:\\/])\\([A-Za-z]+)\b/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
     .replace(/[*_`~>#|$]+/g, '')
