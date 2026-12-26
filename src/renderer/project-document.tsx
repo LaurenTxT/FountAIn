@@ -298,7 +298,7 @@ function DocInlineImage({ projectId, docPath, target, label, invoke }: { project
   if (!src) return <span className="md-image-chip" title={target}>🖼️ {label}…</span>;
   return (
     <figure className="doc-inline-figure" style={{ margin: '10px 0', textAlign: 'center' }}>
-      <img src={src} alt={label} style={{ maxWidth: '100%', maxHeight: 520, borderRadius: 10, border: '1px solid var(--line)' }} />
+      <img src={src} alt={label} style={{ display: 'block', margin: '0 auto', maxWidth: '100%', maxHeight: 520, borderRadius: 10, border: '1px solid var(--line)' }} />
       {label && <figcaption style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4 }}>{label}</figcaption>}
     </figure>
   );
