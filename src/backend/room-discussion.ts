@@ -5,6 +5,7 @@ import type { Attachment, MemberProfile, RoomMessage, RoomState,Run,Session } fr
 import type { AgreedPoint, DiscussionReply, HandBallot, RoomDiscussion } from '../shared/discussion';
 import { appendAgreedPoint, chooseHandSpeaker, detectDelegatedClose, discussionCommand, hasMeetingRemarks, isUserAgreement, nextDiscussionSpeaker, nextMainObjective, parseDiscussionReply, parseHandVote, pendingDiscussionQuestion, pendingOwnerQuestions, requiredDiscussionSpeaker, summarizeAgreedSnippet } from '../shared/discussion';
 import { DiscussionFormatError, streamDiscussionBody } from '../shared/discussion-format';
+import { parseCompatibleJson } from '../shared/flow-format';
 
 function activeMentionBody(body: string): string {
   return body
@@ -20,20 +21,27 @@ function salvagePlainDiscussionReply(raw: string, turn: string, revision: number
   }
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
-  // If the model returned a JSON-like envelope with a missing/mismatched version/turn/revision
-  // or minor syntax quirk, extract its "body" string directly instead of discarding a 50s reply and retrying.
-  if (trimmed.startsWith('{') || /^```(?:json)?\s*\{/i.test(trimmed)) {
+  // If the output contains a JSON discussion envelope anywhere (even after a prose preface or truncated earlier JSON),
+  // extract the LAST complete "body" value using parseCompatibleJson / regex so we never leak raw JSON or retry unnecessarily.
+  const hasEnvelope = trimmed.startsWith('{') || /^```(?:json)?\s*\{/i.test(trimmed) || /"body"\s*:\s*"/.test(trimmed);
+  if (hasEnvelope) {
     const unwrapped = trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-    try {
-      const parsed = JSON.parse(unwrapped);
-      if (parsed && typeof parsed === 'object' && typeof parsed.body === 'string' && parsed.body.trim()) {
-        return { version: 1, turn, revision, action: 'speak', body: parsed.body.trim(), formatWarnings: [`已直接采用正文（${reason}）`] };
-      }
-    } catch {}
-    const bodyMatch = unwrapped.match(/"body"\s*:\s*"((?:\\[\s\S]|[^"\\])+)"/);
-    if (bodyMatch?.[1]) {
-      const decoded = bodyMatch[1]
+    const lastIdx = Math.max(unwrapped.lastIndexOf('{"version":'), unwrapped.lastIndexOf('{ "version":'), unwrapped.lastIndexOf('{'));
+    for (const candidate of [lastIdx > 0 ? unwrapped.slice(lastIdx) : '', unwrapped]) {
+      if (!candidate) continue;
+      try {
+        const parsed = parseCompatibleJson(candidate) as Record<string, unknown> | null;
+        if (parsed && typeof parsed === 'object' && typeof parsed.body === 'string' && parsed.body.trim()) {
+          return { version: 1, turn, revision, action: 'speak', body: parsed.body.trim(), formatWarnings: [`已直接采用正文（${reason}）`] };
+        }
+      } catch {}
+    }
+    const matches = [...unwrapped.matchAll(/"body"\s*:\s*"((?:\\[\s\S]|[^"\\])+)"/g)];
+    const lastBody = matches.at(-1)?.[1];
+    if (lastBody) {
+      const decoded = lastBody
         .replace(/\\n/g, '\n')
+        .replace(/\\r/g, '')
         .replace(/\\t/g, '\t')
         .replace(/\\"/g, '"')
         .replace(/\\\\/g, '\\')
