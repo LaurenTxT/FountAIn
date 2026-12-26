@@ -135,7 +135,7 @@ function DocumentEditor({ doc, projectId, invoke, dispatch, save, reload }: { do
         onKeyDown={event => {
           if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); save(doc.id); }
           else if (event.key === 'Tab') { event.preventDefault(); const element = event.currentTarget, start = element.selectionStart, end = element.selectionEnd; dispatch({ type: 'draft', id: doc.id, draft: doc.draft.slice(0, start) + '  ' + doc.draft.slice(end) }); requestAnimationFrame(() => { if (element.isConnected) element.selectionStart = element.selectionEnd = start + 2; }); }
-        }} /> : doc.draft.length > 0 && preview.document.language !== 'markdown' ? <LineNumberedCode label={`查看 ${fileName(doc.target)}`} value={doc.draft} /> : <div className="doc-file-preview">{doc.draft.length === 0 ? <p role="status">这是一个空文件。</p> : <Markdown text={doc.draft} />}</div>}
+        }} /> : doc.draft.length > 0 && preview.document.language !== 'markdown' ? <LineNumberedCode label={`查看 ${fileName(doc.target)}`} value={doc.draft} /> : <div className="doc-file-preview">{doc.draft.length === 0 ? <p role="status">这是一个空文件。</p> : <Markdown text={doc.draft} renderImage={(target, label, key) => <DocInlineImage key={key} projectId={projectId} docPath={preview.relativePath || doc.target} target={target} label={label} invoke={invoke} />} />}</div>}
     </> : preview?.directory ? <DirectoryListing projectId={projectId} dir={preview.relativePath.replaceAll('\\', '/')} invoke={invoke} onOpen={target => dispatch({ type: 'open', targets: [target] })} /> : preview && <p className="doc-explorer-note">{preview.previewError ?? (preview.openable ? '可用系统应用查看此文件。' : '此格式暂不支持内嵌预览，可打开文件位置查看。')}</p>}
   </div>;
 }
@@ -245,4 +245,52 @@ function DocumentWorkspace({ selection, invoke, onClose }: { selection: Document
     {terminalError && <p className="doc-file-error" role="alert">{terminalError}</p>}
     <footer className="doc-workspace-footer"><button className="button small quiet" disabled={terminalBusy || !activePreview} title={`在底部终端打开：${currentDirectory}`} onClick={() => void openTerminal()}>{terminalBusy ? <LoaderCircle size={13} className="spin" /> : <Terminal size={13} />}在终端打开当前目录</button></footer>
   </aside>;
+}
+
+function resolveDocImageTarget(docPath: string, target: string): string {
+  const clean = target.replace(/^<|>$/g, '').trim();
+  if (!clean || /^https?:|^data:/i.test(clean) || /^[A-Za-z]:[\\/]/.test(clean) || clean.startsWith('/')) return clean;
+  const dir = docPath.replaceAll('\\', '/').replace(/\/[^/]*$/, '');
+  if (!dir || dir === docPath.replaceAll('\\', '/')) return clean;
+  const parts = `${dir}/${clean.replaceAll('\\', '/')}`.split('/');
+  const stack: string[] = [];
+  for (const part of parts) {
+    if (!part || part === '.') continue;
+    if (part === '..') { if (stack.length) stack.pop(); continue; }
+    stack.push(part);
+  }
+  return stack.join('/');
+}
+
+function DocInlineImage({ projectId, docPath, target, label, invoke }: { projectId: string; docPath: string; target: string; label: string; invoke: Invoke }) {
+  const [src, setSrc] = useState<string | null>(() => (/^https?:|^data:/i.test(target) ? target : null));
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (/^https?:|^data:/i.test(target)) { setSrc(target); return; }
+    let cancelled = false;
+    const resolved = resolveDocImageTarget(docPath, target);
+    const tryRead = (pathToTry: string) =>
+      invoke<{ embedded?: { kind?: string; mime?: string; base64?: string }; kind?: string; mime?: string; base64?: string }>('project.document.read', { projectId, target: pathToTry });
+    void tryRead(resolved)
+      .catch(() => (resolved !== target ? tryRead(target) : Promise.reject(new Error('not found'))))
+      .then(res => {
+        if (cancelled) return;
+        const emb = res?.embedded ?? (res?.kind === 'image' ? res : undefined);
+        if (emb?.kind === 'image' && emb.base64) {
+          setSrc(`data:${emb.mime || 'image/png'};base64,${emb.base64}`);
+        } else {
+          setFailed(true);
+        }
+      })
+      .catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [projectId, docPath, target, invoke]);
+  if (failed) return <span className="md-image-chip" title={target}>🖼️ {label}</span>;
+  if (!src) return <span className="md-image-chip" title={target}>🖼️ {label}…</span>;
+  return (
+    <figure className="doc-inline-figure" style={{ margin: '10px 0', textAlign: 'center' }}>
+      <img src={src} alt={label} style={{ maxWidth: '100%', maxHeight: 520, borderRadius: 10, border: '1px solid var(--line)' }} />
+      {label && <figcaption style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4 }}>{label}</figcaption>}
+    </figure>
+  );
 }
