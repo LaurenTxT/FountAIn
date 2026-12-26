@@ -510,7 +510,8 @@ const BARE_UNICODE_MATH = new RegExp(
   `(?:(?:${MATH_ATOM})+(?:\\s+(?:${MATH_ATOM})+)*\\s*)?${MATH_GLYPH}(?:(?:${MATH_ATOM})*(?:\\s+(?:${MATH_ATOM})+)*)?`,
   'g',
 );
-const ASCII_TERM = `(?:\\([A-Za-z0-9_*+'·\\-−]+\\)\\*?|[A-Za-z0-9](?:[0-9_*'′]|\\([A-Za-z0-9_,+\\-−]+\\)|\\[[A-Za-z0-9_,+\\-−]+\\])*)`;
+const ASCII_FACTOR = `(?:\\([A-Za-z0-9_*+'·\\-−]+\\)\\*?|[A-Za-z0-9](?:[0-9_*'′]|\\([A-Za-z0-9_,+\\-−]+\\)|\\[[A-Za-z0-9_,+\\-−]+\\])*)`;
+const ASCII_TERM = `(?:${ASCII_FACTOR})+`;
 const BARE_ASCII_EQ = new RegExp(
   `(?<![A-Za-z0-9_/:.?&\\-])(?:\\([A-Za-z0-9_*+'·]+\\)\\*?|[A-Za-z](?:[0-9_*'′]|\\([A-Za-z0-9_,+\\-−]+\\)|\\[[A-Za-z0-9_,+\\-−]+\\])*)\\s*=\\s*(?:\\{[A-Za-z0-9_,*+'\\-−]+\\}|${ASCII_TERM}(?:\\s*[+\\-−]\\s*(?:${ASCII_TERM}|\\.\\.\\.|…|⋯))*)(?![A-Za-z0-9_])`,
   'g',
@@ -530,7 +531,7 @@ function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
     let start = m.index;
     let end = re.lastIndex;
     // Trim leading/trailing stray punctuation, whitespace, trailing prose arrows, or unbalanced brackets
-    while (raw.length > 1 && /^[\s.,;:()\-−]/.test(raw) && !/^\([A-Za-z0-9_*+'·]+\)/.test(raw)) {
+    while (raw.length > 1 && /^[\s.,;:()\-−]/.test(raw) && !/^\([A-Za-z0-9_*+'·]+\)/.test(raw) && !/^[\-−](?:∞|[0-9A-Za-z])/.test(raw)) {
       raw = raw.slice(1);
       start++;
     }
