@@ -2795,75 +2795,48 @@ button.md-image-chip:hover {
 .portrait.seasonal-portrait img, .avatar-face img.seasonal-avatar, .teammate-card-art.seasonal-card-art { mix-blend-mode: normal; }
 .portrait.seasonal-portrait:not(.adjusted):not(.mini) img { object-fit: contain; object-position: center; }
 
-/* ───────────── Scheme A: Wide Dual-Rail Dock + Collapsible Project Tree ───────────── */
-.app-shell.dual-rail-open {
-  grid-template-columns: 420px minmax(0, 1fr) !important;
+/* ───────────── Modern Wide Sidebar (296px, Projects Top + AI Team & User Bottom) ───────────── */
+.app-shell.modern-sidebar-shell {
+  grid-template-columns: 296px minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
 }
-.app-shell.dock-only {
-  grid-template-columns: 188px minmax(0, 1fr) !important;
+.app-shell.modern-sidebar-shell .attention-panel {
+  left: 304px;
 }
-.app-shell.dual-rail-open .attention-panel {
-  left: 428px;
+body:not(.is-fullscreen) .app-shell.modern-sidebar-shell .studio-welcome > .room-backdrop {
+  inset: 30px 0 0 296px;
 }
-.app-shell.dock-only .attention-panel {
-  left: 196px;
-}
-body:not(.is-fullscreen) .app-shell.dual-rail-open .studio-welcome > .room-backdrop {
-  inset: 30px 0 0 420px;
-}
-body.is-fullscreen .app-shell.dual-rail-open .studio-welcome > .room-backdrop {
-  inset: 0 0 0 420px;
-}
-body:not(.is-fullscreen) .app-shell.dock-only .studio-welcome > .room-backdrop {
-  inset: 30px 0 0 188px;
-}
-body.is-fullscreen .app-shell.dock-only .studio-welcome > .room-backdrop {
-  inset: 0 0 0 188px;
+body.is-fullscreen .app-shell.modern-sidebar-shell .studio-welcome > .room-backdrop {
+  inset: 0 0 0 296px;
 }
 
-.sidebar.dual-rail {
+.sidebar.modern-sidebar {
   display: flex !important;
-  flex-direction: row !important;
+  flex-direction: column !important;
   height: 100% !important;
   min-height: 0 !important;
-  padding: 0 !important;
-  gap: 0 !important;
+  padding: 10px 10px 8px !important;
+  gap: 8px !important;
   overflow: hidden !important;
 }
-
-/* Left Main Rail (188px: Brand + Root Spaces top, AI Team + User bottom) */
-.dock-rail {
-  width: 188px;
-  height: 100%;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  padding: 10px 8px 8px;
-  gap: 4px;
-  background: color-mix(in srgb, var(--surface-2) 86%, var(--bg));
-  border-right: 1px solid var(--line);
-  overflow: hidden;
-  z-index: 3;
-}
-.dock-top-row {
+.modern-sidebar-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  padding: 0 2px 6px;
+  gap: 6px;
+  padding: 2px 4px 6px;
   border-bottom: 1px solid var(--line);
   flex: none;
 }
 .dock-top-actions {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
 }
 .dock-mini-btn {
   position: relative;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
@@ -2883,62 +2856,10 @@ body.is-fullscreen .app-shell.dock-only .studio-welcome > .room-backdrop {
   border-color: color-mix(in srgb, var(--accent) 34%, transparent);
   color: var(--accent);
 }
-.dock-section-label {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--ink-3);
-  padding: 6px 6px 2px;
-  flex: none;
-}
-.dock-rooms {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  overflow-y: auto;
-  scrollbar-width: none;
-  min-height: 0;
-  flex: 0 1 auto;
-}
-.dock-rooms::-webkit-scrollbar { display: none; }
-.dock-space-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 8px;
-  border-radius: 9px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ink-2);
-  font-size: 12.5px;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-.dock-space-item:hover {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  color: var(--ink);
-}
-.dock-space-item.active {
-  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
-  color: var(--accent);
-  font-weight: 650;
-}
-.dock-space-icon { flex: none; opacity: 0.78; }
-.dock-space-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .dock-dot {
   position: absolute;
-  top: -2px;
-  right: -2px;
+  top: -1px;
+  right: -1px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -2948,107 +2869,60 @@ body.is-fullscreen .app-shell.dock-only .studio-welcome > .room-backdrop {
 .dock-dot.unread { background: #10b981; }
 .dock-dot.error { background: #ef4444; }
 
-.dock-spacer { flex: 1; min-height: 8px; }
-
-/* Bottom AI Members (horizontal expanded rows) + User Footer */
-.dock-members {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: none;
-}
-.dock-member-row .roster-row {
-  padding: 5px 6px;
-  gap: 8px;
-}
-.dock-member-row .roster-name strong {
-  font-size: 12.5px;
-}
-.dock-member-row .roster-text small {
-  font-size: 10.5px;
-}
-.dock-qq-row {
-  width: 100%;
-  padding: 5px 6px !important;
-  gap: 8px !important;
-}
-.dock-user-slot {
-  flex: none;
-  margin-top: 4px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-}
-
-/* Second Column: Collapsible Project Tree Drawer (232px) */
-.drawer-rail {
-  width: 232px;
-  height: 100%;
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 10px 8px 8px;
-  gap: 8px;
-  background: var(--surface);
-  overflow: hidden;
-}
-.drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 2px 4px 4px;
-  flex: none;
-}
-.drawer-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.drawer-head-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
 .drawer-utility-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 6px;
+  padding: 4px 10px;
   border-radius: 10px;
   background: var(--surface-2);
   border: 1px solid var(--line);
   flex: none;
 }
-.drawer-rail .sidebar-scroll {
-  flex: 1;
+.sidebar.modern-sidebar > .sidebar-scroll {
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 2px;
+  padding: 0 2px 6px 2px !important;
 }
-.drawer-rail .sidebar-section-label {
-  display: none;
+.modern-sidebar-bottom {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.dock-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  padding: 0 6px;
+}
+.dock-members {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dock-member-row .roster-row {
+  padding: 5px 6px;
+  gap: 9px;
+}
+.dock-qq-row {
+  width: 100%;
+  padding: 5px 6px !important;
+  gap: 9px !important;
 }
 .drawer-footer {
-  flex: none;
-  padding-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.dock-user-slot {
+  padding-top: 4px;
   border-top: 1px solid var(--line);
 }
 
-/* Light Mode Polish for Wide Dual-Rail Dock */
-:root[data-theme="light"] .dock-rail {
-  background: #f1f5fb;
-  border-right-color: rgba(15, 23, 42, 0.08);
-}
-:root[data-theme="light"] .dock-space-item.active {
-  background: #ffffff;
-  border-color: rgba(59, 110, 245, 0.28);
-  color: #2563eb;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-}
-:root[data-theme="light"] .drawer-rail {
-  background: #f8fafd;
-}
 :root[data-theme="light"] .drawer-utility-bar {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.08);

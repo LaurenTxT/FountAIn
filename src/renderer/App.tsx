@@ -472,182 +472,54 @@ export default function App() {
   async function prepareMemberStop(memberId:string){setMemberStopError('');try{setMemberStop(await invoke('member.stop.preview',{memberId}));}catch(e){notify(errorText(e));}}
   async function confirmMemberStop(){if(!memberStop)return;setMemberStopping(true);setMemberStopError('');try{const r=await invoke<{remaining:unknown[]}>('member.stop',{memberId:memberStop.memberId,token:memberStop.token,confirm:true});if(r.remaining.length)setMemberStopError('停止要求已发送，仍有运行正在核对退出。请等待并查看实际记录。');else setMemberStop(undefined);}catch(e){setMemberStopError(errorText(e));try{setMemberStop(await invoke('member.stop.preview',{memberId:memberStop.memberId}));}catch{}}finally{setMemberStopping(false);}}
   const [memberCard, setMemberCard] = useState<MemberCardTarget | null>(null);
-  const [drawerCollapsed, setDrawerCollapsed] = useState(false);
   const closeMemberCard = useCallback(() => setMemberCard(null), []);
   const openMemberCard = (memberId: string, anchor: Element) => setMemberCard(current => current?.memberId === memberId ? null : { memberId, rect: anchor.getBoundingClientRect() });
-  const dockBadgeLabel = (name: string) => {
-    const clean = name.trim();
-    const codeMatch = clean.match(/^([A-Za-z])[A-Za-z]*?(\d)$/);
-    if (codeMatch) return (codeMatch[1] + codeMatch[2]).toUpperCase();
-    const asciiMatch = clean.match(/^[A-Za-z]+/);
-    if (asciiMatch) return asciiMatch[0].slice(0, 2).toUpperCase();
-    return clean.slice(0, 2) || 'P';
-  };
-  const rootProjects = useMemo(() => workProjects.filter(p => !p.parentId), [workProjects]);
   const globalRoomHasError = errorRooms.has('global') || attentionErrorRooms.has('global');
   const globalRoomWorking = Boolean(snapshot.room.state.speaking || snapshot.room.state.speakingIds?.length || snapshot.room.state.compressing || snapshot.room.state.generatingImage);
   const globalRoomUnread = unreadRooms.has('global');
 
-  return <TeamProvider value={team}><RoundtableNavigation.Provider value={source=>{const {projectId,...ref}=source;setRoundtableRequest({projectId,source:ref,nonce:Date.now()});setView('roundtable');setSessionId('');}}><TeamColors team={team} /><div className="app-root"><WindowTitleBar invoke={invoke} /><div className={`app-shell side-hidden ${drawerCollapsed ? 'dock-only' : 'dual-rail-open'}`}>
-    <aside className={`sidebar dual-rail ${drawerCollapsed ? 'drawer-collapsed' : ''}`}>
-      <div className="dock-rail" aria-label="主导航栏">
-        <div className="dock-top-row">
-          <button type="button" className="brand compact-brand" onClick={() => { setView('work'); setSessionId(''); }} title="FountAIn · 回到主页">
-            <span className="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 40 40" width="22" height="22" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <defs>
-                  <radialGradient id="fn-core" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#ffb380" /><stop offset="55%" stopColor="#e87338" /><stop offset="100%" stopColor="#b54414" /></radialGradient>
-                  <radialGradient id="fn-top" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#8ab4ff" /><stop offset="55%" stopColor="#3c66d9" /><stop offset="100%" stopColor="#203c94" /></radialGradient>
-                  <radialGradient id="fn-left" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#b4abff" /><stop offset="55%" stopColor="#7b6fd6" /><stop offset="100%" stopColor="#4c419c" /></radialGradient>
-                  <radialGradient id="fn-right" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#dda8ff" /><stop offset="55%" stopColor="#a35bdb" /><stop offset="100%" stopColor="#6b2e9e" /></radialGradient>
-                </defs>
-                <circle cx="20" cy="8.5" r="5.4" fill="url(#fn-top)" />
-                <circle cx="8.8" cy="29.5" r="5.4" fill="url(#fn-left)" />
-                <circle cx="31.2" cy="29.5" r="5.4" fill="url(#fn-right)" />
-                <circle cx="20" cy="21.5" r="5.6" fill="url(#fn-core)" />
-              </svg>
-            </span>
-            <span className="compact-brand-name">Fount<span className="welcome-brand-ai">AI</span>n</span>
-          </button>
-          <span className="dock-top-actions">
-            <button type="button" className={`dock-mini-btn ${view === 'room' ? 'active' : ''}`} title="茶歇室 · 公共群聊" aria-label="茶歇室" onClick={() => setView('room')}>
-              <MessagesSquare size={14} />
-              {globalRoomHasError ? <span className="dock-dot error" /> : globalRoomWorking ? <span className="dock-dot working" /> : globalRoomUnread ? <span className="dock-dot unread" /> : null}
-            </button>
-            <button type="button" className={`dock-mini-btn ${view === 'roundtable' ? 'active' : ''}`} title="圆桌 · 独立评审与比稿" aria-label="圆桌" onClick={() => { setView('roundtable'); setSessionId(''); }}>
-              <Users size={14} />
-            </button>
-            {drawerCollapsed && (
-              <button type="button" className="dock-mini-btn" title="展开项目树" aria-label="展开项目树" onClick={() => setDrawerCollapsed(false)}>
-                <PanelLeftOpen size={14} />
-              </button>
-            )}
+  return <TeamProvider value={team}><RoundtableNavigation.Provider value={source=>{const {projectId,...ref}=source;setRoundtableRequest({projectId,source:ref,nonce:Date.now()});setView('roundtable');setSessionId('');}}><TeamColors team={team} /><div className="app-root"><WindowTitleBar invoke={invoke} /><div className={`app-shell side-hidden modern-sidebar-shell`}>
+    <aside className="sidebar modern-sidebar">
+      <div className="modern-sidebar-head">
+        <button type="button" className="brand compact-brand" onClick={() => { setView('work'); setSessionId(''); }} title="FountAIn · 回到主页">
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="fn-core" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#ffb380" /><stop offset="55%" stopColor="#e87338" /><stop offset="100%" stopColor="#b54414" /></radialGradient>
+                <radialGradient id="fn-top" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#8ab4ff" /><stop offset="55%" stopColor="#3c66d9" /><stop offset="100%" stopColor="#203c94" /></radialGradient>
+                <radialGradient id="fn-left" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#b4abff" /><stop offset="55%" stopColor="#7b6fd6" /><stop offset="100%" stopColor="#4c419c" /></radialGradient>
+                <radialGradient id="fn-right" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#dda8ff" /><stop offset="55%" stopColor="#a35bdb" /><stop offset="100%" stopColor="#6b2e9e" /></radialGradient>
+              </defs>
+              <circle cx="20" cy="8.5" r="5.4" fill="url(#fn-top)" />
+              <circle cx="8.8" cy="29.5" r="5.4" fill="url(#fn-left)" />
+              <circle cx="31.2" cy="29.5" r="5.4" fill="url(#fn-right)" />
+              <circle cx="20" cy="21.5" r="5.6" fill="url(#fn-core)" />
+            </svg>
           </span>
-        </div>
-
-        <div className="dock-section-label">大项目空间</div>
-        <div className="dock-rooms" aria-label="大项目空间">
-          {rootProjects.map(item => {
-            const checkIds = descendantIds(workProjects, item.id);
-            const hasError = checkIds.some(id => errorRooms.has(`project:${id}`) || attentionErrorRooms.has(`project:${id}`));
-            const isActive = checkIds.some(id => activeProjectRooms.has(id));
-            const isUnread = checkIds.some(id => unreadRooms.has(`project:${id}`));
-            const selected = view === 'project' && (item.id === projectId || checkIds.includes(projectId));
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`dock-space-item ${selected ? 'active' : ''}`}
-                title={item.name}
-                onClick={() => openProject(item)}
-              >
-                <Folder size={14} className="dock-space-icon" />
-                <span className="dock-space-name">{item.name}</span>
-                {hasError ? <span className="sidebar-error-dot" title="有异常或失败待处理" /> : isActive ? <span className="status-dot sidebar-working-dot" title="正在处理中…" /> : isUnread ? <span className="sidebar-unread-dot" title="已完成，有新消息" /> : null}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="dock-spacer" />
-
-        <div className="dock-section-label">AI 团队</div>
-        <div className="dock-members" aria-label="AI 团队成员">
-          {team.members.filter(member => !member.card.cardHidden).map(member => {
-            const id = member.id;
-            const status = memberStatus(id);
-            const running = allRunning.some(run => memberOfSession.get(run.sessionId) === id);
-            const deskStatus = snapshot.rooms?.find(r => r.roomId === `desk:${id}`);
-            const deskOpen = view === 'desk' && deskMemberId === id;
-            return (
-              <div className={`roster-with-desk dock-member-row member-${id} ${deskOpen ? 'selected' : ''}`} key={id}>
-                <button
-                  type="button"
-                  className={`roster-row member-${id} mood-${status.mood} ${memberCard?.memberId === id ? 'open' : ''}`}
-                  aria-haspopup="dialog"
-                  onClick={event => openMemberCard(id, event.currentTarget)}
-                  onContextMenu={event => { event.preventDefault(); openDesk(id); }}
-                >
-                  <Avatar member={member} size={28} mood={status.mood} />
-                  <span className="roster-text">
-                    <span className="roster-name">
-                      <strong>{member.name}</strong>
-                      <QuotaBadge provider={member.executor} quota={snapshot.quotas?.[member.executor]} shared={sharedUsageFor(hudUsage, member.id, snapshot.settings.claudeAuthMode === 'api')} />
-                    </span>
-                    <small title={status.text}>{status.text}</small>
-                  </span>
-                </button>
-                <span className="roster-actions">
-                  {running && <button type="button" className="icon-button roster-member-stop" aria-label={'中止 ' + member.name} title={'中止 ' + member.name + ' 当前所有运行'} disabled={memberStopping || !snapshot.backendReady} onClick={() => void prepareMemberStop(id)}><StopCircle size={13} /></button>}
-                  <button type="button" className={`icon-button roster-desk ${deskStatus?.unread || deskStatus?.pending ? 'has-news' : ''}`} aria-label={member.name + ' 的工位'} title={member.name + ' 的工位'} onClick={() => openDesk(id)}>
-                    <Laptop size={13} />
-                    {deskStatus?.unread && <span className="unread-dot" />}
-                    {deskStatus?.pending && <span className="desk-pending-dot">!</span>}
-                  </button>
-                </span>
-              </div>
-            );
-          })}
-          {(() => {
-            const qq = snapshot.qqBridge;
-            const connected = Boolean(qq?.connected);
-            const hasError = Boolean(qq?.error);
-            const listening = Boolean(qq?.listening && !connected);
-            const dotClass = hasError ? 'error' : connected ? 'connected' : listening ? 'listening' : 'offline';
-            const badgeText = hasError ? '异常' : connected ? '在线' : listening ? '待连' : '未开';
-            return (
-              <button
-                type="button"
-                className="roster-row dock-qq-row member-qq-bridge"
-                title={connected && qq?.botQq ? `QQ Bridge 已连接（${qq.botQq}）· 点击设置` : 'QQ Bridge · 点击设置'}
-                onClick={() => openSettings('connections', null, 'qq-bridge')}
-              >
-                <span className={`qq-bridge-avatar ${dotClass}`}>
-                  {connected && qq?.botAvatarDataUrl ? (
-                    <img src={qq.botAvatarDataUrl} alt="QQ" />
-                  ) : (
-                    <img src={qqOfficialIcon} alt="QQ" className="qq-official-fallback" />
-                  )}
-                  <span className={`qq-bridge-dot ${dotClass}`} />
-                </span>
-                <span className="roster-text">
-                  <span className="roster-name"><strong>QQ Bridge</strong><span className={`qq-bridge-tag ${dotClass}`}>{badgeText}</span></span>
-                </span>
-              </button>
-            );
-          })()}
-        </div>
-
-        <div className="dock-user-slot">
-          <UserFooterMenu
-            profile={snapshot.profile}
-            backendReady={snapshot.backendReady}
-            loaded={loaded}
-            onSettings={openSettings}
-            onQuota={() => setQuotaOpen(true)}
-          />
-        </div>
+          <span className="compact-brand-name">Fount<span className="welcome-brand-ai">AI</span>n</span>
+        </button>
+        <span className="dock-top-actions">
+          <button type="button" className={`dock-mini-btn ${view === 'room' ? 'active' : ''}`} title="茶歇室 · 公共群聊" aria-label="茶歇室" onClick={() => setView('room')}>
+            <MessagesSquare size={15} />
+            {globalRoomHasError ? <span className="dock-dot error" /> : globalRoomWorking ? <span className="dock-dot working" /> : globalRoomUnread ? <span className="dock-dot unread" /> : null}
+          </button>
+          <button type="button" className={`dock-mini-btn ${view === 'roundtable' ? 'active' : ''}`} title="圆桌 · 独立评审与比稿" aria-label="圆桌" onClick={() => { setView('roundtable'); setSessionId(''); }}>
+            <Users size={15} />
+          </button>
+          <button type="button" className="dock-mini-btn" title="快速搜索与跳转 (Ctrl+K)" aria-label="快速搜索" onClick={() => setSwitcher(true)}>
+            <Search size={15} />
+          </button>
+        </span>
       </div>
 
-      {!drawerCollapsed && (
-      <div className="drawer-rail">
-        <div className="drawer-head">
-          <span className="drawer-title">项目室</span>
-          <span className="drawer-head-actions">
-            <button type="button" className="icon-button" title="添加项目" aria-label="添加项目" onClick={() => setModal('project')} disabled={!snapshot.backendReady}><Plus size={14} /></button>
-            <button type="button" className="icon-button" title="快速搜索与跳转 (Ctrl+K)" aria-label="快速搜索" onClick={() => setSwitcher(true)}><Search size={14} /></button>
-            <button type="button" className="icon-button" title="收起项目树" aria-label="收起项目树" onClick={() => setDrawerCollapsed(true)}><PanelLeftClose size={14} /></button>
-          </span>
-        </div>
+      <div className="drawer-utility-bar">
+        <IconButton label="桌面浮层" onClick={()=>void invoke('hud.open')}><Laptop size={14}/></IconButton>
+        <IconButton label="自动功能与定时任务" onClick={()=>setAutomationOpen(true)}><CalendarClock size={14}/></IconButton>
+        <IconButton label="用量与额度" onClick={()=>setQuotaOpen(true)}><Activity size={14}/></IconButton>
+        <IconButton label="检查所有成员" onClick={() => void probe()} disabled={probing || !snapshot.backendReady}><RefreshCw size={14} className={probing ? 'spin' : ''} /></IconButton>
+      </div>
 
-        <div className="drawer-utility-bar">
-          <IconButton label="桌面浮层" onClick={()=>void invoke('hud.open')}><Laptop size={13}/></IconButton>
-          <IconButton label="自动功能与定时任务" onClick={()=>setAutomationOpen(true)}><CalendarClock size={13}/></IconButton>
-          <IconButton label="用量与额度" onClick={()=>setQuotaOpen(true)}><Activity size={13}/></IconButton>
-          <IconButton label="检查所有成员" onClick={() => void probe()} disabled={probing || !snapshot.backendReady}><RefreshCw size={13} className={probing ? 'spin' : ''} /></IconButton>
-        </div>
-
-        <div className="sidebar-scroll">
+      <div className="sidebar-scroll">
         {(() => {
           const upgrades = team.members
             .filter(m => !m.card.cardHidden)
@@ -719,7 +591,7 @@ export default function App() {
                 const siblings=projectRows(workProjects).map(row=>row.project).filter(p=>p.parentId===item.parentId);
                 const up=event.key==='ArrowUp',index=siblings.findIndex(p=>p.id===item.id),target=siblings[index+(up?-1:1)];
                 if(target)void reorderProject(item,target,up?'before':'after');
-              }} aria-selected={item.id===projectId} aria-expanded={hasChildren?!collapsedProjects.has(item.id):undefined} style={{paddingLeft:Math.min(depth,6)*13}} onContextMenu={event => openMenu(event, projectMenuItems(item))}>
+              }} aria-selected={item.id===projectId} aria-expanded={hasChildren?!collapsedProjects.has(item.id):undefined} style={{paddingLeft:Math.min(depth,6)*12}} onContextMenu={event => openMenu(event, projectMenuItems(item))}>
               {hasChildren?<button type="button" className="project-tree-toggle" aria-label={(collapsedProjects.has(item.id)?'展开':'收起')+' '+item.name+' 的子项目'} onClick={()=>setCollapsedProjects(old=>{const next=new Set(old);if(next.has(item.id))next.delete(item.id);else next.add(item.id);return next;})}>{collapsedProjects.has(item.id)?<ChevronRight size={13}/>:<ChevronDown size={13}/>}</button>:<span className="project-tree-spacer"/>}
               <button type="button" className="list-row-main" onClick={() => openProject(item)} onDoubleClick={() => { window.clearTimeout(inviteTimer.current); setRenaming({ kind: 'project', id: item.id, value: item.name }); }} title={treePath.join(' / ')+' · '+item.directory}>
                 {item.id === projectId ? <FolderOpen size={15} /> : <Folder size={15} />}
@@ -739,13 +611,90 @@ export default function App() {
             </div>)}
         </div>
         </ErrorBoundary>
-        </div>
+      </div>
+
+      <div className="modern-sidebar-bottom">
+        <div className="dock-section-label">AI 团队</div>
+        <ErrorBoundary area="团队列表" compact><div className="dock-members" aria-label="AI 团队成员">
+          {team.members.filter(member => !member.card.cardHidden).map(member => {
+            const id = member.id;
+            const status = memberStatus(id);
+            const running = allRunning.some(run => memberOfSession.get(run.sessionId) === id);
+            const deskStatus = snapshot.rooms?.find(r => r.roomId === `desk:${id}`);
+            const deskOpen = view === 'desk' && deskMemberId === id;
+            return (
+              <div className={`roster-with-desk dock-member-row member-${id} ${deskOpen ? 'selected' : ''}`} key={id}>
+                <button
+                  type="button"
+                  className={`roster-row member-${id} mood-${status.mood} ${memberCard?.memberId === id ? 'open' : ''}`}
+                  aria-haspopup="dialog"
+                  onClick={event => openMemberCard(id, event.currentTarget)}
+                  onContextMenu={event => { event.preventDefault(); openDesk(id); }}
+                >
+                  <Avatar member={member} size={30} mood={status.mood} />
+                  <span className="roster-text">
+                    <span className="roster-name">
+                      <strong>{member.name}</strong>
+                      <QuotaBadge provider={member.executor} quota={snapshot.quotas?.[member.executor]} shared={sharedUsageFor(hudUsage, member.id, snapshot.settings.claudeAuthMode === 'api')} />
+                    </span>
+                    <small title={status.text}>{status.text}</small>
+                  </span>
+                </button>
+                <span className="roster-actions">
+                  {running && <button type="button" className="icon-button roster-member-stop" aria-label={'中止 ' + member.name} title={'中止 ' + member.name + ' 当前所有运行'} disabled={memberStopping || !snapshot.backendReady} onClick={() => void prepareMemberStop(id)}><StopCircle size={14} /></button>}
+                  <button type="button" className={`icon-button roster-desk ${deskStatus?.unread || deskStatus?.pending ? 'has-news' : ''}`} aria-label={member.name + ' 的工位'} title={member.name + ' 的工位'} onClick={() => openDesk(id)}>
+                    <Laptop size={14} />
+                    {deskStatus?.unread && <span className="unread-dot" />}
+                    {deskStatus?.pending && <span className="desk-pending-dot">!</span>}
+                  </button>
+                </span>
+              </div>
+            );
+          })}
+          {(() => {
+            const qq = snapshot.qqBridge;
+            const connected = Boolean(qq?.connected);
+            const hasError = Boolean(qq?.error);
+            const listening = Boolean(qq?.listening && !connected);
+            const dotClass = hasError ? 'error' : connected ? 'connected' : listening ? 'listening' : 'offline';
+            const badgeText = hasError ? '异常' : connected ? '在线' : listening ? '待连' : '未开';
+            return (
+              <button
+                type="button"
+                className="roster-row dock-qq-row member-qq-bridge"
+                title={connected && qq?.botQq ? `QQ Bridge 已连接（${qq.botQq}）· 点击设置` : 'QQ Bridge · 点击设置'}
+                onClick={() => openSettings('connections', null, 'qq-bridge')}
+              >
+                <span className={`qq-bridge-avatar ${dotClass}`}>
+                  {connected && qq?.botAvatarDataUrl ? (
+                    <img src={qq.botAvatarDataUrl} alt="QQ" />
+                  ) : (
+                    <img src={qqOfficialIcon} alt="QQ" className="qq-official-fallback" />
+                  )}
+                  <span className={`qq-bridge-dot ${dotClass}`} />
+                </span>
+                <span className="roster-text">
+                  <span className="roster-name"><strong>QQ Bridge</strong><span className={`qq-bridge-tag ${dotClass}`}>{badgeText}</span></span>
+                </span>
+              </button>
+            );
+          })()}
+        </div></ErrorBoundary>
 
         <div className="drawer-footer">
           <AttentionEntry summary={snapshot.attention} onOpen={openAttention} onIgnore={item=>invoke('attention.dismiss',{id:item.id,fingerprint:item.fingerprint})} />
         </div>
+
+        <div className="dock-user-slot">
+          <UserFooterMenu
+            profile={snapshot.profile}
+            backendReady={snapshot.backendReady}
+            loaded={loaded}
+            onSettings={openSettings}
+            onQuota={() => setQuotaOpen(true)}
+          />
+        </div>
       </div>
-      )}
     </aside>
 
     <div className="workspace">
