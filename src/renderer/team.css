@@ -2767,3 +2767,24 @@ button.md-image-chip:hover {
   font-size: 12.5px;
   color: #cbd5e1;
 }
+
+/* Light-mode polish for side-thread bubbles & reply pill */
+:root[data-theme="light"] .side-thread-bubble.is-left {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.08);
+  color: #1e293b;
+}
+:root[data-theme="light"] .side-thread-bubble.is-right {
+  background: #dbeafe;
+  border-color: rgba(59, 130, 246, 0.25);
+  color: #1e3a8a;
+}
+:root[data-theme="light"] .room-reply-btn {
+  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(59, 130, 246, 0.24);
+  color: #2563eb;
+}
+:root[data-theme="light"] .room-reply-btn:hover {
+  background: rgba(59, 130, 246, 0.18);
+  color: #1d4ed8;
+}

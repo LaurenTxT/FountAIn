@@ -631,3 +631,112 @@
 .feishu-nb-source:focus {
   border-color: rgba(110, 162, 248, 0.45);
 }
+
+/* ── Light-Mode Feishu Docs Theme ── */
+:root[data-theme="light"] .feishu-nb {
+  background: #ffffff;
+  color: #1e293b;
+}
+:root[data-theme="light"] .feishu-nb-head {
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+}
+:root[data-theme="light"] .feishu-nb-title {
+  color: #0f172a;
+}
+:root[data-theme="light"] .feishu-nb-toolbar {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.08);
+}
+:root[data-theme="light"] .feishu-nb-tool-select {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+:root[data-theme="light"] .feishu-nb-tool-select option {
+  background: #ffffff;
+  color: #0f172a;
+}
+:root[data-theme="light"] .feishu-nb-tool-sep {
+  background: rgba(15, 23, 42, 0.1);
+}
+:root[data-theme="light"] .feishu-nb-tool-btn {
+  color: #475569;
+}
+:root[data-theme="light"] .feishu-nb-tool-btn:hover {
+  background: rgba(15, 23, 42, 0.07);
+  color: #0f172a;
+}
+:root[data-theme="light"] .feishu-nb-tool-btn.active {
+  background: rgba(59, 130, 246, 0.14);
+  color: #1d4ed8;
+}
+:root[data-theme="light"] .feishu-nb-outline {
+  border-right-color: rgba(15, 23, 42, 0.08);
+}
+:root[data-theme="light"] .feishu-nb-outline-item {
+  color: #64748b;
+}
+:root[data-theme="light"] .feishu-nb-outline-item.lv-1 {
+  color: #1e293b;
+}
+:root[data-theme="light"] .feishu-nb-outline-item:hover {
+  background: rgba(15, 23, 42, 0.05);
+  color: #0f172a;
+}
+:root[data-theme="light"] .feishu-nb-outline-item.active {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+}
+:root[data-theme="light"] .feishu-nb-mini-popover,
+:root[data-theme="light"] .feishu-slash-menu,
+:root[data-theme="light"] .feishu-block-menu {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+:root[data-theme="light"] .feishu-menu-item {
+  color: #334155;
+}
+:root[data-theme="light"] .feishu-menu-item:hover,
+:root[data-theme="light"] .feishu-menu-item.selected {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+}
+:root[data-theme="light"] .feishu-menu-tag {
+  background: rgba(15, 23, 42, 0.06);
+  color: #2563eb;
+}
+:root[data-theme="light"] .feishu-block.type-h1 .feishu-block-input,
+:root[data-theme="light"] .feishu-block.type-h1 .feishu-block-view {
+  color: #0f172a;
+  border-bottom-color: rgba(15, 23, 42, 0.1);
+}
+:root[data-theme="light"] .feishu-block.type-h2 .feishu-block-input,
+:root[data-theme="light"] .feishu-block.type-h2 .feishu-block-view,
+:root[data-theme="light"] .feishu-block.type-h3 .feishu-block-input,
+:root[data-theme="light"] .feishu-block.type-h3 .feishu-block-view,
+:root[data-theme="light"] .feishu-block.type-h4 .feishu-block-input,
+:root[data-theme="light"] .feishu-block.type-h4 .feishu-block-view,
+:root[data-theme="light"] .feishu-block.type-paragraph .feishu-block-input,
+:root[data-theme="light"] .feishu-block.type-paragraph .feishu-block-view {
+  color: #1e293b;
+}
+:root[data-theme="light"] .feishu-block.type-quote .feishu-block-body {
+  background: rgba(59, 130, 246, 0.06);
+  color: #334155;
+}
+:root[data-theme="light"] .feishu-code-wrap {
+  background: #f4f6fa;
+  border-color: rgba(15, 23, 42, 0.1);
+}
+:root[data-theme="light"] .feishu-code-input {
+  color: #1e293b;
+}
+:root[data-theme="light"] .feishu-divider {
+  background: rgba(15, 23, 42, 0.12);
+}
+:root[data-theme="light"] .feishu-nb-source {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #1e293b;
+}

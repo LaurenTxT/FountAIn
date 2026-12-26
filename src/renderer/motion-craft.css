@@ -627,19 +627,108 @@
   background: linear-gradient(180deg, #f3f5fa 0%, #f8f9fc 100%) !important;
   border-right-color: var(--line) !important;
 }
+:root[data-theme="light"] .brand-text strong {
+  background: linear-gradient(125deg, #1e293b 25%, #4f46e5 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+:root[data-theme="light"] .project-room-grid,
+:root[data-theme="light"] .meeting,
+:root[data-theme="light"] .room {
+  background: var(--bg, #f7f8fb) !important;
+}
+:root[data-theme="light"] .project-side {
+  background: var(--surface, #ffffff) !important;
+  border-left-color: var(--line, rgba(15, 23, 42, 0.08)) !important;
+}
+:root[data-theme="light"] .project-side-rail {
+  border-left-color: var(--line, rgba(15, 23, 42, 0.08)) !important;
+}
+:root[data-theme="light"] .room-presence {
+  border-bottom-color: var(--line, rgba(15, 23, 42, 0.08)) !important;
+}
+:root[data-theme="light"] .guest-chip.on {
+  background: rgba(15, 23, 42, 0.05) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+:root[data-theme="light"] .guest-chip:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.08) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
 :root[data-theme="light"] .room-line:not(.mine) .room-bubble {
-  background: #ffffff !important;
-  border-color: var(--line) !important;
-  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08) !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+:root[data-theme="light"] .room-bubble .markdown {
+  color: var(--ink, #1e293b) !important;
+}
+:root[data-theme="light"] .room-line.mine .room-bubble {
+  background: #e8f0fe !important;
+  color: #172554 !important;
+  border-color: rgba(59, 130, 246, 0.22) !important;
+}
+:root[data-theme="light"] .room-action-ico:hover,
+:root[data-theme="light"] .room-tools .icon-button:hover,
+:root[data-theme="light"] .reaction-add:hover {
+  background: rgba(15, 23, 42, 0.07) !important;
+  color: #0f172a !important;
+}
+:root[data-theme="light"] .md-code {
+  background: #f4f6fa !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  box-shadow: none;
+}
+:root[data-theme="light"] .md-code pre,
+:root[data-theme="light"] .md-code code {
+  color: #1e293b !important;
+}
+:root[data-theme="light"] .md-code-bar {
+  background: rgba(15, 23, 42, 0.04) !important;
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+}
+:root[data-theme="light"] .room-reply-note {
+  background: rgba(15, 23, 42, 0.035) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
 }
 :root[data-theme="light"] .composer {
-  background: rgba(255, 255, 255, 0.94) !important;
-  border-color: var(--line-strong) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: var(--line-strong, rgba(15, 23, 42, 0.14)) !important;
   box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.14) !important;
 }
-:root[data-theme="light"] .collab-card {
-  background: rgba(255, 255, 255, 0.9) !important;
-  border-color: var(--line) !important;
+:root[data-theme="light"] .ag-msg-changes {
+  background: rgba(15, 23, 42, 0.03) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+}
+:root[data-theme="light"] .room-thinking {
+  background: rgba(59, 130, 246, 0.06) !important;
+  border-color: rgba(59, 130, 246, 0.18) !important;
+}
+:root[data-theme="light"] .collab-canvas,
+:root[data-theme="light"] .hive-board {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.1) 1px, transparent 1px) !important;
+}
+:root[data-theme="light"] .collab-card,
+:root[data-theme="light"] .team-stage .stage-card,
+:root[data-theme="light"] .studio-welcome .stage-card {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: var(--line, rgba(15, 23, 42, 0.1)) !important;
+  box-shadow: 0 6px 20px -10px rgba(15, 23, 42, 0.12) !important;
+}
+:root[data-theme="light"] .welcome-greeting-title {
+  background: linear-gradient(180deg, #0f172a 25%, #4f46e5 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+:root[data-theme="light"] .modal,
+:root[data-theme="light"] .teammate-card,
+:root[data-theme="light"] .context-menu,
+:root[data-theme="light"] .side-thread-drawer {
+  background: rgba(255, 255, 255, 0.97) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #1e293b !important;
 }
 :root[data-theme="light"] .segmented {
   background: #ebeff5 !important;
