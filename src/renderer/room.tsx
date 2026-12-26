@@ -435,7 +435,8 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
           const summary = String(inp.description ?? inp.toolSummary ?? '').trim();
           const cmd = String(inp.command ?? inp.CommandLine ?? '').trim();
           if (!summary && !cmd) continue; // skip empty start-placeholder events ("Ran command")
-          const target = summary || (cmd.length > 72 ? `${cmd.slice(0, 72)}…` : cmd);
+          const cleanCmd = cmd.replace(/^"?[A-Za-z]:\\[^"]*?(?:OpenAI\.Codex[^"]*?|powershell(?:\.exe)?|pwsh(?:\.exe)?|cmd(?:\.exe)?)"?\s+/i, '').replace(/^(?:-(?:NoLogo|NoProfile|NonInteractive|ExecutionPolicy\s+\S+|Command|c)\s+|\/[ck]\s+)+/i, '').replace(/^["']([\s\S]+)["']$/, '$1').trim() || cmd;
+          const target = summary || (cleanCmd.length > 72 ? `${cleanCmd.slice(0, 72)}…` : cleanCmd);
           const prev = out[out.length - 1];
           if (prev && prev.kind === 'run' && prev.target === target) continue;
           out.push({ kind: 'run', label: 'Ran', target, detail: cmd || undefined });
