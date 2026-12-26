@@ -161,7 +161,7 @@ export function TarotStage({
     draggingRef.current = null;
   };
 
-  const radiusX = count === 1 ? 0 : Math.min(680, Math.max(250, stageWidth * 0.43));
+  const radiusX = count === 1 ? 0 : Math.min(540, Math.max(240, stageWidth * 0.35));
   const frontMember = members[frontIndex];
 
   return (
