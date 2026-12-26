@@ -2928,6 +2928,7 @@ body.is-fullscreen .app-shell.modern-sidebar-shell .studio-welcome > .room-backd
   display: flex;
   align-items: center;
   gap: 6px;
+  margin: 4px 0 6px;
 }
 .sidebar-search-pill {
   flex: 1;
