@@ -519,6 +519,10 @@ export default function App() {
         <IconButton label="检查所有成员" onClick={() => void probe()} disabled={probing || !snapshot.backendReady}><RefreshCw size={14} className={probing ? 'spin' : ''} /></IconButton>
       </div>
 
+      <div className="sidebar-attention-top">
+        <AttentionEntry summary={snapshot.attention} onOpen={openAttention} onIgnore={item=>invoke('attention.dismiss',{id:item.id,fingerprint:item.fingerprint})} />
+      </div>
+
       <div className="sidebar-scroll">
         {(() => {
           const upgrades = team.members
@@ -680,10 +684,6 @@ export default function App() {
             );
           })()}
         </div></ErrorBoundary>
-
-        <div className="drawer-footer">
-          <AttentionEntry summary={snapshot.attention} onOpen={openAttention} onIgnore={item=>invoke('attention.dismiss',{id:item.id,fingerprint:item.fingerprint})} />
-        </div>
 
         <div className="dock-user-slot">
           <UserFooterMenu
