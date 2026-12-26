@@ -223,7 +223,8 @@ export class RoomDiscussionController {
   private save(d: RoomDiscussion, message?: RoomMessage, patch: Partial<RoomState> = {}) {
     let finalMessage = message;
     if (finalMessage && finalMessage.author !== 'user' && finalMessage.author !== 'system' && finalMessage.status === 'done' && finalMessage.text.includes('](')) {
-      const baseDirs = [this.host.projectFiles?.()].filter((dir): dir is string => Boolean(dir));
+      const projDir = this.host.projectFiles?.();
+      const baseDirs = projDir ? [projDir, `${projDir}/02_Reviews_and_Debug`, `${projDir}/01_Drafts_and_Code`] : [];
       const localImages = extractMemberLocalImages(this.store.dataDirectory, finalMessage.text, baseDirs);
       if (localImages.length) {
         finalMessage = { ...finalMessage, generatedImages: [...(finalMessage.generatedImages ?? []), ...localImages] };
@@ -1800,7 +1801,8 @@ ${JSON.stringify(payload)}`;
           }
           if (reply) {
             const body = reply.body.trim();
-            const baseDirs = [this.host.projectFiles?.()].filter((dir): dir is string => Boolean(dir));
+            const projDir = this.host.projectFiles?.();
+            const baseDirs = projDir ? [projDir, `${projDir}/02_Reviews_and_Debug`, `${projDir}/01_Drafts_and_Code`] : [];
             const generatedImages = body && body.includes('](') ? extractMemberLocalImages(this.store.dataDirectory, body, baseDirs) : [];
             const latestD = this.get();
             const nextRev = latestD ? latestD.revision + 1 : (message.discussionRevision ?? 1) + 1;
