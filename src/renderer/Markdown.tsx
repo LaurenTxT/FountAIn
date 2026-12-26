@@ -504,8 +504,8 @@ export function highlightMentions(segment: string, keyPrefix: string): ReactNode
   return out;
 }
 
-const MATH_GLYPH = '[∈∉⊆⊂⊇⊃∪∩∅Ø∀∃¬∧∨≤≥≠≈≡⇒⇐⇔→←↔×÷±∞∂∇∑∏√∘∣α-ωΑ-Ω]';
-const MATH_ATOM = `[A-Za-z0-9_{}()\\[\\]|*+^'<>·=\\-]|${MATH_GLYPH}`;
+const MATH_GLYPH = '[∈∉⊆⊂⊇⊃∪∩∅Ø∀∃¬∧∨≤≥≠≈≡⇒⇐⇔→←↔×÷±∞∂∇∑∏∫√∘∣∗α-ωΑ-Ω]';
+const MATH_ATOM = `[A-Za-z0-9_{}()\\[\\]|*+^'′<>·=\\-−,]|${MATH_GLYPH}`;
 const BARE_UNICODE_MATH = new RegExp(
   `(?:(?:${MATH_ATOM})+(?:\\s+(?:${MATH_ATOM})+)*\\s*)?${MATH_GLYPH}(?:(?:${MATH_ATOM})*(?:\\s+(?:${MATH_ATOM})+)*)?`,
   'g',
@@ -526,7 +526,7 @@ function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
     let start = m.index;
     let end = re.lastIndex;
     // Trim leading/trailing stray punctuation, whitespace, trailing prose arrows, or unbalanced brackets
-    while (raw.length > 1 && /^[\s.,;:()\-]/.test(raw) && !/^\([A-Za-z0-9_*+'·]+\)/.test(raw)) {
+    while (raw.length > 1 && /^[\s.,;:()\-−]/.test(raw) && !/^\([A-Za-z0-9_*+'·]+\)/.test(raw)) {
       raw = raw.slice(1);
       start++;
     }
@@ -536,7 +536,7 @@ function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
         changed = false;
         const trailArrow = raw.match(/\s+[→←↔⇒⇐⇔]$/);
         if (trailArrow) { raw = raw.slice(0, -trailArrow[0].length); end -= trailArrow[0].length; changed = true; continue; }
-        if (/[\s.,;:(\-]$/.test(raw)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
+        if (/[\s.,;:(\-−]$/.test(raw)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
         if (raw.endsWith(')') && (raw.match(/\(/g)?.length ?? 0) < (raw.match(/\)/g)?.length ?? 0)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
         if (raw.endsWith('}') && (raw.match(/\{/g)?.length ?? 0) < (raw.match(/\}/g)?.length ?? 0)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
         if (raw.endsWith(']') && (raw.match(/\[/g)?.length ?? 0) < (raw.match(/\]/g)?.length ?? 0)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
