@@ -635,11 +635,14 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         if (!msg) { setSelectionAsk(null); return; }
         const rect = range.getBoundingClientRect();
         if (rect.width === 0 && rect.height === 0) { setSelectionAsk(null); return; }
+        const rects = range.getClientRects();
+        const endRect = rects.length ? rects[rects.length - 1] : rect;
+        const preferBelow = endRect.bottom + 36 <= window.innerHeight;
         setSelectionAsk({
           message: msg,
           excerpt: text.slice(0, 400),
-          x: Math.min(window.innerWidth - 44, Math.max(12, rect.left)),
-          y: Math.max(12, rect.top - 36),
+          x: Math.min(window.innerWidth - 40, Math.max(12, endRect.right - 14)),
+          y: preferBelow ? endRect.bottom + 6 : Math.max(12, rect.top - 34),
         });
       });
     };
