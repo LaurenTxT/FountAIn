@@ -224,8 +224,8 @@ export default function App() {
   const loungeId = snapshot.projects.find(project => project.kind === 'lounge')?.id;
   const workProjects = useMemo(() => snapshot.projects.filter(project => !project.kind), [snapshot.projects]);
   const [unreadRooms, setUnreadRooms] = useState<Set<string>>(() => new Set());
-  const roomRevisionsRef = useRef<Map<string, number>>(new Map());
-  const roomRevisionsReadyRef = useRef(false);
+  const roomLastMsgRef = useRef<Map<string, string>>(new Map());
+  const roomBaselineReadyRef = useRef(false);
   const currentViewedRoomId = view === 'room' ? 'global' : view === 'project' && projectId ? `project:${projectId}` : '';
 
   useEffect(() => {
@@ -241,25 +241,25 @@ export default function App() {
   useEffect(() => {
     if (!loaded || !snapshot.backendReady) return;
     const rooms = snapshot.rooms ?? [];
-    if (!roomRevisionsReadyRef.current) {
+    if (!roomBaselineReadyRef.current) {
       if (rooms.length === 0) return;
-      const init = new Map<string, number>();
+      const init = new Map<string, string>();
       for (const r of rooms) {
-        if (r.roomId === 'global' || r.roomId.startsWith('project:')) init.set(r.roomId, r.revision ?? 0);
+        if (r.roomId === 'global' || r.roomId.startsWith('project:')) init.set(r.roomId, r.lastMessageAt ?? '');
       }
-      roomRevisionsRef.current = init;
-      roomRevisionsReadyRef.current = true;
+      roomLastMsgRef.current = init;
+      roomBaselineReadyRef.current = true;
       return;
     }
     const newlyUnread: string[] = [];
     for (const r of rooms) {
       if (r.roomId !== 'global' && !r.roomId.startsWith('project:')) continue;
-      const prev = roomRevisionsRef.current.get(r.roomId);
-      const rev = r.revision ?? 0;
-      if (prev !== undefined && rev > prev && r.roomId !== currentViewedRoomId) {
+      const prev = roomLastMsgRef.current.get(r.roomId);
+      const cur = r.lastMessageAt ?? '';
+      if (cur && prev !== undefined && cur > prev && r.roomId !== currentViewedRoomId) {
         newlyUnread.push(r.roomId);
       }
-      roomRevisionsRef.current.set(r.roomId, rev);
+      roomLastMsgRef.current.set(r.roomId, cur);
     }
     if (newlyUnread.length > 0) {
       setUnreadRooms(prev => {

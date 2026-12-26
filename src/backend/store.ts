@@ -428,8 +428,13 @@ export class Store {
   roomView(roomId:RoomId='global') {this.validateRoomId(roomId);const history=this.roomHistory(undefined,undefined,ROOM_PAGE_SIZE,roomId),state=this.roomState(roomId),d=state.discussion;return {...history,roomId,state:d?{...state,discussion:{...d,callUsage:callUsage(this.list<Run>('runs').filter(run=>run.origin?.discussionId===d.id))}}:state,currentThreadId:history.threadId,threads:this.roomThreads(roomId)};}
   roomOverviews():NonNullable<Snapshot['rooms']> {
     const projects=new Set(this.list<Project>('projects').filter(p=>!p.kind).map(p=>p.id));
+    const latestAt=new Map<string,string>();
+    try {
+      const rows=this.sql("SELECT COALESCE(json_extract(value,'$.roomId'),'global') AS rid, MAX(json_extract(value,'$.at')) AS lastAt FROM entities WHERE entity='room_messages' AND COALESCE(json_extract(value,'$.status'),'done')='done' AND COALESCE(json_extract(value,'$.system'),0)=0 AND COALESCE(json_extract(value,'$.contextOnly'),0)=0 GROUP BY rid").all() as {rid:string;lastAt?:string}[];
+      for(const row of rows)if(row.rid&&row.lastAt)latestAt.set(row.rid,String(row.lastAt));
+    } catch {}
     return this.list<RoomState>('room_states').filter(s=>s.roomId==='global'||s.roomId?.startsWith('roundtable:')&&this.get('roundtable_topics',s.roomId.slice(11))||projects.has(s.roomId?.slice(8)??'')).map(s=>({
-      roomId:s.roomId!,...(s.roomId?.startsWith('project:')?{projectId:s.roomId.slice(8)}:{}),revision:s.revision??0,currentThreadId:this.currentRoomThread(s.roomId).id,
+      roomId:s.roomId!,...(s.roomId?.startsWith('project:')?{projectId:s.roomId.slice(8)}:{}),revision:s.revision??0,lastMessageAt:latestAt.get(s.roomId!),currentThreadId:this.currentRoomThread(s.roomId).id,
       skippedMemberIds:Object.keys(s.discussion?.skippedMembers??{}),
       state:{active:s.active,mode:s.mode,speaking:s.speaking,compressing:s.compressing,generatingImage:s.generatingImage,restingMemberIds:s.restingMemberIds},
     }));
