@@ -308,6 +308,14 @@ select option {
   font-weight: 600;
   color: var(--ink-2, #b4bdd0);
 }
+:root[data-theme="light"] .ui-empty-card {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: linear-gradient(180deg, #fafbfe 0%, #f1f4fa 100%);
+  color: #64748b;
+}
+:root[data-theme="light"] .ui-empty-card strong {
+  color: #334155;
+}
 
 
 /* Collapsed side rail live subagent badge & overflow pill */
