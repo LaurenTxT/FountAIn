@@ -802,7 +802,7 @@ export class RoomDiscussionController {
         : ` 本房间默认兜底 Leader 为 ${leaderMember.name}；若本轮任务由你发起或被用户点名牵头，请直接定分工并在大家并行做完后由你统一汇总，无需强行转交给 ${leaderMember.name}。`
       : '';
     const priorityQuestion = d.interruption ? '优先直接回答用户刚插话的问题。' : '';
-    const languageHint = ' 无论用户用中文还是英文提问，一律使用中文回答；在关键概念、术语、定理或核心要点处采用中英双语对照（除非用户明确要求纯英文产出）。';
+    const languageHint = ' 无论用户用中文还是英文提问，一律使用中文回答；在关键概念、术语、定理或核心要点处采用中英双语对照（除非用户明确要求纯英文产出）；画 ```text 字符示意图时图内只用纯英文和标准 ASCII 符号（|-+o>），不混入中文。';
 
     // Lean context object — strip noisy internal scheduler flags unless actually relevant
     const context: Record<string, unknown> = {
