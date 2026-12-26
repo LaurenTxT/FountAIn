@@ -904,11 +904,9 @@ function Welcome({ project, snapshot, team, moods, invoke, onProject, onSettings
         <span>{greeting()}{snapshot.profile.name?.trim() ? ` · ${snapshot.profile.name.trim()}` : ''}</span>
       </h1>
       {!readyNames.length && <p className="welcome-description">{!visible.length&&team.members.length?'人物卡已隐藏。可以在设置中重新显示，已有对话和连接照常使用。':'先在设置里添加人物卡并把成员连接好，大家就能开工了。'}</p>}
-      <div className="welcome-buttons">
-        <button className={`button ${snapshot.projects.some(item => !item.kind) ? 'secondary' : 'primary'}`} disabled={!snapshot.backendReady || readyCount < 2} title={readyCount < 2 ? '至少需要两位已准备好的成员' : '选一个项目，请大家进入它的会议室'} onClick={onCollaboration}><Users size={15} />请大家一起来</button>
-        <button className="button secondary" onClick={()=>onSettingsTab('members')}><IdCard size={15}/>管理人物卡</button>
-        {!project && !snapshot.projects.some(item => !item.kind) && <button className="button secondary" disabled={!snapshot.backendReady} onClick={onProject}><Plus size={16} />添加第一个项目</button>}
-      </div>
+      {!project && !snapshot.projects.some(item => !item.kind) && <div className="welcome-buttons">
+        <button className="button secondary" disabled={!snapshot.backendReady} onClick={onProject}><Plus size={16} />添加第一个项目</button>
+      </div>}
     </div>
     {!snapshot.providers.some(info=>info.path||info.runtimeReady)&&!Object.values(snapshot.settings.paths).some(Boolean)&&!(snapshot.executors??[]).length&&<section className="catalog-first-use"><strong>开始使用：选择成员 → 下载官方程序 → 登录</strong><p>FountAIn 已带好下载所需的运行环境。选择想用的成员，由工作台下载并配置，再通过厂商官方页面或 API Key 登录。</p><button className="button primary" onClick={()=>onSettingsTab('members','catalog')}>选择并下载执行端</button></section>}
     <SetupChecklist snapshot={snapshot} team={team} invoke={invoke} onSettings={onSettingsTab} onProject={onProject} />
