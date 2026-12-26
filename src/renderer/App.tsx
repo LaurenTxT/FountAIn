@@ -551,7 +551,7 @@ export default function App() {
       <nav className="place-list" aria-label="房间">
       <button type="button" className={`room-entry ${view === 'room' ? 'selected' : ''} ${snapshot.room.state.active ? 'active' : ''}`} aria-current={view==='room'?'page':undefined} title={snapshot.room.state.active ? `${team.get(snapshot.room.state.speaking)?.name ?? '大家'} 正在说话…` : snapshot.room.messages.length ? `${snapshot.room.messages.length} 条消息` : '闲聊或开会，不绑定项目'} onClick={() => setView('room')}>
         <MessagesSquare size={16} /><span><strong>茶歇室</strong></span>
-        {snapshot.room.state.active ? <span className="status-dot active" title="正在发言…" /> : unreadRooms.has('global') ? <span className="sidebar-unread-dot" title="有新消息" /> : null}
+        {snapshot.room.state.active ? <span className="status-dot sidebar-working-dot" title="正在发言…" /> : unreadRooms.has('global') ? <span className="sidebar-unread-dot" title="已完成，有新消息" /> : null}
       </button>
       <button type="button" className={'room-entry '+(view==='roundtable'?'selected':'')} aria-current={view==='roundtable'?'page':undefined} title={snapshot.roundtable?.topics.length?snapshot.roundtable.topics.length+' 个议题':'独立评审、比稿与方案比较'} onClick={()=>{setView('roundtable');setSessionId('');}}><Users size={16}/><span><strong>圆桌</strong></span></button>
       <AttentionEntry summary={snapshot.attention} onOpen={openAttention} onIgnore={item=>invoke('attention.dismiss',{id:item.id,fingerprint:item.fingerprint})} />
@@ -596,8 +596,8 @@ export default function App() {
                 const checkIds = hasChildren && collapsedProjects.has(item.id) ? descendantIds(workProjects, item.id) : [item.id];
                 const isActive = checkIds.some(id => activeProjectRooms.has(id));
                 const isUnread = checkIds.some(id => unreadRooms.has(`project:${id}`));
-                if (isActive) return <span className="status-dot active" title="有成员正在回复…" />;
-                if (isUnread) return <span className="sidebar-unread-dot" title="有新消息" />;
+                if (isActive) return <span className="status-dot sidebar-working-dot" title="正在工作中…" />;
+                if (isUnread) return <span className="sidebar-unread-dot" title="已完成，有新消息" />;
                 return null;
               })()}
             </button>
