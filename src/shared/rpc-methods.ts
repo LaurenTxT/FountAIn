@@ -17,6 +17,7 @@ export const RENDERER_METHODS: readonly string[] = [
   'project.document.read',
   'project.notebook.read',
   'project.notebook.write',
+  'project.notebook.saveImage',
   'session.create',
   'session.send',
   'session.events',

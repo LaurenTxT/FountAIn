@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
-import { Check, Eye, ListOrdered, NotebookPen, Pencil } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
+import { Check, Eye, ImagePlus, ListOrdered, NotebookPen, Pencil, X } from 'lucide-react';
 import type { Project } from '../shared/types';
 import type { Invoke } from './ui';
 import { Markdown } from './Markdown';
@@ -8,6 +8,89 @@ interface NotebookData {
   relativePath: string;
   content: string;
   updatedAt?: number;
+}
+
+const notebookImageCache = new Map<string, string>();
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('读取图片失败'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function NotebookImage({
+  projectId,
+  target,
+  label,
+  invoke,
+  onZoom,
+}: {
+  projectId: string;
+  target: string;
+  label: string;
+  invoke: Invoke;
+  onZoom: (src: string, title: string) => void;
+}) {
+  const cacheKey = `${projectId}:${target}`;
+  const [src, setSrc] = useState<string | undefined>(() => notebookImageCache.get(cacheKey));
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (notebookImageCache.has(cacheKey)) {
+      setSrc(notebookImageCache.get(cacheKey));
+      setFailed(false);
+      return;
+    }
+    let alive = true;
+    setFailed(false);
+    void invoke<{ embedded?: { kind?: string; mime?: string; base64?: string } }>('project.document.read', {
+      projectId,
+      target,
+    })
+      .then((res) => {
+        if (!alive) return;
+        const emb = res?.embedded;
+        if (emb?.kind === 'image' && emb.base64) {
+          const url = `data:${emb.mime || 'image/png'};base64,${emb.base64}`;
+          notebookImageCache.set(cacheKey, url);
+          setSrc(url);
+        } else {
+          setFailed(true);
+        }
+      })
+      .catch(() => {
+        if (alive) setFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [cacheKey, projectId, target, invoke]);
+
+  if (failed) {
+    return <span className="md-image-chip" title={target}>🖼️ {label}</span>;
+  }
+  if (!src) {
+    return <span className="md-image-chip">🖼️ 加载图片中…</span>;
+  }
+  const cleanLabel = label && label !== '截图' ? label : '';
+  return (
+    <figure className="notebook-img-wrap">
+      <img
+        className="notebook-img"
+        src={src}
+        alt={label || '笔记本截图'}
+        title="点击放大查看"
+        onClick={(e) => {
+          e.stopPropagation();
+          onZoom(src, cleanLabel || target.split(/[\\/]/).pop() || '截图');
+        }}
+      />
+      {cleanLabel && <figcaption className="notebook-img-caption">{cleanLabel}</figcaption>}
+    </figure>
+  );
 }
 
 /** Auto-format & sequentially renumber notebook entries.
@@ -83,7 +166,7 @@ function formatNotebook(text: string): string {
     }
 
     // Simple note list mode: preserve structural markers, auto-number bullets & plain note lines
-    if (/^(?:#{1,6}\s|---+|\*\*\*+|\||>|[*_]{2})/.test(trimmedRight)) {
+    if (/^(?:#{1,6}\s|---+|\*\*\*+|\||>|[*_]{2}|!\[)/.test(trimmedRight)) {
       out.push(trimmedRight);
       continue;
     }
@@ -130,10 +213,21 @@ export function ProjectNotebook({
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | undefined>();
   const [preview, setPreview] = useState(true);
+  const [lightbox, setLightbox] = useState<{ src: string; title: string } | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
   const dirtyRef = useRef(false);
   const latestContentRef = useRef('');
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') setLightbox(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightbox]);
 
   useEffect(() => {
     let alive = true;
@@ -242,7 +336,61 @@ export function ProjectNotebook({
     }
   };
 
+  const insertImageFiles = useCallback(async (files: File[]) => {
+    const images = files.filter((f) => f.type.startsWith('image/'));
+    if (!images.length) return;
+    setSaving(true);
+    try {
+      const mdLines: string[] = [];
+      for (const file of images) {
+        const dataUrl = await readFileAsDataUrl(file);
+        const res = await invoke<{ relativePath: string }>('project.notebook.saveImage', {
+          projectId: project.id,
+          dataUrl,
+          fileName: file.name || undefined,
+        });
+        if (res?.relativePath) {
+          notebookImageCache.set(`${project.id}:${res.relativePath}`, dataUrl);
+          mdLines.push(`![截图](${res.relativePath})`);
+        }
+      }
+      if (!mdLines.length) return;
+      const snippet = mdLines.join('\n');
+      const cur = latestContentRef.current;
+      let nextText: string;
+      let nextCaret: number | undefined;
+      if (!preview && editorRef.current) {
+        const start = editorRef.current.selectionStart ?? cur.length;
+        const end = editorRef.current.selectionEnd ?? cur.length;
+        const before = cur.slice(0, start);
+        const after = cur.slice(end);
+        const lead = before && !before.endsWith('\n') ? '\n' : '';
+        const trail = after && !after.startsWith('\n') ? '\n' : '\n';
+        nextText = `${before}${lead}${snippet}${trail}${after}`;
+        nextCaret = before.length + lead.length + snippet.length + trail.length;
+      } else {
+        const sep = cur.trim() ? '\n\n' : '';
+        nextText = `${cur.replace(/\s+$/, '')}${sep}${snippet}\n`;
+      }
+      updateContent(nextText, nextCaret);
+      await flushSave(nextText);
+    } catch {
+      // invoke already surfaces toast on error
+    } finally {
+      setSaving(false);
+    }
+  }, [invoke, preview, project.id]);
+
   const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const imageFiles = Array.from(e.clipboardData.items || [])
+      .filter((item) => item.type.startsWith('image/'))
+      .map((item) => item.getAsFile())
+      .filter((f): f is File => Boolean(f));
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      void insertImageFiles(imageFiles);
+      return;
+    }
     const pasted = e.clipboardData.getData('text/plain');
     if (!pasted) return;
     const el = e.currentTarget;
@@ -305,8 +453,49 @@ export function ProjectNotebook({
     }
   };
 
+  const handleContainerPaste = (e: ClipboardEvent<HTMLElement>) => {
+    if (!preview) return;
+    const imageFiles = Array.from(e.clipboardData.items || [])
+      .filter((item) => item.type.startsWith('image/'))
+      .map((item) => item.getAsFile())
+      .filter((f): f is File => Boolean(f));
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      void insertImageFiles(imageFiles);
+    }
+  };
+
+  const handleDrop = (e: DragEvent<HTMLElement>) => {
+    const imageFiles = Array.from(e.dataTransfer.files || []).filter((f) => f.type.startsWith('image/'));
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      void insertImageFiles(imageFiles);
+    }
+  };
+
   return (
-    <section className="project-notebook" aria-label="项目共享笔记本">
+    <section
+      className="project-notebook"
+      aria-label="项目共享笔记本"
+      tabIndex={-1}
+      onPaste={handleContainerPaste}
+      onDragOver={(e) => {
+        if (Array.from(e.dataTransfer.items || []).some((i) => i.type.startsWith('image/'))) e.preventDefault();
+      }}
+      onDrop={handleDrop}
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const files = Array.from(e.target.files || []);
+          e.target.value = '';
+          if (files.length) void insertImageFiles(files);
+        }}
+      />
       <header className="project-notebook-head">
         <div className="project-notebook-title" title={relativePath}>
           <NotebookPen size={14} />
@@ -316,6 +505,15 @@ export function ProjectNotebook({
           <span className={`project-notebook-status ${saving ? 'saving' : ''}`}>
             {saving ? '保存中…' : savedAt ? <><Check size={11} />已保存</> : null}
           </span>
+          <button
+            type="button"
+            className="icon-button"
+            title="插入截图或图片（也支持直接 Ctrl+V 粘贴或拖入）"
+            aria-label="插入截图或图片"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <ImagePlus size={13} />
+          </button>
           <button
             type="button"
             className="icon-button"
@@ -354,7 +552,19 @@ export function ProjectNotebook({
             title="双击进入编辑模式"
           >
             {content.trim() ? (
-              <Markdown text={content} />
+              <Markdown
+                text={content}
+                renderImage={(target, label, key) => (
+                  <NotebookImage
+                    key={key}
+                    projectId={project.id}
+                    target={target}
+                    label={label}
+                    invoke={invoke}
+                    onZoom={(src, title) => setLightbox({ src, title })}
+                  />
+                )}
+              />
             ) : (
               <div className="ui-empty-card">
                 <NotebookPen size={18} />
@@ -377,6 +587,15 @@ export function ProjectNotebook({
           />
         )}
       </div>
+      {lightbox && (
+        <div className="notebook-img-lightbox" role="dialog" aria-label="图片放大预览" onClick={() => setLightbox(null)}>
+          <button type="button" className="notebook-img-lightbox-close" aria-label="关闭预览" onClick={() => setLightbox(null)}>
+            <X size={18} />
+          </button>
+          <img src={lightbox.src} alt={lightbox.title} onClick={(e) => e.stopPropagation()} />
+          {lightbox.title && <div className="notebook-img-lightbox-title">{lightbox.title}</div>}
+        </div>
+      )}
     </section>
   );
 }

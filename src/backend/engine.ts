@@ -4371,6 +4371,12 @@ export class Engine {
         const content = typeof params.content === "string" ? params.content : "";
         return this.writeProjectNotebook(project, content);
       }
+      case "project.notebook.saveImage": {
+        const project = this.require<Project>("projects", String(params.projectId));
+        const dataUrl = typeof params.dataUrl === "string" ? params.dataUrl : "";
+        const fileName = typeof params.fileName === "string" ? params.fileName : undefined;
+        return this.saveProjectNotebookImage(project, dataUrl, fileName);
+      }
       case "project.update": {
         const project = this.require<Project>(
             "projects",
@@ -9389,6 +9395,31 @@ export class Engine {
     writeFileSync(file, content, "utf8");
     const updatedAt = Date.now();
     return { relativePath, updatedAt };
+  }
+
+  private saveProjectNotebookImage(
+    project: Project,
+    dataUrl: string,
+    fileName?: string,
+  ): { relativePath: string } {
+    const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/i);
+    if (!match) throw new Error("仅支持 PNG / JPG / WebP / GIF 格式的图片");
+    const ext = match[1].toLowerCase() === "jpeg" ? "jpg" : match[1].toLowerCase();
+    const buf = Buffer.from(match[2], "base64");
+    if (buf.length > 20 * 1024 * 1024) throw new Error("单张图片不能超过 20 MB");
+    const { file } = this.resolveProjectNotebook(project);
+    const imgDir = path.join(path.dirname(file), "notebook_images");
+    mkdirSync(imgDir, { recursive: true });
+    const stem = (fileName ?? "")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]+/g, "_")
+      .slice(0, 28);
+    const stamp = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const name = stem ? `${stem}_${stamp}.${ext}` : `img_${stamp}.${ext}`;
+    const targetFile = path.join(imgDir, name);
+    writeFileSync(targetFile, buf);
+    const rel = path.relative(project.directory, targetFile).replace(/\\/g, "/");
+    return { relativePath: rel };
   }
 
   async close() {
