@@ -277,12 +277,12 @@ function DocInlineImage({ projectId, docPath, target, label, invoke }: { project
     if (cached) { setSrc(cached); setFailed(false); return; }
     let cancelled = false;
     const tryRead = (pathToTry: string) =>
-      invokeRef.current<{ embedded?: { kind?: string; mime?: string; base64?: string }; kind?: string; mime?: string; base64?: string }>('project.document.read', { projectId, target: pathToTry });
+      invokeRef.current<{ media?: { kind?: string; mime?: string; base64?: string }; embedded?: { kind?: string; mime?: string; base64?: string }; kind?: string; mime?: string; base64?: string }>('project.document.read', { projectId, target: pathToTry });
     void tryRead(resolved)
       .catch(() => (resolved !== target ? tryRead(target) : Promise.reject(new Error('not found'))))
       .then(res => {
         if (cancelled) return;
-        const emb = res?.embedded ?? (res?.kind === 'image' ? res : undefined);
+        const emb = res?.media ?? res?.embedded ?? (res?.kind === 'image' ? res : undefined);
         if (emb?.kind === 'image' && emb.base64) {
           const url = `data:${emb.mime || 'image/png'};base64,${emb.base64}`;
           docImageCache.set(cacheKey, url);

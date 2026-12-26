@@ -139,7 +139,7 @@ function NotebookImage({
     let alive = true;
     setFailed(false);
     const tryRead = (pathToTry: string) =>
-      invoke<{ embedded?: { kind?: string; mime?: string; base64?: string }; kind?: string; mime?: string; base64?: string }>('project.document.read', {
+      invoke<{ media?: { kind?: string; mime?: string; base64?: string }; embedded?: { kind?: string; mime?: string; base64?: string }; kind?: string; mime?: string; base64?: string }>('project.document.read', {
         projectId,
         target: pathToTry,
       });
@@ -151,7 +151,7 @@ function NotebookImage({
         try {
           const res = await tryRead(candidate);
           if (!alive) return;
-          const emb = res?.embedded ?? (res?.kind === 'image' ? res : undefined);
+          const emb = res?.media ?? res?.embedded ?? (res?.kind === 'image' ? res : undefined);
           if (emb?.kind === 'image' && emb.base64) {
             const url = `data:${emb.mime || 'image/png'};base64,${emb.base64}`;
             notebookImageCache.set(cacheKey, url);
