@@ -2794,3 +2794,297 @@ button.md-image-chip:hover {
 /* Real transparency preserves costume colors on every theme. */
 .portrait.seasonal-portrait img, .avatar-face img.seasonal-avatar, .teammate-card-art.seasonal-card-art { mix-blend-mode: normal; }
 .portrait.seasonal-portrait:not(.adjusted):not(.mini) img { object-fit: contain; object-position: center; }
+
+/* ───────────── Scheme A: Dual-Rail Dock + Collapsible Project Drawer ───────────── */
+.app-shell.dual-rail-open {
+  grid-template-columns: 274px minmax(0, 1fr) !important;
+}
+.app-shell.dock-only {
+  grid-template-columns: 58px minmax(0, 1fr) !important;
+}
+.app-shell.dock-only .attention-panel {
+  left: 66px;
+}
+body:not(.is-fullscreen) .app-shell.dock-only .studio-welcome > .room-backdrop {
+  inset: 30px 0 0 58px;
+}
+body.is-fullscreen .app-shell.dock-only .studio-welcome > .room-backdrop {
+  inset: 0 0 0 58px;
+}
+
+.sidebar.dual-rail {
+  display: flex !important;
+  flex-direction: row !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  overflow: visible !important;
+}
+
+/* Far-left 58px Dock Rail */
+.dock-rail {
+  width: 58px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 0 10px;
+  gap: 7px;
+  background: color-mix(in srgb, var(--surface-2) 86%, var(--bg));
+  border-right: 1px solid var(--line);
+  z-index: 3;
+}
+.dock-brand-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.dock-brand-btn:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  transform: scale(1.04);
+}
+.dock-sep {
+  width: 26px;
+  height: 1px;
+  background: var(--line-strong);
+  margin: 2px 0;
+  flex: none;
+}
+.dock-icon-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.dock-icon-btn:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+.dock-icon-btn.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  color: var(--accent);
+}
+.dock-rooms {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.dock-rooms::-webkit-scrollbar { display: none; }
+.dock-room-badge {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  flex: none;
+}
+.dock-room-badge:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+  transform: translateY(-1px);
+}
+.dock-room-badge.active {
+  background: var(--accent);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 36%, transparent);
+}
+.dock-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--surface);
+}
+.dock-dot.working { background: #f59e0b; box-shadow: 0 0 6px rgba(245, 158, 11, 0.7); }
+.dock-dot.unread { background: #10b981; }
+.dock-dot.error { background: #ef4444; }
+
+.dock-spacer { flex: 1; min-height: 8px; }
+
+/* Bottom AI Members + User Avatar in Dock */
+.dock-members {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+}
+.dock-member-btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.dock-member-btn:hover {
+  transform: scale(1.07);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.dock-member-btn.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.dock-member-btn.is-running {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+}
+.dock-qq-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.dock-qq-btn:hover { opacity: 1; transform: scale(1.06); }
+
+.dock-user-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 2px 0;
+}
+.dock-user-slot .user-footer-wrap {
+  width: auto;
+  display: flex;
+  justify-content: center;
+}
+.dock-user-slot .user-footer-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  justify-content: center;
+  gap: 0;
+}
+.dock-user-slot .user-footer-meta,
+.dock-user-slot .user-footer-btn > svg {
+  display: none !important;
+}
+.dock-user-slot .user-footer-popover {
+  left: 52px !important;
+  right: auto !important;
+  bottom: 0 !important;
+  width: 230px;
+  z-index: 80;
+}
+
+/* Second Column: Collapsible Floating Project Drawer (216px) */
+.drawer-rail {
+  width: 216px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px 10px;
+  gap: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 2px 4px;
+  flex: none;
+}
+.drawer-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.drawer-utility-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  flex: none;
+}
+.drawer-rail .sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.drawer-footer {
+  flex: none;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+/* Light Mode Polish for Dual-Rail Dock */
+:root[data-theme="light"] .dock-rail {
+  background: #f1f5fb;
+  border-right-color: rgba(15, 23, 42, 0.08);
+}
+:root[data-theme="light"] .dock-room-badge {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.09);
+  color: #334155;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+:root[data-theme="light"] .dock-room-badge.active {
+  background: #3b6ef5;
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 6px 16px rgba(59, 110, 245, 0.30);
+}
+:root[data-theme="light"] .drawer-rail {
+  background: #f8fafd;
+}
+:root[data-theme="light"] .drawer-utility-bar {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.08);
+}
