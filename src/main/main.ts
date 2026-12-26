@@ -676,8 +676,8 @@ function registerIpc() {
       const action = String(params?.action ?? 'state');
       if (window && !window.isDestroyed()) {
         if (action === 'minimize') window.minimize();
-        else if (action === 'toggleMaximize') { if (window.isFullScreen()) window.setFullScreen(false); else if (window.isMaximized()) window.unmaximize(); else window.maximize(); }
-        else if (action === 'toggleFullscreen') window.setFullScreen(!window.isFullScreen());
+        else if (action === 'toggleMaximize') { if (window.isFullScreen()) toggleWindowFullscreen(window); else if (window.isMaximized()) window.unmaximize(); else window.maximize(); }
+        else if (action === 'toggleFullscreen') toggleWindowFullscreen(window);
         else if (action === 'restart') { relaunchApp(); return { maximized: false, fullScreen: false }; }
         else if (action === 'close') window.close();
       }
@@ -777,6 +777,24 @@ function showMainWindow(reason: string) {
 function notifyRoomVisibility(){
   if(ready&&window&&!window.isDestroyed())void request('internal.room.opened',{visible:window.isVisible()&&!window.isMinimized()},10_000).catch(()=>{});
 }
+let wasMaximizedBeforeFullscreen = false;
+function toggleWindowFullscreen(win: BrowserWindow): void {
+  const next = !win.isFullScreen();
+  if (next) {
+    wasMaximizedBeforeFullscreen = win.isMaximized();
+    if (process.platform === 'win32' && wasMaximizedBeforeFullscreen) {
+      win.unmaximize();
+    }
+    win.setFullScreen(true);
+  } else {
+    win.setFullScreen(false);
+    if (wasMaximizedBeforeFullscreen) {
+      wasMaximizedBeforeFullscreen = false;
+      win.maximize();
+    }
+  }
+}
+
 function createWindow() {
   const iconPath=path.join(dist,'fountain-icon-dark.ico'),icon=nativeImage.createFromPath(path.join(dist,'fountain.png'));
   if (icon.isEmpty()) throw new Error('FountAIn 窗口图标缺失，请使用完整程序包。');
@@ -789,7 +807,7 @@ function createWindow() {
   window.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && input.key === 'F11' && window && !window.isDestroyed()) {
       event.preventDefault();
-      window.setFullScreen(!window.isFullScreen());
+      toggleWindowFullscreen(window);
     }
   });
   const launcher = process.env.FOUNTAIN_LAUNCHER;
