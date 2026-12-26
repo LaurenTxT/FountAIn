@@ -239,9 +239,10 @@ export default function App() {
   }, [currentViewedRoomId]);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || !snapshot.backendReady) return;
     const rooms = snapshot.rooms ?? [];
     if (!roomRevisionsReadyRef.current) {
+      if (rooms.length === 0) return;
       const init = new Map<string, number>();
       for (const r of rooms) {
         if (r.roomId === 'global' || r.roomId.startsWith('project:')) init.set(r.roomId, r.revision ?? 0);
@@ -255,7 +256,7 @@ export default function App() {
       if (r.roomId !== 'global' && !r.roomId.startsWith('project:')) continue;
       const prev = roomRevisionsRef.current.get(r.roomId);
       const rev = r.revision ?? 0;
-      if (rev > (prev ?? 0) && r.roomId !== currentViewedRoomId) {
+      if (prev !== undefined && rev > prev && r.roomId !== currentViewedRoomId) {
         newlyUnread.push(r.roomId);
       }
       roomRevisionsRef.current.set(r.roomId, rev);
@@ -268,15 +269,23 @@ export default function App() {
         return next;
       });
     }
-  }, [loaded, snapshot.rooms, currentViewedRoomId]);
+  }, [loaded, snapshot.backendReady, snapshot.rooms, currentViewedRoomId]);
 
   const activeProjectRooms = useMemo(() => {
     const set = new Set<string>();
     for (const r of snapshot.rooms ?? []) {
-      if (r.roomId.startsWith('project:') && r.state?.active) set.add(r.roomId.slice(8));
+      if (
+        r.roomId.startsWith('project:') &&
+        Boolean(r.state?.speaking || r.state?.speakingIds?.length || r.state?.compressing || r.state?.generatingImage)
+      ) {
+        set.add(r.roomId.slice(8));
+      }
+    }
+    for (const run of snapshot.runs ?? []) {
+      if (run.projectId && isActiveRun(run)) set.add(run.projectId);
     }
     return set;
-  }, [snapshot.rooms]);
+  }, [snapshot.rooms, snapshot.runs]);
   useEffect(() => {
     if (projectId && !workProjects.some(project => project.id === projectId)) setProjectId('');
   }, [workProjects, projectId]);
@@ -551,7 +560,7 @@ export default function App() {
       <nav className="place-list" aria-label="房间">
       <button type="button" className={`room-entry ${view === 'room' ? 'selected' : ''} ${snapshot.room.state.active ? 'active' : ''}`} aria-current={view==='room'?'page':undefined} title={snapshot.room.state.active ? `${team.get(snapshot.room.state.speaking)?.name ?? '大家'} 正在说话…` : snapshot.room.messages.length ? `${snapshot.room.messages.length} 条消息` : '闲聊或开会，不绑定项目'} onClick={() => setView('room')}>
         <MessagesSquare size={16} /><span><strong>茶歇室</strong></span>
-        {snapshot.room.state.active ? <span className="status-dot sidebar-working-dot" title="正在发言…" /> : unreadRooms.has('global') ? <span className="sidebar-unread-dot" title="已完成，有新消息" /> : null}
+        {Boolean(snapshot.room.state.speaking || snapshot.room.state.speakingIds?.length || snapshot.room.state.compressing || snapshot.room.state.generatingImage) ? <span className="status-dot sidebar-working-dot" title="正在发言…" /> : unreadRooms.has('global') ? <span className="sidebar-unread-dot" title="已完成，有新消息" /> : null}
       </button>
       <button type="button" className={'room-entry '+(view==='roundtable'?'selected':'')} aria-current={view==='roundtable'?'page':undefined} title={snapshot.roundtable?.topics.length?snapshot.roundtable.topics.length+' 个议题':'独立评审、比稿与方案比较'} onClick={()=>{setView('roundtable');setSessionId('');}}><Users size={16}/><span><strong>圆桌</strong></span></button>
       <AttentionEntry summary={snapshot.attention} onOpen={openAttention} onIgnore={item=>invoke('attention.dismiss',{id:item.id,fingerprint:item.fingerprint})} />
