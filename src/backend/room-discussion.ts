@@ -803,7 +803,7 @@ export class RoomDiscussionController {
         : ` 本房间默认兜底 Leader 为 ${leaderMember.name}；若本轮任务由你发起或被用户点名牵头，请直接定分工并在大家并行做完后由你统一汇总，无需强行转交给 ${leaderMember.name}。`
       : '';
     const priorityQuestion = d.interruption ? '优先直接回答用户刚插话的问题。' : '';
-    const languageHint = ' 无论用户用中文还是英文提问，一律使用中文回答；在关键概念、术语、定理或核心要点处采用中英双语对照（除非用户明确要求纯英文产出）；画 ```text 字符示意图时图内只用纯英文和标准 ASCII 符号（|-+o>），不混入中文；当用户需要你打开网页、点击交互或查看实时网页画面时，可直接调用本机全局命令 ego-browser（先运行 ego-browser skill 了解用法）操作浏览器并截图查看。';
+    const languageHint = ' 无论用户用中文还是英文提问，一律使用中文回答；在关键概念、术语、定理或核心要点处采用中英双语对照（除非用户明确要求纯英文产出）；画 ```text 字符示意图时图内只用纯英文和标准 ASCII 符号（|-+o>），不混入中文；当用户需要你打开网页、点击交互或查看实时网页画面时，可直接调用本机全局命令 ego-browser（先运行 ego-browser skill 了解用法）操作浏览器并截图查看；当承接的任务包含多个彼此独立的子模块、多份资料或多章节并行核查/调研时，可按需在自身执行环境内开启多个并行子智能体（Subagents）分工提速，汇总验证后再统一交付（简单任务直接完成，无需硬拆）。';
 
     // Lean context object — strip noisy internal scheduler flags unless actually relevant
     const context: Record<string, unknown> = {
