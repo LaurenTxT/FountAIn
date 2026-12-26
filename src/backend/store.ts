@@ -430,7 +430,7 @@ export class Store {
     const projects=new Set(this.list<Project>('projects').filter(p=>!p.kind).map(p=>p.id));
     const latestAt=new Map<string,string>();
     try {
-      const rows=this.sql("SELECT COALESCE(json_extract(value,'$.roomId'),'global') AS rid, MAX(json_extract(value,'$.at')) AS lastAt FROM entities WHERE entity='room_messages' AND COALESCE(json_extract(value,'$.status'),'done')='done' AND COALESCE(json_extract(value,'$.system'),0)=0 AND COALESCE(json_extract(value,'$.contextOnly'),0)=0 GROUP BY rid").all() as {rid:string;lastAt?:string}[];
+      const rows=this.sql("SELECT COALESCE(json_extract(m.value,'$.roomId'), json_extract(t.value,'$.roomId'), 'global') AS rid, MAX(json_extract(m.value,'$.at')) AS lastAt FROM entities m LEFT JOIN entities t ON t.entity='room_threads' AND t.id=COALESCE(json_extract(m.value,'$.threadId'),'room-main') WHERE m.entity='room_messages' AND COALESCE(json_extract(m.value,'$.status'),'done')='done' AND COALESCE(json_extract(m.value,'$.system'),0)=0 AND COALESCE(json_extract(m.value,'$.contextOnly'),0)=0 GROUP BY rid").all() as {rid:string;lastAt?:string}[];
       for(const row of rows)if(row.rid&&row.lastAt)latestAt.set(row.rid,String(row.lastAt));
     } catch {}
     return this.list<RoomState>('room_states').filter(s=>s.roomId==='global'||s.roomId?.startsWith('roundtable:')&&this.get('roundtable_topics',s.roomId.slice(11))||projects.has(s.roomId?.slice(8)??'')).map(s=>({
