@@ -3462,6 +3462,35 @@ export class Engine {
         return this.store.roomView(this.roomId);
       case "room.send":
         return this.roomSend(params);
+      case "room.syncSideThread": {
+        const roomId = (typeof params?.roomId === "string" && params.roomId.trim() ? params.roomId.trim() : "global") as RoomId;
+        const branchKey = String(params?.branchKey ?? "").trim();
+        const excerpt = String(params?.excerpt ?? "").trim();
+        const memberName = String(params?.memberName ?? "成员").trim();
+        const turns = Array.isArray(params?.turns) ? params.turns as { question?: string; answer?: string }[] : [];
+        if (!branchKey || !turns.length) return { synced: false };
+        const lines = [
+          `[分支追问记录 · 针对「${excerpt.slice(0, 120)}」 · 解答成员：${memberName}]`,
+          ...turns.map((t, i) => `Q${i + 1}: ${String(t.question ?? "").trim()}\nA${i + 1}: ${String(t.answer ?? "").trim()}`),
+        ];
+        const msgId = `side-thread:${branchKey.slice(0, 80)}`;
+        const thread = this.store.currentRoomThread(roomId);
+        const existing = this.store.get<RoomMessage>("room_messages", msgId);
+        const msg: RoomMessage = {
+          id: msgId,
+          roomId,
+          threadId: thread.id,
+          author: "system",
+          authorName: "系统",
+          text: lines.join("\n\n").slice(0, 12000),
+          at: existing?.at ?? new Date().toISOString(),
+          status: "done",
+          system: true,
+          contextOnly: true,
+        };
+        this.store.put("room_messages", msgId, msg);
+        return { synced: true };
+      }
       case "room.swarm.start":
         return this.roomSwarmStart(params);
       case "room.swarm.stop":

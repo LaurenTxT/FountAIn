@@ -49,6 +49,7 @@ export const RENDERER_METHODS: readonly string[] = [
   'projectRoom.ensure',
   'room.get',
   'room.send',
+  'room.syncSideThread',
   'room.swarm.start',
   'room.swarm.stop',
   'room.midTurn',

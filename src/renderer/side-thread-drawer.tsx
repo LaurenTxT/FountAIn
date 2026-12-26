@@ -191,11 +191,35 @@ export function SideThreadDrawer({
 
   const member = members.find(m => m.id === memberId) ?? defaultMember;
 
-  // Persist branch turns & sessionId so closing the drawer never loses history
+  const lastSyncedSigRef = useRef('');
+
+  // Persist branch turns & sessionId so closing the drawer never loses history,
+  // and sync completed Q&A into room contextOnly messages so all room members can see them.
   useEffect(() => {
     if (!turns.length && !sessionId) return;
     persistSavedThread(storageKey, { sessionId, memberId, turns, excerpt: target.excerpt, updatedAt: Date.now() });
-  }, [storageKey, sessionId, memberId, turns, target.excerpt]);
+    const pairs: { question: string; answer: string }[] = [];
+    for (let i = 0; i < turns.length; i++) {
+      if (turns[i].role === 'user') {
+        const next = turns[i + 1];
+        if (next && next.role === 'assistant' && next.text.trim()) {
+          pairs.push({ question: turns[i].text.trim(), answer: next.text.trim() });
+        }
+      }
+    }
+    if (!pairs.length) return;
+    const sig = `${storageKey}:${pairs.length}:${pairs[pairs.length - 1]?.answer.length ?? 0}`;
+    if (sig === lastSyncedSigRef.current) return;
+    lastSyncedSigRef.current = sig;
+    const roomId = projectId ? `project:${projectId}` : 'global';
+    void invoke('room.syncSideThread', {
+      roomId,
+      branchKey: storageKey,
+      excerpt: target.excerpt,
+      memberName: member?.name || memberId,
+      turns: pairs,
+    }).catch(() => {});
+  }, [storageKey, sessionId, memberId, turns, target.excerpt, projectId, member?.name, invoke]);
 
   const latestRun = useMemo(() => {
     if (!sessionId) return undefined;
