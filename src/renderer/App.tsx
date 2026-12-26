@@ -434,7 +434,6 @@ export default function App() {
   function projectMenuItems(target: Project): MenuItem[] {
     const busy = snapshot.sessions.some(item => item.projectId === target.id && isBusy(snapshot, item.id)),hasChildren=descendantIds(snapshot.projects,target.id).length>1;
     return [
-      ...(hasChildren ? [{ label: '打开总项目室', icon: <FolderOpen size={14} />, onSelect: () => openProject(target) }] : []),
       {label:'添加子项目…',icon:<Plus size={14}/>,onSelect:()=>setHierarchy({mode:'child',target})},
       {label:'归属与修改范围…',icon:<GitMerge size={14}/>,onSelect:()=>setHierarchy({mode:'move',target})},
       { label: '重命名', icon: <Pencil size={14} />, onSelect: () => setRenaming({ kind: 'project', id: target.id, value: target.name }) },
@@ -593,7 +592,7 @@ export default function App() {
                 if(target)void reorderProject(item,target,up?'before':'after');
               }} aria-selected={item.id===projectId} aria-expanded={hasChildren?!collapsedProjects.has(item.id):undefined} style={{paddingLeft:Math.min(depth,6)*12}} onContextMenu={event => openMenu(event, projectMenuItems(item))}>
               {hasChildren?<button type="button" className="project-tree-toggle" aria-label={(collapsedProjects.has(item.id)?'展开':'收起')+' '+item.name+' 的子项目'} onClick={()=>setCollapsedProjects(old=>{const next=new Set(old);if(next.has(item.id))next.delete(item.id);else next.add(item.id);return next;})}>{collapsedProjects.has(item.id)?<ChevronRight size={13}/>:<ChevronDown size={13}/>}</button>:<span className="project-tree-spacer"/>}
-              <button type="button" className="list-row-main" onClick={() => hasChildren ? setCollapsedProjects(old => { const next = new Set(old); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next; }) : openProject(item)} onDoubleClick={() => { window.clearTimeout(inviteTimer.current); setRenaming({ kind: 'project', id: item.id, value: item.name }); }} title={treePath.join(' / ')+' · '+item.directory}>
+              <button type="button" className="list-row-main" onClick={() => openProject(item)} onDoubleClick={() => { window.clearTimeout(inviteTimer.current); setRenaming({ kind: 'project', id: item.id, value: item.name }); }} title={treePath.join(' / ')+' · '+item.directory}>
                 {(hasChildren ? !collapsedProjects.has(item.id) : item.id === projectId) ? <FolderOpen size={15} /> : <Folder size={15} />}
                 <span className="project-item-name">{item.name}</span>
                 {(() => {
