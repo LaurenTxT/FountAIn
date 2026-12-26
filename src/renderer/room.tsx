@@ -1031,7 +1031,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     const canSideThread = message.author !== 'user' && !archived && message.status !== 'speaking';
     return [
       ...(canSideThread ? [{ label: '分支追问', icon: <MessageSquarePlus size={14} />, onSelect: () => openSideThread({ message }) }] : []),
-      { label: '复制文字', icon: <Copy size={14} />, disabled: !text, onSelect: () => { void copyText(text); } },
+      ...(message.author === 'user' ? [{ label: '复制文字', icon: <Copy size={14} />, disabled: !text, onSelect: () => { void copyText(text); } }] : []),
       ...(canRecall ? [
         { label: '撤回并重新编辑', icon: <Pencil size={14} />, onSelect: () => void recallMessage(message, true) },
         { label: '撤回消息', icon: <RotateCcw size={14} />, onSelect: () => void recallMessage(message, false) },
@@ -1642,7 +1642,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             })()}
             <div className="room-message-actions">
               <Reactions message={message} name={authorName} userAvatar={profile.avatar} onToggle={reactable ? emoji => void react(message, emoji) : undefined} />
-              {message.status !== 'speaking' && <span className="room-tools">{(message.status === 'failed' || message.status === 'stopped') && !archived && !historyOnly && member && <button type="button" className="button small secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', fontSize: 12 }} disabled={sending || busy || !snapshot.backendReady} title={`在原位重试 ${member.name} 的这条回复`} onClick={() => void invoke('room.retryMessage', { messageId: message.id }).catch(() => {})}><RotateCcw size={12} />重试</button>}{text && <button type="button" className="icon-button room-action-ico" aria-label="复制文字" title="复制文字" onClick={() => void copyText(text)}><Copy size={13} /></button>}{canReply && <button type="button" className="icon-button room-action-ico" aria-label={`回复 ${name(message)} 的消息`} title="回复这条" onClick={() => replyToMessage(message)}><Reply size={14} /></button>}{moreButton(message, canReply)}</span>}
+              {message.status !== 'speaking' && <span className="room-tools">{(message.status === 'failed' || message.status === 'stopped') && !archived && !historyOnly && member && <button type="button" className="button small secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', fontSize: 12 }} disabled={sending || busy || !snapshot.backendReady} title={`在原位重试 ${member.name} 的这条回复`} onClick={() => void invoke('room.retryMessage', { messageId: message.id }).catch(() => {})}><RotateCcw size={12} />重试</button>}{text && <button type="button" className="icon-button room-action-ico" aria-label="复制文字" title="复制文字" onClick={() => void copyText(text)}><Copy size={13} /></button>}{!archived && <button type="button" className="icon-button room-action-ico" aria-label="分支追问" title="分支追问" onClick={() => openSideThread({ message })}><GitBranch size={13} /></button>}{canReply && <button type="button" className="room-reply-btn" aria-label={`回复 ${name(message)} 的消息`} title="回复这条" onClick={() => replyToMessage(message)}><Reply size={13} /><span>回复</span></button>}</span>}
             </div>
             {personal?.messageActions?.(message,messages)}
           </div>
