@@ -15,7 +15,7 @@ import { isSendKey } from './composer-keys';
 import { RoomBackdrop } from './room-backdrop';
 import { projectRelayRequest } from '../shared/project-relay';
 import { MessageScrollRail } from './message-rail';
-import { Markdown, highlightMentions } from './Markdown';
+import { Markdown, highlightMentions, plainText } from './Markdown';
 import { Avatar, Portrait, UserAvatar, useTeam, type TeamMember } from './members';
 import { copyText, runnable, time, type Invoke } from './ui';
 import { NewTopicDialog, SummaryNote, TopicPanel, useSummarizer } from './topics';
@@ -49,13 +49,7 @@ export type RoomFocus = { threadId?: string; messageId?: string; nonce: number }
 const mergeMessages = (...groups: RoomMessage[][]) => [...new Map(groups.flat().map(message => [message.id, message])).values()];
 
 function cleanReplySnippet(raw: string, maxLen = 80): string {
-  return raw
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/(?:^|\s)(?:#{1,6}|---+|\*\*\*+)\s*/g, ' ')
-    .replace(/[*_`~>]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
+  return plainText(raw).slice(0, maxLen);
 }
 const QUESTION_STOP = /[？?。！!]+$/u;
 const REC_TAG = /[（(]\s*(?:推荐|建议|优先)\s*[）)]|^(?:推荐|建议)[：:]\s*/u;
@@ -1343,11 +1337,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               <span className="room-meta"><time>{time(message.at)}</time><strong>{name(message)}</strong></span>
               {message.ownerInterruption && <small className="room-interruption-target">打断提问 · @{message.ownerInterruption.memberName || '全体'}</small>}
               {quoteId && <div className="room-user-quote">{message.ownerInterruption?'引用':'回复'} {quoted ? (() => {
-                const clean = quoted.text
-                  .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-                  .replace(/[*_`#>~$]+/g, '')
-                  .replace(/\s+/g, ' ')
-                  .trim();
+                const clean = plainText(quoted.text);
                 return `${name(quoted)}：${clean.slice(0, 72)}${clean.length > 72 ? '…' : ''}`;
               })() : '较早消息'}</div>}
               <div className="room-bubble" onContextMenu={event => openMessageMenu(event, messageMenu(message, false))}>{highlightMentions(message.text, `u-${message.id}`)}</div>

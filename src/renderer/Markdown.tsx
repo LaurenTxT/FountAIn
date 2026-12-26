@@ -163,7 +163,7 @@ const LATEX_LITERAL_ESCAPES: Record<string, string> = { '{': '\uE000', '}': '\uE
 const LATEX_LITERAL_VALUES = Object.fromEntries(Object.entries(LATEX_LITERAL_ESCAPES).map(([value, escaped]) => [escaped, value]));
 // Members sometimes place a long-arrow command between separate inline formulas.
 // Only text nodes are normalized, so literal code and Windows paths remain intact.
-const PROSE_LONG_ARROW = /(?<![\w:\\/])\\(Longleftrightarrow|Longrightarrow|Longleftarrow|longleftrightarrow|longrightarrow|longleftarrow|longmapsto)\b/g;
+const PROSE_LONG_ARROW = /(?<![\w:\\/])\\(Longleftrightarrow|Longrightarrow|Longleftarrow|longleftrightarrow|longrightarrow|longleftarrow|longmapsto|Leftrightarrow|Rightarrow|Leftarrow|leftrightarrow|rightarrow|leftarrow|implies|iff|mapsto)\b/g;
 const LATEX_ACCENTS: Record<string, string> = { tilde: '˜', widetilde: '˜', hat: 'ˆ', widehat: 'ˆ', vec: '→', ddot: '¨', breve: '˘', check: 'ˇ', acute: '´', grave: '`' };
 const LATEX_TEXT_TAGS: Record<string, 'strong' | 'em' | 'code' | 'span'> = {
   textbf: 'strong', textit: 'em', emph: 'em', texttt: 'code',
@@ -565,9 +565,20 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink, rende
   }) : [node]);
 }
 
-/** Plain one-line text for previews: markdown punctuation removed. */
+/** Plain one-line text for previews: markdown punctuation removed and LaTeX symbols normalized. */
 export function plainText(text: string) {
-  return text.replace(/```[\s\S]*?```/g, ' ').replace(/<br\s*\/?>/gi, ' ').replace(/[*_`~>#|]+/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}/g, '$1/$2')
+    .replace(/\\(?:text|mathrm|mathbf|textbf|textit|emph|operatorname)\{([^{}]+)\}/g, '$1')
+    .replace(/\\([{}])/g, '$1')
+    .replace(/(?<![\w:\\/])\\([A-Za-z]+)\b/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
+    .replace(/[*_`~>#|$]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function CodeBlock({ lang, text }: { lang: string; text: string }) {
