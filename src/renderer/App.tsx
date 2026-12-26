@@ -503,7 +503,6 @@ export default function App() {
       <div className="sidebar-top-bar">
         <button type="button" className="sidebar-search-pill" onClick={() => setSwitcher(true)} title="快速搜索与跳转 (Ctrl+K)" aria-label="快速搜索">
           <Search size={14} />
-          <kbd>Ctrl K</kbd>
         </button>
         <div className="sidebar-quick-pills" role="navigation" aria-label="快捷入口">
           <button type="button" className={`sidebar-quick-pill ${view === 'room' ? 'active' : ''}`} onClick={() => setView('room')} title="茶歇室" aria-label="茶歇室">
