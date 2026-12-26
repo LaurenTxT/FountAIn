@@ -197,24 +197,34 @@ function mathArgument(source: string, offset: number): { content: string; end: n
 
 // Parse environments before simplifying braces or commands. In particular, an
 // ampersand inside \text{...} is content rather than a column separator.
-const CASES_TOKEN = /\\(begin|end)\s*\{(d?cases)\}|\\(begin|end)(d?cases)\b/g;
-function casesEnvironment(source: string) {
-  const pattern = new RegExp(CASES_TOKEN.source, 'g');
+const ENV_NAMES = 'd?cases|bmatrix|pmatrix|vmatrix|Vmatrix|Bmatrix|smallmatrix|matrix|aligned|align\\*?|gathered|gather\\*?|array';
+const ENV_TOKEN = new RegExp(`\\\\(begin|end)\\s*\\{(${ENV_NAMES})\\}|\\\\(begin|end)(${ENV_NAMES})\\b`, 'g');
+function mathEnvironment(source: string) {
+  const pattern = new RegExp(ENV_TOKEN.source, 'g');
   const opening = pattern.exec(source);
   if (!opening || (opening[1] ?? opening[3]) !== 'begin') return undefined;
+  const envName = (opening[2] ?? opening[4])!;
   let depth = 1, closing: RegExpExecArray | null;
   while ((closing = pattern.exec(source))) {
-    depth += (closing[1] ?? closing[3]) === 'begin' ? 1 : -1;
-    if (!depth) return { start: opening.index, body: source.slice(opening.index + opening[0].length, closing.index), end: pattern.lastIndex };
+    const kind = closing[1] ?? closing[3];
+    const name = closing[2] ?? closing[4];
+    if (name !== envName) continue;
+    depth += kind === 'begin' ? 1 : -1;
+    if (!depth) {
+      let body = source.slice(opening.index + opening[0].length, closing.index);
+      if (envName === 'array') body = body.replace(/^\s*\{[^{}]*\}/, '');
+      return { start: opening.index, env: envName, body, end: pattern.lastIndex };
+    }
   }
   return undefined;
 }
-function casesRows(source: string): string[][] {
+function envRows(source: string): string[][] {
   const rows: string[][] = [[]];
   let cell = '', braces = 0, environments = 0;
   const pushCell = () => { rows[rows.length - 1].push(cell.trim()); cell = ''; };
+  const nestedToken = new RegExp(`^(?:\\\\(?:begin|end)\\s*\\{(?:${ENV_NAMES})\\}|\\\\(?:begin|end)(?:${ENV_NAMES})\\b)`);
   for (let i = 0; i < source.length;) {
-    const rest = source.slice(i), token = rest.match(/^(?:\\(?:begin|end)\s*\{d?cases\}|\\(?:begin|end)d?cases\b)/);
+    const rest = source.slice(i), token = rest.match(nestedToken);
     if (token) { environments += token[0].startsWith('\\begin') ? 1 : -1; cell += token[0]; i += token[0].length; continue; }
     if (rest.startsWith('\\\\') && braces === 0 && environments === 0) {
       pushCell(); rows.push([]); i += 2;
@@ -233,21 +243,47 @@ function casesRows(source: string): string[][] {
 }
 
 function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
-  const cases = casesEnvironment(expr);
-  if (cases) {
-    const rows = casesRows(cases.body);
-    return [...renderLatexNodes(expr.slice(0, cases.start), `${keyPrefix}-before`),
-      <span className="md-math-cases" key={`${keyPrefix}-cases`}>
+  const env = mathEnvironment(expr);
+  if (env) {
+    const rows = envRows(env.body);
+    let node: ReactNode;
+    if (env.env === 'cases' || env.env === 'dcases') {
+      node = <span className="md-math-cases" key={`${keyPrefix}-cases`}>
         <svg className="md-math-cases-bracket" viewBox="0 0 16 100" preserveAspectRatio="none" aria-hidden="true"><path d="M15 1 C5 1 5 10 5 25 L5 40 Q5 50 1 50 Q5 50 5 60 L5 75 C5 90 5 99 15 99" fill="none" stroke="currentColor" vectorEffect="non-scaling-stroke"/></svg>
         <span className="md-math-cases-rows">{rows.map((row, index) => <span className="md-math-cases-row" key={index}>{row.map((cell, column) => <span className="md-math-cases-cell" key={column}>{renderLatexNodes(cell, `${keyPrefix}-${index}-${column}`)}</span>)}</span>)}</span>
-      </span>, ...renderLatexNodes(expr.slice(cases.end), `${keyPrefix}-after`)];
+      </span>;
+    } else if (/^(?:aligned|align\*?|gathered|gather\*?)$/.test(env.env)) {
+      node = <span className="md-math-aligned" key={`${keyPrefix}-aligned`}>
+        {rows.map((row, index) => <span className="md-math-aligned-row" key={index}>{row.map((cell, column) => <span className="md-math-aligned-cell" key={column}>{renderLatexNodes(cell, `${keyPrefix}-${index}-${column}`)}</span>)}</span>)}
+      </span>;
+    } else {
+      const cols = Math.max(1, ...rows.map(r => r.length));
+      const kind = env.env.replace(/\*$/, '');
+      node = <span className={`md-math-matrix md-math-matrix-${kind}`} key={`${keyPrefix}-mat`}>
+        <span className="md-math-matrix-grid" style={{ gridTemplateColumns: `repeat(${cols}, auto)` }}>
+          {rows.flatMap((row, rIdx) => Array.from({ length: cols }, (_, cIdx) => (
+            <span className="md-math-matrix-cell" key={`${rIdx}-${cIdx}`}>
+              {row[cIdx] ? renderLatexNodes(row[cIdx], `${keyPrefix}-${rIdx}-${cIdx}`) : ''}
+            </span>
+          )))}
+        </span>
+      </span>;
+    }
+    return [
+      ...renderLatexNodes(expr.slice(0, env.start), `${keyPrefix}-before`),
+      node,
+      ...renderLatexNodes(expr.slice(env.end), `${keyPrefix}-after`),
+    ];
   }
   const s = expr
     .replace(/\\xrightarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '—$1→')
     .replace(/\\xleftarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '←$1—')
     .replace(/\*\*([^*\n]+?)\*\*/g, '\\textbf{$1}')
     .replace(/\\(overline|underline|tilde|widetilde|hat|widehat|bar|vec|dot|ddot|breve|check|acute|grave)(?![a-zA-Z])\s*(\\[a-zA-Z]+|[^\s{}\\])/g, '\\$1{$2}')
-    .replace(/\\(?:text|mathrm|operatorname|mathbf|mathit|mathsf|mathtt|mathcal|mathbb)\{([^{}]*)\}/g, '$1')
+    .replace(/\\(?:mathbf|boldsymbol|bm)(?![a-zA-Z])\s*\{([^{}]*)\}/g, '\\textbf{$1}')
+    .replace(/\\(?:mathbf|boldsymbol|bm)(?![a-zA-Z])\s+([A-Za-z0-9])/g, '\\textbf{$1}')
+    .replace(/\\(?:text|mathrm|operatorname|mathit|mathsf|mathtt|mathcal|mathbb)\{([^{}]*)\}/g, '$1')
+    .replace(/\\(?:mathrm|mathit|mathsf|mathtt|mathcal|mathbb)(?![a-zA-Z])\s+([A-Za-z0-9])/g, '$1')
     .replace(/\\(?:d|t)?frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)')
     .replace(/\\([a-zA-Z]+)/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
     .replace(/\\([{}_^%$&#])/g, (_, literal: string) => LATEX_LITERAL_ESCAPES[literal] ?? literal)
@@ -411,7 +447,7 @@ export function renderUnicodeSubSup(text: string, keyPrefix: string): ReactNode 
 function renderInlineCode(code: string, keyPrefix: string, onDocument?: DocumentLink): ReactNode {
   // Recover a complete piecewise formula accidentally wrapped in backticks.
   // Fenced code blocks continue to display the original source verbatim.
-  if (!code.includes('$') && casesEnvironment(code)) return <span key={keyPrefix} className="md-math">{renderLatexNodes(code, keyPrefix)}</span>;
+  if (!code.includes('$') && mathEnvironment(code)) return <span key={keyPrefix} className="md-math">{renderLatexNodes(code, keyPrefix)}</span>;
   if (isFilePathCode(code)) {
     const trimmed = code.trim();
     const local = projectFileLink(trimmed);
