@@ -80,7 +80,7 @@ const TABLE_DIVIDER = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 function cells(line: string): string[] {
   const source = line.trim().replace(/^\||\|$/g, '');
   // Table separators must not split absolute values in math or pipes in code.
-  const protectedToken = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)/g;
+  const protectedToken = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|\\\[([\s\S]+?)\\\]|(?<!\\)\$([^$\n]+?)\$(?!\d)|\\\(([^\n]+?)\\\)/g;
   let token = protectedToken.exec(source), cell = '';
   const result: string[] = [];
   for (let i = 0; i < source.length;) {
@@ -108,6 +108,36 @@ export function parseBlocks(source: string): Block[] {
       index++; blocks.push({ type: 'code', lang: fence[2] ?? '', text: body.join('\n') }); continue;
     }
     if (!line.trim()) { index++; continue; }
+    // Multi-line \[ ... \] or $$ ... $$ display math blocks (prevent internal `*` or blank lines from splitting the formula)
+    const mathFence = line.match(/^\s*(\\\[|\$\$)\s*(.*)$/);
+    if (mathFence) {
+      const open = mathFence[1];
+      const close = open === '\\[' ? '\\]' : '$$';
+      const rest = mathFence[2] ?? '';
+      if (rest.includes(close)) {
+        const inner = rest.slice(0, rest.indexOf(close)).trim();
+        const after = rest.slice(rest.indexOf(close) + close.length).trim();
+        blocks.push({ type: 'paragraph', text: after ? `$$${inner}$$ ${after}` : `$$${inner}$$` });
+        index++;
+        continue;
+      }
+      const mathLines: string[] = rest ? [rest] : [];
+      index++;
+      while (index < lines.length) {
+        const cur = lines[index];
+        const closePos = cur.indexOf(close);
+        if (closePos >= 0) {
+          const beforeClose = cur.slice(0, closePos).trim();
+          if (beforeClose) mathLines.push(beforeClose);
+          index++;
+          break;
+        }
+        mathLines.push(cur);
+        index++;
+      }
+      blocks.push({ type: 'paragraph', text: `$$${mathLines.join(' ').trim()}$$` });
+      continue;
+    }
     const heading = line.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/);
     if (heading) { blocks.push({ type: 'heading', level: heading[1].length, text: heading[2] }); index++; continue; }
     if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { blocks.push({ type: 'rule' }); index++; continue; }
@@ -569,7 +599,7 @@ function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
   return out.length ? out : [renderUnicodeSubSup(segment, `${keyPrefix}-raw`)];
 }
 
-const INLINE = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|(?<!_)__(?![_\s])([\s\S]+?)(?<![_\s])__(?!_)|~~([^~]+?)~~|(?<![A-Za-z0-9ΣΩΓΔε∅Ø)\]}])\*((?:`[^`]+`|\$[^$\n]+\$|\*\*[^*\n]+\*\*|[^*\s])(?:`[^`]+`|\$[^$\n]+\$|\*\*[^*\n]+\*\*|[^*])*?)\*(?!\*)|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)/g;
+const INLINE = /(`+)([\s\S]+?)\1|\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$(?!\d)|\*\*([\s\S]+?)\*\*|(?<!_)__(?![_\s])([\s\S]+?)(?<![_\s])__(?!_)|~~([^~]+?)~~|(?<![A-Za-z0-9ΣΩΓΔε∅Ø)\]}])\*((?:`[^`]+`|\$[^$\n]+\$|\*\*[^*\n]+\*\*|[^*\s])(?:`[^`]+`|\$[^$\n]+\$|\*\*[^*\n]+\*\*|[^*])*?)\*(?!\*)|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((<[^<>\r\n]+>|[^)\s]+)\)|\\\[([\s\S]+?)\\\]|\\\(([^\n]+?)\\\)/g;
 type DocumentLink = (target: string) => void;
 type ImageRenderer = (target: string, label: string, key: string) => ReactNode | null | undefined;
 type ImageGroupRenderer = (targets: string[], key: string) => ReactNode | null | undefined;
@@ -591,9 +621,9 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink, rende
     if (match.index > last) nodes.push(text.slice(last, match.index));
     const id = `${key}-${count++}`;
     if (match[2] !== undefined) nodes.push(renderInlineCode(match[2], id, onDocument));
-    else if (match[3] !== undefined) nodes.push(<span key={id} className="md-math md-math-display">{renderLatexNodes(match[3].trim(), id)}</span>);
-    else if (match[4] !== undefined) {
-      nodes.push(<span key={id} className="md-math">{renderLatexNodes(match[4].trim(), id)}</span>);
+    else if (match[3] !== undefined || match[13] !== undefined) nodes.push(<span key={id} className="md-math md-math-display">{renderLatexNodes((match[3] ?? match[13]).trim(), id)}</span>);
+    else if (match[4] !== undefined || match[14] !== undefined) {
+      nodes.push(<span key={id} className="md-math">{renderLatexNodes((match[4] ?? match[14]).trim(), id)}</span>);
     }
     else if (match[5] !== undefined || match[6] !== undefined) nodes.push(<strong key={id}>{inline(match[5] ?? match[6], id, onDocument)}</strong>);
     else if (match[7] !== undefined) nodes.push(<del key={id}>{inline(match[7], id, onDocument)}</del>);
@@ -641,6 +671,7 @@ export function plainText(text: string) {
     .replace(/\\(?:text|mathrm|mathbf|textbf|textit|emph|operatorname|boxed|fbox)\{([^{}]+)\}/g, '$1')
     .replace(/\\xrightarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '—$1→')
     .replace(/\\xleftarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '←$1—')
+    .replace(/\\\[|\\\]|\\\(|\\\)/g, '')
     .replace(/\\([{}])/g, '$1')
     .replace(/(?<![\w:\\/])\\([A-Za-z]+)\b/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
     .replace(/[*_`~>#|$]+/g, '')
