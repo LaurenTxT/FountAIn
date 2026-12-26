@@ -2927,3 +2927,20 @@ body.is-fullscreen .app-shell.modern-sidebar-shell .studio-welcome > .room-backd
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.08);
 }
+
+/* ───────────── Larger, More Commanding Welcome Hero & Controls ───────────── */
+.studio-welcome > .welcome-hero {
+  transform: scale(1.12);
+  transform-origin: center top;
+  margin-bottom: 12px;
+}
+.tarot-controls {
+  transform: scale(1.1);
+  transform-origin: center top;
+  margin-top: 10px;
+}
+.studio-welcome > .welcome-footer {
+  transform: scale(1.08);
+  transform-origin: center top;
+  margin-top: 14px;
+}
