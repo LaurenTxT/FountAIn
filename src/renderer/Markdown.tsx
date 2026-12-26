@@ -505,12 +505,16 @@ export function highlightMentions(segment: string, keyPrefix: string): ReactNode
 }
 
 const MATH_GLYPH = '[∈∉⊆⊂⊇⊃∪∩∅Ø∀∃¬∧∨≤≥≠≈≡⇒⇐⇔→←↔×÷±∞∂∇∑∏∫√∘∣∗α-ωΑ-Ω]';
-const MATH_ATOM = `[A-Za-z0-9_{}()\\[\\]|*+^'′<>·=\\-−,]|${MATH_GLYPH}`;
+const MATH_ATOM = `[A-Za-z0-9_{}()\\[\\]|*+^'′<>·=\\-−,…⋯]|\\.\\.\\.|${MATH_GLYPH}`;
 const BARE_UNICODE_MATH = new RegExp(
   `(?:(?:${MATH_ATOM})+(?:\\s+(?:${MATH_ATOM})+)*\\s*)?${MATH_GLYPH}(?:(?:${MATH_ATOM})*(?:\\s+(?:${MATH_ATOM})+)*)?`,
   'g',
 );
-const BARE_ASCII_EQ = /(?<![A-Za-z0-9_/:.?&\-])(?:\([A-Za-z0-9_*+'·]+\)\*?|[A-Za-z](?:[0-9_*']|\([A-Za-z0-9_,]+\))*)\s*=\s*(?:\{[A-Za-z0-9_,*+']+\}|[A-Za-z0-9](?:[0-9_*']|\([A-Za-z0-9_,]+\))*)(?![A-Za-z0-9_])/g;
+const ASCII_TERM = `(?:\\([A-Za-z0-9_*+'·\\-−]+\\)\\*?|[A-Za-z0-9](?:[0-9_*'′]|\\([A-Za-z0-9_,+\\-−]+\\)|\\[[A-Za-z0-9_,+\\-−]+\\])*)`;
+const BARE_ASCII_EQ = new RegExp(
+  `(?<![A-Za-z0-9_/:.?&\\-])(?:\\([A-Za-z0-9_*+'·]+\\)\\*?|[A-Za-z](?:[0-9_*'′]|\\([A-Za-z0-9_,+\\-−]+\\)|\\[[A-Za-z0-9_,+\\-−]+\\])*)\\s*=\\s*(?:\\{[A-Za-z0-9_,*+'\\-−]+\\}|${ASCII_TERM}(?:\\s*[+\\-−]\\s*(?:${ASCII_TERM}|\\.\\.\\.|…|⋯))*)(?![A-Za-z0-9_])`,
+  'g',
+);
 const BARE_MATH = new RegExp(`(${BARE_UNICODE_MATH.source})|(${BARE_ASCII_EQ.source})`, 'g');
 
 function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
@@ -536,7 +540,7 @@ function highlightBareMath(segment: string, keyPrefix: string): ReactNode[] {
         changed = false;
         const trailArrow = raw.match(/\s+[→←↔⇒⇐⇔]$/);
         if (trailArrow) { raw = raw.slice(0, -trailArrow[0].length); end -= trailArrow[0].length; changed = true; continue; }
-        if (/[\s.,;:(\-−]$/.test(raw)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
+        if (/[\s,;:(+\-−]$/.test(raw) || (raw.endsWith('.') && !raw.endsWith('...'))) { raw = raw.slice(0, -1); end--; changed = true; continue; }
         if (raw.endsWith(')') && (raw.match(/\(/g)?.length ?? 0) < (raw.match(/\)/g)?.length ?? 0)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
         if (raw.endsWith('}') && (raw.match(/\{/g)?.length ?? 0) < (raw.match(/\}/g)?.length ?? 0)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
         if (raw.endsWith(']') && (raw.match(/\[/g)?.length ?? 0) < (raw.match(/\]/g)?.length ?? 0)) { raw = raw.slice(0, -1); end--; changed = true; continue; }
