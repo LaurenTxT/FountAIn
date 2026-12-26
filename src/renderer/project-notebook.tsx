@@ -1239,8 +1239,10 @@ export function ProjectNotebook({
                           />
                         )}
                       />
-                    ) : (
+                    ) : blocks.length === 1 && idx === 0 || block.type === 'h1' || block.type === 'h2' || block.type === 'h3' || block.type === 'h4' ? (
                       <span className="feishu-block-placeholder">{placeholder}</span>
+                    ) : (
+                      <span className="feishu-block-placeholder">&nbsp;</span>
                     )}
                   </div>
                 );
