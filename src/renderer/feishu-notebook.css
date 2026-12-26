@@ -8,6 +8,8 @@
   flex: 1;
   min-height: 0;
   height: 100%;
+  padding: 10px 14px 12px;
+  box-sizing: border-box;
   outline: none;
 }
 
