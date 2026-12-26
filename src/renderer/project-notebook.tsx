@@ -9,6 +9,9 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   Bold,
   Check,
   CheckSquare,
@@ -28,6 +31,7 @@ import {
   ListTree,
   Minus,
   NotebookPen,
+  Pencil,
   Plus,
   Quote,
   Redo2,
@@ -107,12 +111,16 @@ function NotebookImage({
   label,
   invoke,
   onZoom,
+  hideCaption = false,
+  widthPct,
 }: {
   projectId: string;
   target: string;
   label: string;
   invoke: Invoke;
   onZoom: (src: string, title: string) => void;
+  hideCaption?: boolean;
+  widthPct?: number;
 }) {
   const cacheKey = `${projectId}:${target}`;
   const [src, setSrc] = useState<string | undefined>(() => notebookImageCache.get(cacheKey));
@@ -161,18 +169,19 @@ function NotebookImage({
   }
   const cleanLabel = label && label !== '截图' ? label : '';
   return (
-    <figure className="notebook-img-wrap">
+    <figure className="notebook-img-wrap" style={widthPct ? { width: `${widthPct}%` } : undefined}>
       <img
         className="notebook-img"
         src={src}
         alt={label || '笔记本截图'}
         title="点击放大查看"
+        style={widthPct ? { width: '100%' } : undefined}
         onClick={(e) => {
           e.stopPropagation();
           onZoom(src, cleanLabel || target.split(/[\\/]/).pop() || '截图');
         }}
       />
-      {cleanLabel && <figcaption className="notebook-img-caption">{cleanLabel}</figcaption>}
+      {!hideCaption && cleanLabel && <figcaption className="notebook-img-caption">{cleanLabel}</figcaption>}
     </figure>
   );
 }
@@ -1326,39 +1335,55 @@ export function ProjectNotebook({
                     {block.type === 'divider' ? (
                       <div className="feishu-divider" onClick={() => setMenuBlockId(block.id)} title="点击打开菜单可删除分割线" />
                     ) : block.type === 'image' ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <NotebookImage
-                          projectId={project.id}
-                          target={block.src ?? ''}
-                          label={block.alt ?? block.text ?? '截图'}
-                          invoke={invoke}
-                          onZoom={(src, title) => setLightbox({ src, title })}
-                        />
-                        {isEditing ? (
-                          <input
-                            value={block.alt ?? ''}
-                            placeholder="添加图片说明…"
-                            autoFocus
-                            style={{ marginTop: 4, textAlign: 'center', fontSize: 11.5, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(110,162,248,0.35)', borderRadius: 5, color: 'var(--ink-2)', padding: '2px 8px', outline: 'none' }}
-                            onChange={(e) =>
-                              commitBlocks((prev) =>
-                                prev.map((b) => (b.id === block.id ? { ...b, alt: e.target.value, text: e.target.value } : b)),
-                              )
-                            }
-                            onBlur={() => setActiveId(null)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') setActiveId(null);
-                            }}
+                      <div className={`feishu-img-block align-${block.align ?? 'center'}`}>
+                        <div className="feishu-img-stage" style={block.widthPct ? { width: `${block.widthPct}%` } : undefined}>
+                          <div className="feishu-img-toolbar" onClick={(e) => e.stopPropagation()}>
+                            <button type="button" className={block.align === 'left' ? 'active' : ''} title="左对齐" onClick={() => commitBlocks((prev) => prev.map((b) => (b.id === block.id ? { ...b, align: 'left' } : b)))}><AlignLeft size={12} /></button>
+                            <button type="button" className={(block.align ?? 'center') === 'center' ? 'active' : ''} title="居中" onClick={() => commitBlocks((prev) => prev.map((b) => (b.id === block.id ? { ...b, align: 'center' } : b)))}><AlignCenter size={12} /></button>
+                            <button type="button" className={block.align === 'right' ? 'active' : ''} title="右对齐" onClick={() => commitBlocks((prev) => prev.map((b) => (b.id === block.id ? { ...b, align: 'right' } : b)))}><AlignRight size={12} /></button>
+                            <span className="feishu-img-sep" />
+                            <button type="button" className={block.widthPct === 45 ? 'active' : ''} title="小图 (45%)" onClick={() => commitBlocks((prev) => prev.map((b) => (b.id === block.id ? { ...b, widthPct: 45 } : b)))}>小</button>
+                            <button type="button" className={block.widthPct === 70 ? 'active' : ''} title="中图 (70%)" onClick={() => commitBlocks((prev) => prev.map((b) => (b.id === block.id ? { ...b, widthPct: 70 } : b)))}>中</button>
+                            <button type="button" className={!block.widthPct || block.widthPct === 100 ? 'active' : ''} title="原宽 (100%)" onClick={() => commitBlocks((prev) => prev.map((b) => (b.id === block.id ? { ...b, widthPct: 100 } : b)))}>大</button>
+                            <span className="feishu-img-sep" />
+                            <button type="button" title="编辑图注" onClick={() => setActiveId(block.id)}><Pencil size={12} /></button>
+                            <button type="button" className="danger" title="删除图片" onClick={() => deleteBlock(block.id)}><Trash2 size={12} /></button>
+                          </div>
+                          <NotebookImage
+                            projectId={project.id}
+                            target={block.src ?? ''}
+                            label={block.alt ?? block.text ?? '截图'}
+                            invoke={invoke}
+                            hideCaption
+                            widthPct={block.widthPct ? 100 : undefined}
+                            onZoom={(src, title) => setLightbox({ src, title })}
                           />
-                        ) : (
-                          <button
-                            type="button"
-                            style={{ border: 'none', background: 'transparent', color: 'var(--ink-3)', fontSize: 11, cursor: 'pointer', opacity: 0.65 }}
-                            onClick={() => setActiveId(block.id)}
-                          >
-                            {block.alt && block.alt !== '截图' ? '编辑说明' : '+ 添加图注'}
-                          </button>
-                        )}
+                          {isEditing ? (
+                            <input
+                              value={block.alt === '截图' ? '' : (block.alt ?? '')}
+                              placeholder="输入图片说明（回车保存）…"
+                              autoFocus
+                              className="feishu-img-caption-input"
+                              onChange={(e) =>
+                                commitBlocks((prev) =>
+                                  prev.map((b) => (b.id === block.id ? { ...b, alt: e.target.value, text: e.target.value } : b)),
+                                )
+                              }
+                              onBlur={() => setActiveId(null)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') setActiveId(null);
+                              }}
+                            />
+                          ) : block.alt && block.alt !== '截图' ? (
+                            <div
+                              className="notebook-img-caption feishu-img-caption-click"
+                              title="点击修改图注"
+                              onClick={() => setActiveId(block.id)}
+                            >
+                              {block.alt}
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
                     ) : block.type === 'bullet' ? (
                       <div className="feishu-list-row">

@@ -740,3 +740,118 @@
   border-color: rgba(15, 23, 42, 0.12);
   color: #1e293b;
 }
+
+/* ── Feishu Image Block: Alignment (Left / Center / Right), Size & Hover Toolbar ── */
+.feishu-img-block {
+  display: flex;
+  width: 100%;
+  margin: 4px 0;
+}
+.feishu-img-block.align-left { justify-content: flex-start; }
+.feishu-img-block.align-center { justify-content: center; }
+.feishu-img-block.align-right { justify-content: flex-end; }
+
+.feishu-img-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+.feishu-img-stage .notebook-img-wrap {
+  margin: 0;
+}
+.feishu-img-toolbar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 19, 30, 0.88);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+.feishu-img-stage:hover .feishu-img-toolbar,
+.feishu-img-toolbar:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+.feishu-img-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.feishu-img-toolbar button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+.feishu-img-toolbar button.active {
+  background: rgba(110, 162, 248, 0.24);
+  color: #93c5fd;
+}
+.feishu-img-toolbar button.danger:hover {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
+}
+.feishu-img-sep {
+  width: 1px;
+  height: 12px;
+  margin: 0 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.feishu-img-caption-click {
+  margin-top: 4px;
+  cursor: text;
+}
+.feishu-img-caption-input {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 11.5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(110, 162, 248, 0.4);
+  border-radius: 5px;
+  color: var(--ink-2, #cbd5e1);
+  padding: 2px 8px;
+  outline: none;
+}
+:root[data-theme="light"] .feishu-img-toolbar {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+}
+:root[data-theme="light"] .feishu-img-toolbar button {
+  color: #475569;
+}
+:root[data-theme="light"] .feishu-img-toolbar button:hover {
+  background: rgba(15, 23, 42, 0.07);
+  color: #0f172a;
+}
+:root[data-theme="light"] .feishu-img-toolbar button.active {
+  background: rgba(59, 130, 246, 0.14);
+  color: #1d4ed8;
+}
+:root[data-theme="light"] .feishu-img-sep {
+  background: rgba(15, 23, 42, 0.12);
+}
+:root[data-theme="light"] .feishu-img-caption-input {
+  background: #f8fafc;
+  color: #1e293b;
+}

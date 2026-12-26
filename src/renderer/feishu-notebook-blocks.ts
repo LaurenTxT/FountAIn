@@ -30,6 +30,8 @@ export interface NotebookBlock {
   lang?: string;
   alt?: string;
   src?: string;
+  align?: 'left' | 'center' | 'right';
+  widthPct?: number;
   tone?: CalloutTone;
   icon?: string;
 }
@@ -123,10 +125,21 @@ export function parseMarkdownToBlocks(markdown: string): NotebookBlock[] {
       continue;
     }
 
-    // Standalone image block
+    // Standalone image block (supports optional Feishu layout suffix in alt: "图注|left|70")
     const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
     if (imgMatch) {
-      blocks.push(createBlock('image', imgMatch[1], { alt: imgMatch[1], src: imgMatch[2] }));
+      const parts = imgMatch[1].split('|');
+      let align: 'left' | 'center' | 'right' = 'center';
+      let widthPct: number | undefined;
+      const captionParts: string[] = [];
+      for (const p of parts) {
+        const t = p.trim().toLowerCase();
+        if (t === 'left' || t === 'center' || t === 'right') align = t;
+        else if (/^(?:45|70|100)$/.test(t)) widthPct = Number(t);
+        else captionParts.push(p);
+      }
+      const cleanAlt = captionParts.join('|').trim();
+      blocks.push(createBlock('image', cleanAlt, { alt: cleanAlt, src: imgMatch[2], align, widthPct }));
       i += 1;
       continue;
     }
@@ -249,9 +262,15 @@ export function serializeBlocksToMarkdown(blocks: NotebookBlock[]): string {
       case 'divider':
         chunks.push('---');
         break;
-      case 'image':
-        chunks.push(`![${b.alt ?? b.text ?? '截图'}](${b.src ?? ''})`);
+      case 'image': {
+        const meta: string[] = [];
+        const cleanAlt = (b.alt ?? b.text ?? '').trim();
+        if (cleanAlt) meta.push(cleanAlt);
+        if (b.align && b.align !== 'center') meta.push(b.align);
+        if (b.widthPct && b.widthPct !== 100) meta.push(String(b.widthPct));
+        chunks.push(`![${meta.join('|') || '截图'}](${b.src ?? ''})`);
         break;
+      }
       case 'code':
         chunks.push(`\`\`\`${b.lang ?? ''}\n${b.text}\n\`\`\``);
         break;
