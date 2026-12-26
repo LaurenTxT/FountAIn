@@ -2923,9 +2923,139 @@ body.is-fullscreen .app-shell.modern-sidebar-shell .studio-welcome > .room-backd
   border-top: 1px solid var(--line);
 }
 
-:root[data-theme="light"] .drawer-utility-bar {
+.sidebar-search-pill {
+  flex: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+.sidebar-search-pill:hover {
+  border-color: var(--line-strong);
+  color: var(--ink-2);
+}
+.sidebar-search-pill span {
+  flex: 1;
+  text-align: left;
+}
+.sidebar-search-pill kbd {
+  font-family: inherit;
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink-3);
+}
+
+.sidebar-quick-pills {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.sidebar-quick-attention {
+  display: flex;
+  min-width: 0;
+}
+.sidebar-quick-attention .room-entry {
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 6px 4px !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  border-radius: 9px !important;
+  border: 1px solid var(--line) !important;
+  background: var(--surface-2) !important;
+  font-size: 12px !important;
+  min-height: 0 !important;
+}
+.sidebar-quick-attention .room-entry span strong {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+:root[data-theme="light"] .sidebar-quick-attention .room-entry {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.sidebar-quick-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 6px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.sidebar-quick-pill:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.sidebar-quick-pill.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+  color: var(--accent);
+  font-weight: 650;
+}
+.sidebar-quick-pill.has-pending {
+  border-color: rgba(245, 158, 11, 0.36);
+  color: var(--ink);
+}
+.quick-pill-badge {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--warn);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dock-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+.sidebar.modern-sidebar .project-tree-row {
+  min-height: 29px;
+  margin-bottom: 1px;
+}
+.sidebar.modern-sidebar .project-tree-row .list-row-main {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+:root[data-theme="light"] .sidebar-search-pill,
+:root[data-theme="light"] .sidebar-quick-pill {
   background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.09);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+:root[data-theme="light"] .sidebar-quick-pill.active {
+  background: rgba(59, 110, 245, 0.10);
+  border-color: rgba(59, 110, 245, 0.30);
+  color: #2563eb;
 }
 
 /* ───────────── Larger, More Commanding Welcome Hero & Controls ───────────── */

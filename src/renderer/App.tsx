@@ -20,7 +20,7 @@ import {
   Activity, CalendarClock, AlertCircle, CheckCircle2, ChevronDown, ChevronRight,
   Folder, FolderOpen, Globe2, Plus, RefreshCw, Settings2, StopCircle, Users, X,
   MoreHorizontal, Trash2, GitMerge, Pencil, MessagesSquare, IdCard, Laptop, Search,
-  GitBranch, GitCompareArrows, Terminal, History, Sun, Moon, PanelRightClose, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench,
+  GitBranch, GitCompareArrows, Terminal, History, Sun, Moon, PanelRightClose, PanelLeftClose, PanelLeftOpen, Sparkles, Wrench, Inbox,
 } from 'lucide-react';
 import { BUILTIN_MEMBERS, DEFAULT_PROFILE, DEFAULT_SETTINGS, rememberExecutors } from '../shared/defaults';
 import type { Project, ProviderId, Session, Settings, Snapshot } from '../shared/types';
@@ -498,29 +498,27 @@ export default function App() {
           </span>
           <span className="compact-brand-name">Fount<span className="welcome-brand-ai">AI</span>n</span>
         </button>
-        <span className="dock-top-actions">
-          <button type="button" className={`dock-mini-btn ${view === 'room' ? 'active' : ''}`} title="茶歇室 · 公共群聊" aria-label="茶歇室" onClick={() => setView('room')}>
-            <MessagesSquare size={15} />
-            {globalRoomHasError ? <span className="dock-dot error" /> : globalRoomWorking ? <span className="dock-dot working" /> : globalRoomUnread ? <span className="dock-dot unread" /> : null}
-          </button>
-          <button type="button" className={`dock-mini-btn ${view === 'roundtable' ? 'active' : ''}`} title="圆桌 · 独立评审与比稿" aria-label="圆桌" onClick={() => { setView('roundtable'); setSessionId(''); }}>
-            <Users size={15} />
-          </button>
-          <button type="button" className="dock-mini-btn" title="快速搜索与跳转 (Ctrl+K)" aria-label="快速搜索" onClick={() => setSwitcher(true)}>
-            <Search size={15} />
-          </button>
-        </span>
       </div>
 
-      <div className="drawer-utility-bar">
-        <IconButton label="桌面浮层" onClick={()=>void invoke('hud.open')}><Laptop size={14}/></IconButton>
-        <IconButton label="自动功能与定时任务" onClick={()=>setAutomationOpen(true)}><CalendarClock size={14}/></IconButton>
-        <IconButton label="用量与额度" onClick={()=>setQuotaOpen(true)}><Activity size={14}/></IconButton>
-        <IconButton label="检查所有成员" onClick={() => void probe()} disabled={probing || !snapshot.backendReady}><RefreshCw size={14} className={probing ? 'spin' : ''} /></IconButton>
-      </div>
+      <button type="button" className="sidebar-search-pill" onClick={() => setSwitcher(true)} title="快速搜索与跳转 (Ctrl+K)">
+        <Search size={13} />
+        <span>搜索项目或消息…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
 
-      <div className="sidebar-attention-top">
-        <AttentionEntry summary={snapshot.attention} onOpen={openAttention} onIgnore={item=>invoke('attention.dismiss',{id:item.id,fingerprint:item.fingerprint})} />
+      <div className="sidebar-quick-pills" role="navigation" aria-label="快捷入口">
+        <button type="button" className={`sidebar-quick-pill ${view === 'room' ? 'active' : ''}`} onClick={() => setView('room')} title="茶歇室 · 公共群聊">
+          <MessagesSquare size={13} />
+          <span>茶歇室</span>
+          {globalRoomHasError ? <span className="dock-dot error" /> : globalRoomWorking ? <span className="dock-dot working" /> : globalRoomUnread ? <span className="dock-dot unread" /> : null}
+        </button>
+        <button type="button" className={`sidebar-quick-pill ${view === 'roundtable' ? 'active' : ''}`} onClick={() => { setView('roundtable'); setSessionId(''); }} title="圆桌 · 独立评审与比稿">
+          <Users size={13} />
+          <span>圆桌</span>
+        </button>
+        <div className="sidebar-quick-attention">
+          <AttentionEntry summary={snapshot.attention} onOpen={openAttention} onIgnore={item=>invoke('attention.dismiss',{id:item.id,fingerprint:item.fingerprint})} />
+        </div>
       </div>
 
       <div className="sidebar-scroll">
@@ -618,7 +616,15 @@ export default function App() {
       </div>
 
       <div className="modern-sidebar-bottom">
-        <div className="dock-section-label">AI 团队</div>
+        <div className="dock-team-head">
+          <span className="dock-section-label">AI 团队</span>
+          <span className="team-header-actions">
+            <IconButton label="桌面浮层" onClick={()=>void invoke('hud.open')}><Laptop size={13}/></IconButton>
+            <IconButton label="自动功能与定时任务" onClick={()=>setAutomationOpen(true)}><CalendarClock size={13}/></IconButton>
+            <IconButton label="用量与额度" onClick={()=>setQuotaOpen(true)}><Activity size={13}/></IconButton>
+            <IconButton label="检查所有成员" onClick={() => void probe()} disabled={probing || !snapshot.backendReady}><RefreshCw size={13} className={probing ? 'spin' : ''} /></IconButton>
+          </span>
+        </div>
         <ErrorBoundary area="团队列表" compact><div className="dock-members" aria-label="AI 团队成员">
           {team.members.filter(member => !member.card.cardHidden).map(member => {
             const id = member.id;
