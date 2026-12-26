@@ -5,6 +5,10 @@ import claudiaArt from './assets/members/claudia.webp';
 import gptiaArt from './assets/members/gptia.webp';
 import dsArt from './assets/members/ds.webp';
 import geminiArt from './assets/members/gemini.webp';
+import geminiChristmas from './assets/members/gemini-christmas.png';
+import claudeChristmas from './assets/members/claude-christmas.png';
+import codexChristmas from './assets/members/codex-christmas.png';
+import dshChristmas from './assets/members/dsh-christmas.png';
 import qwenArt from './assets/members/qwen.webp';
 import kimiArt from './assets/members/kimi.webp';
 import glmArt from './assets/members/glm.jpg';
@@ -23,6 +27,16 @@ const BUILTIN_ART: Record<PortraitTemplateId, { art: string; face: { x: number; 
   grok: { art: grokArt, face: { x: 0.56, y: 0.21, zoom: 3.6 }, aspect: 1433 / 800 },
   minimax: { art: minimaxArt, face: { x: 0.47, y: 0.135, zoom: 3.4 }, aspect: 1433 / 800 },
 };
+const CHRISTMAS_ART: Partial<typeof BUILTIN_ART> = {
+  gemini: { art: geminiChristmas, aspect: 1.5, face: { x: .51, y: .169, zoom: 4.1 } },
+  claude: { art: claudeChristmas, aspect: 1.5, face: { x: .49, y: .139, zoom: 4.6 } },
+  codex: { art: codexChristmas, aspect: 1.5, face: { x: .55, y: .178, zoom: 4.6 } },
+  dsh: { art: dshChristmas, aspect: 1.5, face: { x: .485, y: .159, zoom: 4.2 } },
+};
+export function hasChristmasSkin(card: MemberProfile) {
+  const key = inferArtKey(card);
+  return !!key && !!CHRISTMAS_ART[key];
+}
 const ART_MATCHERS: [PortraitTemplateId, RegExp][] = [
   ['claude', /claude|claudia|anthropic/i],
   ['codex', /\bcodex\b|chatgpt|gptia|\bgpt\b|openai/i],
@@ -48,7 +62,7 @@ export const assetUrl = (file: string) => `fountain-asset://local/${encodeURICom
 export interface TeamMember {
   id: string; executor: PermissionMember; name: string; product: string; motto: string; color: string;
   /** Full portrait (built-in art or an uploaded image); absent means an initial is shown. */
-  art?: string; aspect?: number;
+  art?: string; aspect?: number; seasonalArt?: boolean;
   /** A separate avatar image: fills the circle, or follows avatarFace when the user framed it. */
   avatarImage?: string; avatarFace?: { x: number; y: number; zoom: number };
   face: { x: number; y: number; zoom: number };
@@ -61,13 +75,14 @@ export function buildTeam(profiles: MemberProfile[], executors: AcpExecutor[] = 
     const artKey = inferArtKey(card);
     const builtIn = artKey ? BUILTIN_ART[artKey] : undefined;
     const templateMeta = artKey ? PORTRAIT_TEMPLATES.find(item => item.id === artKey) : undefined;
-    const art = card.portrait ? assetUrl(card.portrait) : builtIn?.art;
+    const seasonal = card.portraitSkin === 'christmas' && artKey ? CHRISTMAS_ART[artKey] : undefined;
+    const art = seasonal?.art ?? (card.portrait ? assetUrl(card.portrait) : builtIn?.art);
     const displayName = /^codex$/i.test(card.name.trim()) ? 'ChatGPT' : card.name;
     return {
       id: card.id, executor: card.executor, name: displayName, product: PROVIDER_NAMES[card.executor], motto: card.motto ?? templateMeta?.motto ?? '',
       color: card.color ?? BUILTIN_MEMBERS.find(member => member.id === card.id)?.color ?? templateMeta?.color ?? '#8a6a52',
-      art, aspect: card.portrait ? undefined : builtIn?.aspect, avatarImage: card.avatar ? assetUrl(card.avatar) : undefined, avatarFace: card.avatar ? card.avatarFace : undefined,
-      face: card.face ?? (card.portrait ? { x: 0.5, y: 0.15, zoom: 3 } : builtIn?.face ?? { x: 0.5, y: 0.15, zoom: 3 }),
+      art, seasonalArt: !!seasonal, aspect: seasonal?.aspect ?? (card.portrait ? undefined : builtIn?.aspect), avatarImage: card.avatar ? assetUrl(card.avatar) : undefined, avatarFace: card.avatar ? card.avatarFace : undefined,
+      face: (seasonal ? card.christmasFraming?.face ?? seasonal.face : card.face) ?? (card.portrait ? { x: 0.5, y: 0.15, zoom: 3 } : builtIn?.face ?? { x: 0.5, y: 0.15, zoom: 3 }),
       userTitle: card.userTitle, persona: card.persona, memory: card.memory, model: card.model, effort: card.effort,
       builtIn: Boolean(card.builtIn), card, catalogId: executors.find(executor => executor.id === card.executor)?.catalogId,
     };
@@ -151,7 +166,7 @@ export function Avatar({ id, member: given, size = 36, mood, ring = true, classN
   return <span className={`avatar member-${member.id} ${ring ? 'ringed' : ''} ${mood ? `mood-${mood}` : ''} ${className}`} style={style} aria-hidden="true">
     <span className="avatar-face">
       {member.avatarImage ? <img className={framed ? 'uploaded' : 'avatar-cover'} src={member.avatarImage} alt="" draggable={false} onLoad={onLoad} />
-        : member.art ? <img className={member.card.portrait ? 'uploaded' : undefined} src={member.art} alt="" draggable={false} onLoad={onLoad} />
+        : member.art ? <img className={member.seasonalArt ? 'seasonal-avatar' : member.card.portrait ? 'uploaded' : undefined} src={member.art} alt="" draggable={false} onLoad={onLoad} />
         : <Initial member={member} />}
     </span>
     {mood && <span className="avatar-status" />}
@@ -163,10 +178,11 @@ export function Portrait({ id, member: given, className = '' }: { id?: string; m
   const team = useTeam();
   const member = given ?? team.get(id) ?? displayFallback(id);
   const { aspect, onLoad } = useImageAspect(member.art, member.aspect);
-  const offset = member.card.portraitOffset;
-  const adjusted = member.card.portraitScale !== undefined || offset !== undefined;
-  const style = { '--portrait-scale': member.card.portraitScale ?? PORTRAIT_SCALE.default, '--portrait-aspect': aspect, '--px': offset?.x ?? 0, '--py': offset?.y ?? 0 } as CSSProperties;
-  return <span className={`portrait member-${member.id} ${member.art ? '' : 'empty'} ${member.card.portrait ? 'uploaded' : ''} ${adjusted ? 'adjusted' : ''} ${className}`} style={style} aria-hidden="true">
+  const offset = member.seasonalArt ? member.card.christmasFraming?.offset : member.card.portraitOffset;
+  const scale = member.seasonalArt ? member.card.christmasFraming?.scale : member.card.portraitScale;
+  const adjusted = scale !== undefined || offset !== undefined;
+  const style = { '--portrait-scale': scale ?? PORTRAIT_SCALE.default, '--portrait-aspect': aspect, '--px': offset?.x ?? 0, '--py': offset?.y ?? 0 } as CSSProperties;
+  return <span className={`portrait member-${member.id} ${member.art ? '' : 'empty'} ${member.card.portrait ? 'uploaded' : ''} ${adjusted ? 'adjusted' : ''} ${member.seasonalArt ? 'seasonal-portrait' : ''} ${className}`} style={style} aria-hidden="true">
     {member.art ? <img src={member.art} alt="" draggable={false} onLoad={onLoad} /> : <span className="portrait-initial">{[...member.name.trim()][0] ?? '?'}</span>}
   </span>;
 }

@@ -344,7 +344,7 @@ export class Store {
     return saved.sort((a,b)=>(a.createdAt??'').localeCompare(b.createdAt??''));
   }
   historicalMembers():MemberProfile[] {
-    return this.list<MemberProfile>('removed_members').map(({id,executor,name,color,portrait,avatar,portraitScale,portraitOffset,face,avatarFace,templateId,builtIn})=>({id,executor,name:/^codex$/i.test((name ?? '').trim()) ? 'ChatGPT' : name,color,portrait,avatar,portraitScale,portraitOffset,face,avatarFace,templateId,builtIn}));
+    return this.list<MemberProfile>('removed_members').map(({id,executor,name,color,portrait,avatar,portraitScale,portraitOffset,face,avatarFace,templateId,portraitSkin,builtIn})=>({id,executor,name:/^codex$/i.test((name ?? '').trim()) ? 'ChatGPT' : name,color,portrait,avatar,portraitScale,portraitOffset,face,avatarFace,templateId,portraitSkin,builtIn}));
   }
   /** Programs connected over ACP, in the order they were added. */
   executors():AcpExecutor[] { return this.list<AcpExecutor>('executors').sort((a,b)=>a.createdAt.localeCompare(b.createdAt)); }

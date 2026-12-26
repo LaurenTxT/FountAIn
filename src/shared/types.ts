@@ -186,6 +186,9 @@ export interface MemberProfile {
   id: string; executor: PermissionMember; name: string;
   /** Optional shipped artwork; independent of the selected executor. */
   templateId?: PortraitTemplateId;
+  /** Selected seasonal costume for the built-in portrait. */
+  portraitSkin?: 'christmas';
+  christmasFraming?: { scale?: number; offset?: { x: number; y: number }; face?: { x: number; y: number; zoom: number } };
   /** How this member addresses the user; empty means the user's own name. */
   userTitle?: string;
   /** Personality, voice and role; injected into the member's system instructions every turn. */
@@ -226,7 +229,7 @@ export interface MemberProfile {
   builtIn?: boolean; createdAt?: string;
 }
 /** The identity attached to historical conversations after a card is deleted; no live persona or model settings. */
-export type MemberIdentity = Pick<MemberProfile,'id'|'executor'|'name'|'color'|'portrait'|'avatar'|'portraitScale'|'portraitOffset'|'face'|'avatarFace'|'builtIn'>;
+export type MemberIdentity = Pick<MemberProfile,'id'|'executor'|'name'|'color'|'portrait'|'avatar'|'portraitScale'|'portraitOffset'|'face'|'avatarFace'|'portraitSkin'|'templateId'|'builtIn'>;
 export interface UserProfile { name: string; avatar?: string }
 /** A room note about project work. It opens the session; the note reporting how a run ended also carries the user's decision. */
 export interface RoomLink { projectId: string; sessionId: string; runId?: string;

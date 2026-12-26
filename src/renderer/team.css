@@ -2790,3 +2790,7 @@ button.md-image-chip:hover {
   background: rgba(59, 130, 246, 0.18);
   color: #1d4ed8;
 }
+
+/* Real transparency preserves costume colors on every theme. */
+.portrait.seasonal-portrait img, .avatar-face img.seasonal-avatar, .teammate-card-art.seasonal-card-art { mix-blend-mode: normal; }
+.portrait.seasonal-portrait:not(.adjusted):not(.mini) img { object-fit: contain; object-position: center; }

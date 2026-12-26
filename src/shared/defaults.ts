@@ -112,10 +112,17 @@ export function normalizeMember(value: unknown, existing?: MemberProfile, newId?
   if (!name) throw new Error('成员名称不能为空');
   const record = (input: unknown) => input && typeof input === 'object' ? input as Record<string, unknown> : undefined;
   const face = record(source.face), avatarFace = record(source.avatarFace), offset = record(source.portraitOffset);
+  const christmas = record(source.christmasFraming), christmasOffset = record(christmas?.offset), christmasFace = record(christmas?.face);
   const clamp = (input: unknown, min: number, max: number, fallback: number) => { const number = Number(input); return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback; };
   const file = (input: unknown) => typeof input === 'string' && /^[a-f0-9-]{8,64}\.(png|jpe?g|webp|gif)$/i.test(input) ? input : undefined;
   return {
     id: existing?.id ?? builtIn?.id ?? newId ?? '', executor, name,
+    portraitSkin: source.portraitSkin === 'christmas' ? 'christmas' : undefined,
+    christmasFraming: christmas ? {
+      scale: typeof christmas.scale === 'number' ? clamp(christmas.scale, PORTRAIT_SCALE.min, PORTRAIT_SCALE.max, PORTRAIT_SCALE.default) : undefined,
+      offset: christmasOffset ? { x: clamp(christmasOffset.x, -1, 1, 0), y: clamp(christmasOffset.y, -1, 1, 0) } : undefined,
+      face: christmasFace ? { x: clamp(christmasFace.x, 0, 1, .5), y: clamp(christmasFace.y, 0, 1, .15), zoom: clamp(christmasFace.zoom, 1, 8, 3.5) } : undefined,
+    } : undefined,
     templateId: PORTRAIT_TEMPLATE_IDS.includes(String(source.templateId) as PortraitTemplateId) ? source.templateId as PortraitTemplateId : existing?.templateId,
     userTitle: bounded(source.userTitle, 40) || undefined, persona: bounded(source.persona, 8000) || undefined, ...memoryFields(source, existing), ...normalizeLife(source, existing?.id ?? builtIn?.id ?? newId ?? ''),
     talkativeness: source.talkativeness === 'quiet' || source.talkativeness === 'chatty' ? source.talkativeness : 'normal',

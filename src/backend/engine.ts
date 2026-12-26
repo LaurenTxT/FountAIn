@@ -4176,6 +4176,7 @@ export class Engine {
           face,
           avatarFace,
           templateId,
+          portraitSkin,
           builtIn,
         } = member;
         // Retain only attribution for history. Sessions, native IDs, outputs and shared executors stay intact.
@@ -4192,6 +4193,7 @@ export class Engine {
             face,
             avatarFace,
             templateId,
+            portraitSkin,
             builtIn,
           });
           this.store.delete("members", id);

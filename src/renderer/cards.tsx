@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { ArrowLeft, Download, ImagePlus, LoaderCircle, Plus, RotateCcw, Save, Trash2, UserRound } from 'lucide-react';
 import { BUILTIN_MEMBERS, PORTRAIT_SCALE, PORTRAIT_TEMPLATES, PROVIDER_NAMES } from '../shared/defaults';
 import type { AcpExecutor, MemberProfile, PermissionMember, Snapshot, UserProfile } from '../shared/types';
-import { Avatar, Portrait, UserAvatar, buildTeam, useTeam, type TeamMember } from './members';
+import { Avatar, Portrait, UserAvatar, buildTeam, hasChristmasSkin, useTeam, type TeamMember } from './members';
 import { providerSummary, runnable, type Invoke, type Notify } from './ui';
 import { AcpFields, emptyAcpDraft, type AcpDraft } from './executors';
 import { MemoryEditor } from './memory';
@@ -90,18 +90,23 @@ export function CardEditor({ snapshot, memberId, invoke, notify, onBack, onCance
   const configuration = useProviderConfiguration(draft.executor, executor, inheritedModel, invoke);
   const { options, efforts } = configuration;
   const userName = snapshot.profile.name && snapshot.profile.name !== '你' ? snapshot.profile.name : '';
-  const face = draft.face ?? preview.face;
-  const portraitScale = draft.portraitScale ?? PORTRAIT_SCALE.default;
-  const portraitOffset = draft.portraitOffset ?? { x: 0, y: 0 };
+  const seasonal = !!preview.seasonalArt;
+  const face = preview.face;
+  const portraitScale = (seasonal ? draft.christmasFraming?.scale : draft.portraitScale) ?? PORTRAIT_SCALE.default;
+  const portraitOffset = (seasonal ? draft.christmasFraming?.offset : draft.portraitOffset) ?? { x: 0, y: 0 };
+  function setFraming(change: NonNullable<MemberProfile['christmasFraming']>) {
+    if (seasonal) setDraft(previous => ({ ...previous, christmasFraming: { ...previous.christmasFraming, ...change } }));
+    else set({ ...(Object.hasOwn(change, 'scale') ? { portraitScale: change.scale } : {}), ...(Object.hasOwn(change, 'offset') ? { portraitOffset: change.offset } : {}), ...(Object.hasOwn(change, 'face') ? { face: change.face } : {}) });
+  }
   const framingAvatar = Boolean(draft.avatar || preview.art);
   const avatarZoom = (draft.avatar ? draft.avatarFace?.zoom : face.zoom) ?? 1;
 
   // Portrait: the drag distance is a share of the frame, so every card shows the same framing.
   function movePortrait(dx: number, dy: number, frame: HTMLElement) {
     const { width, height } = frame.getBoundingClientRect(); if (!width || !height) return;
-    set({ portraitOffset: { x: within(portraitOffset.x + dx / width, -1, 1), y: within(portraitOffset.y + dy / height, -1, 1) } });
+    setFraming({ offset: { x: within(portraitOffset.x + dx / width, -1, 1), y: within(portraitOffset.y + dy / height, -1, 1) } });
   }
-  function zoomPortrait(factor: number) { set({ portraitScale: within(portraitScale * factor, PORTRAIT_SCALE.min, PORTRAIT_SCALE.max) }); }
+  function zoomPortrait(factor: number) { setFraming({ scale: within(portraitScale * factor, PORTRAIT_SCALE.min, PORTRAIT_SCALE.max) }); }
   // Avatar: the crop centre moves against the drag, measured on the image as currently drawn.
   function avatarFrame(frame: HTMLElement) {
     const image = frame.querySelector<HTMLImageElement>('.avatar-face img'); if (!image?.naturalWidth) return;
@@ -109,7 +114,7 @@ export function CardEditor({ snapshot, memberId, invoke, notify, onBack, onCance
     // An uploaded avatar must still cover the circle, so its zoom never shows an empty edge.
     const minimum = draft.avatar ? Math.max(1, 1 / aspect) : 1;
     const current = draft.avatar ? draft.avatarFace ?? { x: 0.5, y: 0.5, zoom: round(minimum) } : face;
-    return { image, current, minimum, apply: (next: { x: number; y: number; zoom: number }) => set(draft.avatar ? { avatarFace: next } : { face: next }) };
+    return { image, current, minimum, apply: (next: { x: number; y: number; zoom: number }) => draft.avatar ? set({ avatarFace: next }) : setFraming({ face: next }) };
   }
   function moveAvatar(dx: number, dy: number, frame: HTMLElement) {
     const target = avatarFrame(frame); if (!target) return;
@@ -170,18 +175,19 @@ export function CardEditor({ snapshot, memberId, invoke, notify, onBack, onCance
       <aside className={`card-preview member-${preview.id}`}>
         {preview.art ? <FramePad label="调整立绘" className="portrait-pad" disabled={Boolean(busy)} onMove={movePortrait} onZoom={zoomPortrait}><Portrait member={preview} className="card-preview-portrait" /></FramePad>
           : <Portrait member={preview} className="card-preview-portrait" />}
-        {preview.art && <div className="frame-caption"><small>立绘 {Math.round(portraitScale * 100)}%</small>{(draft.portraitScale !== undefined || draft.portraitOffset) && <button type="button" className="link-button" onClick={() => set({ portraitScale: undefined, portraitOffset: undefined })}>立绘恢复默认</button>}</div>}
+        {preview.art && <div className="frame-caption"><small>立绘 {Math.round(portraitScale * 100)}%</small>{(seasonal ? draft.christmasFraming?.scale !== undefined || draft.christmasFraming?.offset : draft.portraitScale !== undefined || draft.portraitOffset) && <button type="button" className="link-button" onClick={() => setFraming({ scale: undefined, offset: undefined })}>立绘恢复默认</button>}</div>}
         <div className="card-preview-avatar">
           {framingAvatar ? <FramePad label="调整头像" className="avatar-pad" disabled={Boolean(busy)} onMove={moveAvatar} onZoom={zoomAvatar}><Avatar member={preview} size={92} /></FramePad> : <Avatar member={preview} size={92} />}
           <span><strong>{preview.name}</strong><small>{connecting ? program.name.trim() || '新的 AI 程序' : PROVIDER_NAMES[draft.executor]}</small>
             {framingAvatar && <small>头像 {round(avatarZoom).toFixed(1)}×</small>}
-            {framingAvatar && (draft.avatar ? draft.avatarFace : draft.face) && <button type="button" className="link-button" onClick={() => set(draft.avatar ? { avatarFace: undefined } : { face: undefined })}>头像恢复默认</button>}</span>
+            {framingAvatar && (draft.avatar ? draft.avatarFace : seasonal ? draft.christmasFraming?.face : draft.face) && <button type="button" className="link-button" onClick={() => draft.avatar ? set({ avatarFace: undefined }) : setFraming({ face: undefined })}>头像恢复默认</button>}</span>
         </div>
         {draft.motto && <p className="card-preview-motto">「{draft.motto}」</p>}
         <small className="card-preview-note">{preview.art || draft.avatar ? '在立绘和头像上拖动调整位置，滚轮缩放（也可以用方向键和 +/-）。' : '上传立绘或头像后可以在这里调整。'}调整后点击底部“保存人物卡”。</small>
       </aside>
       <div className="card-fields">
         <label className="field">人物立绘模板<select aria-label="人物立绘模板" value={draft.templateId??''} onChange={event=>{const template=PORTRAIT_TEMPLATES.find(item=>item.id===event.target.value);const builtInMatch=BUILTIN_MEMBERS.find(item=>item.id===event.target.value);if(!existing){set({id:builtInMatch&&!snapshot.members.some(item=>item.id===builtInMatch.id)&&!snapshot.removedMembers?.some(item=>item.id===builtInMatch.id)?builtInMatch.id:'',templateId:template?.id,name:template?.name??draft.name,color:template?.color??draft.color,motto:template?.motto??draft.motto,portrait:undefined,portraitScale:undefined,portraitOffset:undefined,face:undefined});}else{set({templateId:template?.id,portrait:template?undefined:draft.portrait,portraitScale:undefined,portraitOffset:undefined,face:undefined});}}}><option value="">自动匹配（按程序/名字）</option>{PORTRAIT_TEMPLATES.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><small>{existing?'可自由切换内置的 9 套人物立绘，或留空按执行端/名称自动匹配。':'仅填入形象和名称，执行端由你选择。'}</small></label>
+        {hasChristmasSkin(draft) && <label className="field">时装<select aria-label="人物时装" value={draft.portraitSkin ?? 'original'} onChange={event => set({ portraitSkin: event.target.value === 'christmas' ? 'christmas' : undefined })}><option value="original">原版立绘</option><option value="christmas">圣诞限定</option></select></label>}
         <div className="card-field-row">
           <label className="field">名字<input value={draft.name} maxLength={40} onChange={event => set({ name: event.target.value })} placeholder="例如：小雪" /></label>
           {existing ? <label className="field">使用的程序<select aria-label="使用的程序" value={draft.executor} onChange={event=>set({executor:event.target.value as PermissionMember,model:undefined,effort:undefined})}>{executors.map(id=><option key={id} value={id}>{PROVIDER_NAMES[id]} · {connectionLabel(id,snapshot.executors?.find(item=>item.id===id))}</option>)}</select>

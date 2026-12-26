@@ -65,7 +65,7 @@ export function MemberCard({ target, snapshot, status, sharedUsage, onClose, onD
   if (!member) return null;
   return <div ref={node} className={`teammate-card member-${member.id}`} role="dialog" aria-label={`${member.name} 的人物卡片`} tabIndex={-1} style={{ left: position.left, top: position.top, width: WIDTH }}>
     {/* The banner shows the portrait itself, filling the width; members without one get their initial. */}
-    <div className="teammate-card-banner">{member.art ? <img className="teammate-card-art" src={member.art} alt="" draggable={false} /> : <Portrait member={member} className="teammate-card-portrait" />}
+    <div className="teammate-card-banner">{member.art ? <img className={`teammate-card-art ${member.seasonalArt ? "seasonal-card-art" : ""}`} src={member.art} alt="" draggable={false} /> : <Portrait member={member} className="teammate-card-portrait" />}
       <button type="button" className="icon-button teammate-card-close" aria-label="关闭人物卡片" title="关闭人物卡片" onClick={onClose}><X size={15} /></button>
       <div className="teammate-card-title"><strong>{member.name}</strong><small>{member.product}</small></div>
     </div>
