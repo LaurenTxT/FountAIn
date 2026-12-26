@@ -2965,22 +2965,44 @@ body.is-fullscreen .app-shell.modern-sidebar-shell .studio-welcome > .room-backd
   display: flex;
   min-width: 0;
 }
+.sidebar-quick-attention > button,
 .sidebar-quick-attention .room-entry {
   width: 100% !important;
+  height: 100% !important;
   margin: 0 !important;
   padding: 6px 4px !important;
+  display: inline-flex !important;
+  align-items: center !important;
   justify-content: center !important;
   gap: 4px !important;
   border-radius: 9px !important;
   border: 1px solid var(--line) !important;
   background: var(--surface-2) !important;
+  color: var(--ink-2) !important;
   font-size: 12px !important;
+  font-weight: 500 !important;
   min-height: 0 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
 }
+.sidebar-quick-attention > button:hover,
+.sidebar-quick-attention .room-entry:hover {
+  border-color: var(--line-strong) !important;
+  color: var(--ink) !important;
+}
+.sidebar-quick-attention > button span,
+.sidebar-quick-attention > button strong,
 .sidebar-quick-attention .room-entry span strong {
   font-size: 12px !important;
   font-weight: 500 !important;
+  color: inherit !important;
 }
+.sidebar-quick-attention > button svg {
+  width: 13px !important;
+  height: 13px !important;
+  flex: none !important;
+}
+:root[data-theme="light"] .sidebar-quick-attention > button,
 :root[data-theme="light"] .sidebar-quick-attention .room-entry {
   background: #ffffff !important;
   border-color: rgba(15, 23, 42, 0.09) !important;
