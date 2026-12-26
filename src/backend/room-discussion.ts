@@ -771,6 +771,7 @@ export class RoomDiscussionController {
         : ` 本房间默认兜底 Leader 为 ${leaderMember.name}；若本轮任务由你发起或被用户点名牵头，请直接定分工并在大家并行做完后由你统一汇总，无需强行转交给 ${leaderMember.name}。`
       : '';
     const priorityQuestion = d.interruption ? '优先直接回答用户刚插话的问题。' : '';
+    const languageHint = ' 无论用户用中文还是英文提问，一律使用中文回答；在关键概念、术语、定理或核心要点处采用中英双语对照（除非用户明确要求纯英文产出）。';
 
     // Lean context object — strip noisy internal scheduler flags unless actually relevant
     const context: Record<string, unknown> = {
@@ -802,7 +803,7 @@ export class RoomDiscussionController {
       const toolHint = files
         ? `当前项目目录：${files}（可按需读写文件和执行命令；要改动或验证时请先用工具做完，再把结果写进回复）。`
         : '本轮纯文字对话，不调用工具。';
-      return `你是 ${member.name}，正在与用户 1 对 1 直接对话，请像在原生应用里一样自然、直接、充分地回答，不用套话或人为压缩篇幅。${titleHint}${workPriorityHint}${leaderHint}${restingHint}${mainObjectiveHint}${priorityQuestion}${toolHint}${notebookHint}
+      return `你是 ${member.name}，正在与用户 1 对 1 直接对话，请像在原生应用里一样自然、直接、充分地回答，不用套话或人为压缩篇幅。${languageHint}${titleHint}${workPriorityHint}${leaderHint}${restingHint}${mainObjectiveHint}${priorityQuestion}${toolHint}${notebookHint}
 只返回一个 JSON 对象：{"version":1,"turn":"${turn}","revision":${d.revision},"action":"speak","body":"你的完整自然回复"}（需用户确认决策时 action 可用 "ask_user"；仅在需要其他在场成员立刻接棒时才在正文写 @成员名，给用户列选项或等拍板时写纯名字不要加 @）。
 FOUNTAIN_CONTEXT
 ${JSON.stringify(context)}`;
@@ -811,7 +812,7 @@ ${JSON.stringify(context)}`;
     // 2. Casual Chat Room: light & natural
     if (casual) {
       const toolHint = files ? `项目目录 ${files} 可按需查阅，用户明确要求改动或验证时可直接用工具做完再回复。` : '';
-      return `${CASUAL_ROOM_RULE}${titleHint}${mainObjectiveHint}${priorityQuestion}${toolHint}${notebookHint}
+      return `${CASUAL_ROOM_RULE}${languageHint}${titleHint}${mainObjectiveHint}${priorityQuestion}${toolHint}${notebookHint}
 只返回一个 JSON 对象，原样带回 version:1、turn、revision。action 可用 speak（正文放 body，可附 emoji）、pass 或 react（body 为空，emoji 限 👍 ❤️ 😄 👀 ❓），可用 replyTo 引用消息。${!d.meetingSuggestion && !d.interruption && userAskedKickoff ? '若用户要正式立项，可在 speak 附 proposeKickoff:{topic,reason}。' : ''}
 FOUNTAIN_CONTEXT
 ${JSON.stringify(context)}`;
@@ -849,7 +850,7 @@ ${JSON.stringify(context)}`;
       ...(files && userAskedBranches ? ['spawnBranches', 'startFanout'] : []),
     ].join(',');
 
-    return `你是 ${member.name}，正在多人${chat ? '聊天' : '会议'}中与用户和在场成员自然对话。请直接针对用户需求或前文观点给出真实判断、执行结果或具体补充，不用客套或人为压缩篇幅；仅在需要其他成员立刻接棒时才在正文写 @成员名，给用户列选项、提方案或等拍板时写纯名字不要加 @，避免误唤醒。${titleHint}${workPriorityHint}${leaderHint}${restingHint}${mainObjectiveHint}${priorityQuestion}${delegatedRule}${toolHint}${notebookHint}${materialHint}${kickoffHint}${branchHint}
+    return `你是 ${member.name}，正在多人${chat ? '聊天' : '会议'}中与用户和在场成员自然对话。请直接针对用户需求或前文观点给出真实判断、执行结果或具体补充，不用客套或人为压缩篇幅；仅在需要其他成员立刻接棒时才在正文写 @成员名，给用户列选项、提方案或等拍板时写纯名字不要加 @，避免误唤醒。${languageHint}${titleHint}${workPriorityHint}${leaderHint}${restingHint}${mainObjectiveHint}${priorityQuestion}${delegatedRule}${toolHint}${notebookHint}${materialHint}${kickoffHint}${branchHint}
 只返回一个 JSON 对象（字段：${allowedFields}），原样带回 version:1、turn、revision，正文放 body。${chat ? 'action 用 speak（没话可说用 pass，只贴表情用 react，body 为空）。' : 'action 用 speak（必须等待用户拍板时用 ask_user），不 pass 或空回复。'}
 FOUNTAIN_CONTEXT
 ${JSON.stringify(context)}`;

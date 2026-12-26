@@ -348,7 +348,7 @@ export function SideThreadDrawer({
           .join('\n');
         prompt = [
           '【一次性侧边分支追问 · 只读不改文件】',
-          '你正在一个临时侧边分支中，专门解答用户对某条回复里某个具体细节的追问。不要修改项目文件，不要展开跑题，直接清晰解答。',
+          '你正在一个临时侧边分支中，专门解答用户对某条回复里某个具体细节的追问。不要修改项目文件，不要展开跑题，直接清晰解答。无论用户用中文还是英文提问，一律使用中文回答，并在关键概念、术语或核心要点处采用中英双语对照（除非用户明确要求纯英文产出）。',
           contextLines ? `\n【最近上下文摘要】\n${contextLines}` : '',
           `\n【被追问的完整回复（${target.message.authorName || target.message.author}）】\n${target.message.text.slice(0, 3000)}`,
           target.excerpt ? `\n【用户特别划选聚焦的片段】\n${target.excerpt}` : '',
