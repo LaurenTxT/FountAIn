@@ -490,52 +490,60 @@ export default function App() {
 
   return <TeamProvider value={team}><RoundtableNavigation.Provider value={source=>{const {projectId,...ref}=source;setRoundtableRequest({projectId,source:ref,nonce:Date.now()});setView('roundtable');setSessionId('');}}><TeamColors team={team} /><div className="app-root"><WindowTitleBar invoke={invoke} /><div className={`app-shell side-hidden ${drawerCollapsed ? 'dock-only' : 'dual-rail-open'}`}>
     <aside className={`sidebar dual-rail ${drawerCollapsed ? 'drawer-collapsed' : ''}`}>
-      <div className="dock-rail" aria-label="快捷停靠栏">
-        <button type="button" className="dock-brand-btn" onClick={() => { setView('work'); setSessionId(''); }} title="FountAIn · 回到主页">
-          <svg viewBox="0 0 40 40" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <radialGradient id="fn-core" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#ffb380" /><stop offset="55%" stopColor="#e87338" /><stop offset="100%" stopColor="#b54414" /></radialGradient>
-              <radialGradient id="fn-top" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#8ab4ff" /><stop offset="55%" stopColor="#3c66d9" /><stop offset="100%" stopColor="#203c94" /></radialGradient>
-              <radialGradient id="fn-left" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#b4abff" /><stop offset="55%" stopColor="#7b6fd6" /><stop offset="100%" stopColor="#4c419c" /></radialGradient>
-              <radialGradient id="fn-right" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#dda8ff" /><stop offset="55%" stopColor="#a35bdb" /><stop offset="100%" stopColor="#6b2e9e" /></radialGradient>
-            </defs>
-            <circle cx="20" cy="8.5" r="5.4" fill="url(#fn-top)" />
-            <circle cx="8.8" cy="29.5" r="5.4" fill="url(#fn-left)" />
-            <circle cx="31.2" cy="29.5" r="5.4" fill="url(#fn-right)" />
-            <circle cx="20" cy="21.5" r="5.6" fill="url(#fn-core)" />
-          </svg>
-        </button>
-        {drawerCollapsed && (
-          <button type="button" className="dock-icon-btn" title="展开项目栏" aria-label="展开项目栏" onClick={() => setDrawerCollapsed(false)}>
-            <PanelLeftOpen size={16} />
+      <div className="dock-rail" aria-label="主导航栏">
+        <div className="dock-top-row">
+          <button type="button" className="brand compact-brand" onClick={() => { setView('work'); setSessionId(''); }} title="FountAIn · 回到主页">
+            <span className="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 40 40" width="22" height="22" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <radialGradient id="fn-core" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#ffb380" /><stop offset="55%" stopColor="#e87338" /><stop offset="100%" stopColor="#b54414" /></radialGradient>
+                  <radialGradient id="fn-top" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#8ab4ff" /><stop offset="55%" stopColor="#3c66d9" /><stop offset="100%" stopColor="#203c94" /></radialGradient>
+                  <radialGradient id="fn-left" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#b4abff" /><stop offset="55%" stopColor="#7b6fd6" /><stop offset="100%" stopColor="#4c419c" /></radialGradient>
+                  <radialGradient id="fn-right" cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#dda8ff" /><stop offset="55%" stopColor="#a35bdb" /><stop offset="100%" stopColor="#6b2e9e" /></radialGradient>
+                </defs>
+                <circle cx="20" cy="8.5" r="5.4" fill="url(#fn-top)" />
+                <circle cx="8.8" cy="29.5" r="5.4" fill="url(#fn-left)" />
+                <circle cx="31.2" cy="29.5" r="5.4" fill="url(#fn-right)" />
+                <circle cx="20" cy="21.5" r="5.6" fill="url(#fn-core)" />
+              </svg>
+            </span>
+            <span className="compact-brand-name">Fount<span className="welcome-brand-ai">AI</span>n</span>
           </button>
-        )}
-        <div className="dock-sep" />
-        <button type="button" className={`dock-icon-btn ${view === 'room' ? 'active' : ''}`} title="茶歇室 · 公共群聊" aria-label="茶歇室" onClick={() => setView('room')}>
-          <MessagesSquare size={16} />
-          {globalRoomHasError ? <span className="dock-dot error" /> : globalRoomWorking ? <span className="dock-dot working" /> : globalRoomUnread ? <span className="dock-dot unread" /> : null}
-        </button>
-        <button type="button" className={`dock-icon-btn ${view === 'roundtable' ? 'active' : ''}`} title="圆桌 · 独立评审与比稿" aria-label="圆桌" onClick={() => { setView('roundtable'); setSessionId(''); }}>
-          <Users size={16} />
-        </button>
-        <div className="dock-sep" />
-        <div className="dock-rooms" aria-label="项目室快捷入口">
-          {rootProjects.slice(0, 7).map(item => {
+          <span className="dock-top-actions">
+            <button type="button" className={`dock-mini-btn ${view === 'room' ? 'active' : ''}`} title="茶歇室 · 公共群聊" aria-label="茶歇室" onClick={() => setView('room')}>
+              <MessagesSquare size={14} />
+              {globalRoomHasError ? <span className="dock-dot error" /> : globalRoomWorking ? <span className="dock-dot working" /> : globalRoomUnread ? <span className="dock-dot unread" /> : null}
+            </button>
+            <button type="button" className={`dock-mini-btn ${view === 'roundtable' ? 'active' : ''}`} title="圆桌 · 独立评审与比稿" aria-label="圆桌" onClick={() => { setView('roundtable'); setSessionId(''); }}>
+              <Users size={14} />
+            </button>
+            {drawerCollapsed && (
+              <button type="button" className="dock-mini-btn" title="展开项目树" aria-label="展开项目树" onClick={() => setDrawerCollapsed(false)}>
+                <PanelLeftOpen size={14} />
+              </button>
+            )}
+          </span>
+        </div>
+
+        <div className="dock-section-label">大项目空间</div>
+        <div className="dock-rooms" aria-label="大项目空间">
+          {rootProjects.map(item => {
             const checkIds = descendantIds(workProjects, item.id);
             const hasError = checkIds.some(id => errorRooms.has(`project:${id}`) || attentionErrorRooms.has(`project:${id}`));
             const isActive = checkIds.some(id => activeProjectRooms.has(id));
             const isUnread = checkIds.some(id => unreadRooms.has(`project:${id}`));
-            const selected = view === 'project' && item.id === projectId;
+            const selected = view === 'project' && (item.id === projectId || checkIds.includes(projectId));
             return (
               <button
                 key={item.id}
                 type="button"
-                className={`dock-room-badge ${selected ? 'active' : ''}`}
+                className={`dock-space-item ${selected ? 'active' : ''}`}
                 title={item.name}
                 onClick={() => openProject(item)}
               >
-                <span>{dockBadgeLabel(item.name)}</span>
-                {hasError ? <span className="dock-dot error" /> : isActive ? <span className="dock-dot working" /> : isUnread ? <span className="dock-dot unread" /> : null}
+                <Folder size={14} className="dock-space-icon" />
+                <span className="dock-space-name">{item.name}</span>
+                {hasError ? <span className="sidebar-error-dot" title="有异常或失败待处理" /> : isActive ? <span className="status-dot sidebar-working-dot" title="正在处理中…" /> : isUnread ? <span className="sidebar-unread-dot" title="已完成，有新消息" /> : null}
               </button>
             );
           })}
@@ -543,6 +551,7 @@ export default function App() {
 
         <div className="dock-spacer" />
 
+        <div className="dock-section-label">AI 团队</div>
         <div className="dock-members" aria-label="AI 团队成员">
           {team.members.filter(member => !member.card.cardHidden).map(member => {
             const id = member.id;
@@ -550,20 +559,33 @@ export default function App() {
             const running = allRunning.some(run => memberOfSession.get(run.sessionId) === id);
             const deskStatus = snapshot.rooms?.find(r => r.roomId === `desk:${id}`);
             const deskOpen = view === 'desk' && deskMemberId === id;
-            const tooltip = `${member.name} · ${status.text}（点击看名片 / 右键进工位）`;
             return (
-              <button
-                key={id}
-                type="button"
-                className={`dock-member-btn member-${id} ${memberCard?.memberId === id || deskOpen ? 'active' : ''} ${running ? 'is-running' : ''}`}
-                title={tooltip}
-                aria-label={member.name}
-                onClick={event => openMemberCard(id, event.currentTarget)}
-                onContextMenu={event => { event.preventDefault(); openDesk(id); }}
-              >
-                <Avatar member={member} size={32} mood={status.mood} />
-                {deskStatus?.unread ? <span className="dock-dot unread" /> : deskStatus?.pending ? <span className="dock-dot working" /> : null}
-              </button>
+              <div className={`roster-with-desk dock-member-row member-${id} ${deskOpen ? 'selected' : ''}`} key={id}>
+                <button
+                  type="button"
+                  className={`roster-row member-${id} mood-${status.mood} ${memberCard?.memberId === id ? 'open' : ''}`}
+                  aria-haspopup="dialog"
+                  onClick={event => openMemberCard(id, event.currentTarget)}
+                  onContextMenu={event => { event.preventDefault(); openDesk(id); }}
+                >
+                  <Avatar member={member} size={28} mood={status.mood} />
+                  <span className="roster-text">
+                    <span className="roster-name">
+                      <strong>{member.name}</strong>
+                      <QuotaBadge provider={member.executor} quota={snapshot.quotas?.[member.executor]} shared={sharedUsageFor(hudUsage, member.id, snapshot.settings.claudeAuthMode === 'api')} />
+                    </span>
+                    <small title={status.text}>{status.text}</small>
+                  </span>
+                </button>
+                <span className="roster-actions">
+                  {running && <button type="button" className="icon-button roster-member-stop" aria-label={'中止 ' + member.name} title={'中止 ' + member.name + ' 当前所有运行'} disabled={memberStopping || !snapshot.backendReady} onClick={() => void prepareMemberStop(id)}><StopCircle size={13} /></button>}
+                  <button type="button" className={`icon-button roster-desk ${deskStatus?.unread || deskStatus?.pending ? 'has-news' : ''}`} aria-label={member.name + ' 的工位'} title={member.name + ' 的工位'} onClick={() => openDesk(id)}>
+                    <Laptop size={13} />
+                    {deskStatus?.unread && <span className="unread-dot" />}
+                    {deskStatus?.pending && <span className="desk-pending-dot">!</span>}
+                  </button>
+                </span>
+              </div>
             );
           })}
           {(() => {
@@ -572,10 +594,11 @@ export default function App() {
             const hasError = Boolean(qq?.error);
             const listening = Boolean(qq?.listening && !connected);
             const dotClass = hasError ? 'error' : connected ? 'connected' : listening ? 'listening' : 'offline';
+            const badgeText = hasError ? '异常' : connected ? '在线' : listening ? '待连' : '未开';
             return (
               <button
                 type="button"
-                className="dock-qq-btn"
+                className="roster-row dock-qq-row member-qq-bridge"
                 title={connected && qq?.botQq ? `QQ Bridge 已连接（${qq.botQq}）· 点击设置` : 'QQ Bridge · 点击设置'}
                 onClick={() => openSettings('connections', null, 'qq-bridge')}
               >
@@ -587,12 +610,14 @@ export default function App() {
                   )}
                   <span className={`qq-bridge-dot ${dotClass}`} />
                 </span>
+                <span className="roster-text">
+                  <span className="roster-name"><strong>QQ Bridge</strong><span className={`qq-bridge-tag ${dotClass}`}>{badgeText}</span></span>
+                </span>
               </button>
             );
           })()}
         </div>
 
-        <div className="dock-sep" />
         <div className="dock-user-slot">
           <UserFooterMenu
             profile={snapshot.profile}
@@ -607,12 +632,11 @@ export default function App() {
       {!drawerCollapsed && (
       <div className="drawer-rail">
         <div className="drawer-head">
-          <button type="button" className="brand compact-brand" onClick={() => { setView('work'); setSessionId(''); }} title="FountAIn · 回到主页">
-            <span className="compact-brand-name">Fount<span className="welcome-brand-ai">AI</span>n</span>
-          </button>
+          <span className="drawer-title">项目室</span>
           <span className="drawer-head-actions">
+            <button type="button" className="icon-button" title="添加项目" aria-label="添加项目" onClick={() => setModal('project')} disabled={!snapshot.backendReady}><Plus size={14} /></button>
             <button type="button" className="icon-button" title="快速搜索与跳转 (Ctrl+K)" aria-label="快速搜索" onClick={() => setSwitcher(true)}><Search size={14} /></button>
-            <button type="button" className="icon-button" title="收起项目栏" aria-label="收起项目栏" onClick={() => setDrawerCollapsed(true)}><PanelLeftClose size={14} /></button>
+            <button type="button" className="icon-button" title="收起项目树" aria-label="收起项目树" onClick={() => setDrawerCollapsed(true)}><PanelLeftClose size={14} /></button>
           </span>
         </div>
 
