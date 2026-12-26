@@ -72,7 +72,21 @@ export function discussionObject(text: string): Record<string, any> {
   try { const value = parseCompatibleJson(text.trim()); if (!value || Array.isArray(value) || typeof value !== 'object') throw new DiscussionFormatError('讨论回复必须是 JSON 对象。', true); }
   catch (error) { if (error instanceof DiscussionFormatError) throw error; }
   const spans = objects(text).filter(span => span.end !== undefined);
-  if (!spans.length) throw new DiscussionFormatError('成员没有返回唯一、完整的讨论 JSON 对象。', true);
+  if (!spans.length) {
+    // Recover when an earlier partial/truncated JSON object left an unclosed `{` before the final complete envelope.
+    const lastEnvelopeIdx = Math.max(text.lastIndexOf('{"version":'), text.lastIndexOf('{ "version":'));
+    if (lastEnvelopeIdx > 0) {
+      const tailSpans = objects(text.slice(lastEnvelopeIdx)).filter(span => span.end !== undefined);
+      if (tailSpans.length) {
+        const tailRaw = text.slice(lastEnvelopeIdx + tailSpans[0].start, lastEnvelopeIdx + tailSpans[0].end!);
+        try {
+          const tailVal = parseCompatibleJson(tailRaw);
+          if (tailVal && !Array.isArray(tailVal) && typeof tailVal === 'object' && fields(tailRaw)) return tailVal;
+        } catch {}
+      }
+    }
+    throw new DiscussionFormatError('成员没有返回唯一、完整的讨论 JSON 对象。', true);
+  }
   let raw = text.slice(spans[0].start, spans[0].end);
   if (spans.length > 1) {
     // Models using tools or writing prose before the JSON may include other {...} snippets (e.g. Python dicts).
