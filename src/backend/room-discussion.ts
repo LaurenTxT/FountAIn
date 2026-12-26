@@ -20,7 +20,30 @@ function salvagePlainDiscussionReply(raw: string, turn: string, revision: number
   }
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
-  if (trimmed.startsWith('{') || /^```(?:json)?\s*\{/i.test(trimmed)) return undefined;
+  // If the model returned a JSON-like envelope with a missing/mismatched version/turn/revision
+  // or minor syntax quirk, extract its "body" string directly instead of discarding a 50s reply and retrying.
+  if (trimmed.startsWith('{') || /^```(?:json)?\s*\{/i.test(trimmed)) {
+    const unwrapped = trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    try {
+      const parsed = JSON.parse(unwrapped);
+      if (parsed && typeof parsed === 'object' && typeof parsed.body === 'string' && parsed.body.trim()) {
+        return { version: 1, turn, revision, action: 'speak', body: parsed.body.trim(), formatWarnings: [`已直接采用正文（${reason}）`] };
+      }
+    } catch {}
+    const bodyMatch = unwrapped.match(/"body"\s*:\s*"((?:\\[\s\S]|[^"\\])+)"/);
+    if (bodyMatch?.[1]) {
+      const decoded = bodyMatch[1]
+        .replace(/\\n/g, '\n')
+        .replace(/\\t/g, '\t')
+        .replace(/\\"/g, '"')
+        .replace(/\\\\/g, '\\')
+        .trim();
+      if (decoded) {
+        return { version: 1, turn, revision, action: 'speak', body: decoded, formatWarnings: [`已直接采用正文（${reason}）`] };
+      }
+    }
+    return undefined;
+  }
   return { version: 1, turn, revision, action: 'speak', body: trimmed, formatWarnings: [`已直接采用正文（${reason}）`] };
 }
 import { roomMentions, roomNaturalMentions, toggleReaction } from '../shared/room';
