@@ -276,14 +276,14 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
     ];
   }
   const s = expr
-    .replace(/\\xrightarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '—$1→')
-    .replace(/\\xleftarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '←$1—')
     .replace(/\*\*([^*\n]+?)\*\*/g, '\\textbf{$1}')
     .replace(/\\(overline|underline|tilde|widetilde|hat|widehat|bar|vec|dot|ddot|breve|check|acute|grave)(?![a-zA-Z])\s*(\\[a-zA-Z]+|[^\s{}\\])/g, '\\$1{$2}')
     .replace(/\\(?:mathbf|boldsymbol|bm)(?![a-zA-Z])\s*\{([^{}]*)\}/g, '\\textbf{$1}')
     .replace(/\\(?:mathbf|boldsymbol|bm)(?![a-zA-Z])\s+([A-Za-z0-9])/g, '\\textbf{$1}')
     .replace(/\\(?:text|mathrm|operatorname|mathit|mathsf|mathtt|mathcal|mathbb)\{([^{}]*)\}/g, '$1')
     .replace(/\\(?:mathrm|mathit|mathsf|mathtt|mathcal|mathbb)(?![a-zA-Z])\s+([A-Za-z0-9])/g, '$1')
+    .replace(/\\xrightarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '—$1→')
+    .replace(/\\xleftarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '←$1—')
     .replace(/\\(?:d|t)?frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)')
     .replace(/\\([a-zA-Z]+)/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
     .replace(/\\([{}_^%$&#])/g, (_, literal: string) => LATEX_LITERAL_ESCAPES[literal] ?? literal)
@@ -614,7 +614,10 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink, rende
     last = pattern.lastIndex;
   }
   if (last < text.length) nodes.push(text.slice(last));
-  return nodes.flatMap<ReactNode>((node, index) => typeof node === 'string' ? node.replace(PROSE_LONG_ARROW, (_, command: string) => LATEX_SYMBOLS[command]).replace(/<br\s*\/?>/gi, '\n').split('\n').flatMap((part, line) => {
+  return nodes.flatMap<ReactNode>((node, index) => typeof node === 'string' ? node
+    .replace(/\\xrightarrow\s*(?:\[[^\]]*\])?\s*\{(?:\\text\{([^{}]*)\}|([^{}]*))\}/g, (_, t, raw) => `—${t ?? raw ?? ''}→`)
+    .replace(/\\xleftarrow\s*(?:\[[^\]]*\])?\s*\{(?:\\text\{([^{}]*)\}|([^{}]*))\}/g, (_, t, raw) => `←${t ?? raw ?? ''}—`)
+    .replace(PROSE_LONG_ARROW, (_, command: string) => LATEX_SYMBOLS[command]).replace(/<br\s*\/?>/gi, '\n').split('\n').flatMap((part, line) => {
     const highlighted = highlightMentions(part, `${key}-m-${index}-${line}`).flatMap((piece, pi) =>
       typeof piece === 'string' ? highlightBareMath(piece, `${key}-t-${index}-${line}-${pi}`) : [piece],
     );
@@ -631,6 +634,8 @@ export function plainText(text: string) {
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\\(?:d|t)?frac\{([^{}]+)\}\{([^{}]+)\}/g, '$1/$2')
     .replace(/\\(?:text|mathrm|mathbf|textbf|textit|emph|operatorname|boxed|fbox)\{([^{}]+)\}/g, '$1')
+    .replace(/\\xrightarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '—$1→')
+    .replace(/\\xleftarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '←$1—')
     .replace(/\\([{}])/g, '$1')
     .replace(/(?<![\w:\\/])\\([A-Za-z]+)\b/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
     .replace(/[*_`~>#|$]+/g, '')
