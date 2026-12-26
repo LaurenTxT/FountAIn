@@ -635,8 +635,8 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink, rende
       const custom = renderImage?.(target, label, id);
       if (custom) nodes.push(custom);
       else nodes.push(onDocument && local
-        ? <button type="button" className="md-image-chip md-document-link" key={id} title={local} onClick={() => onDocument(target)}>🖼️ {label}</button>
-        : <span className="md-image-chip" key={id} title={target}>🖼️ {label}</span>);
+        ? <button type="button" className="md-image-chip md-document-link" key={id} title={local} onClick={() => onDocument(target)}>🖼️ {renderUnicodeSubSup(label, `${id}-lbl`)}</button>
+        : <span className="md-image-chip" key={id} title={target}>🖼️ {renderUnicodeSubSup(label, `${id}-lbl`)}</span>);
     }
     else if (match[11] !== undefined) {
       const target = match[12];
