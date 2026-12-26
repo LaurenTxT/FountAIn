@@ -262,29 +262,38 @@ function resolveDocImageTarget(docPath: string, target: string): string {
   return stack.join('/');
 }
 
+const docImageCache = new Map<string, string>();
+
 function DocInlineImage({ projectId, docPath, target, label, invoke }: { projectId: string; docPath: string; target: string; label: string; invoke: Invoke }) {
-  const [src, setSrc] = useState<string | null>(() => (/^https?:|^data:/i.test(target) ? target : null));
+  const resolved = resolveDocImageTarget(docPath, target);
+  const cacheKey = `${projectId}:${resolved}`;
+  const invokeRef = useRef(invoke);
+  invokeRef.current = invoke;
+  const [src, setSrc] = useState<string | null>(() => (/^https?:|^data:/i.test(target) ? target : docImageCache.get(cacheKey) ?? null));
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (/^https?:|^data:/i.test(target)) { setSrc(target); return; }
+    const cached = docImageCache.get(cacheKey);
+    if (cached) { setSrc(cached); setFailed(false); return; }
     let cancelled = false;
-    const resolved = resolveDocImageTarget(docPath, target);
     const tryRead = (pathToTry: string) =>
-      invoke<{ embedded?: { kind?: string; mime?: string; base64?: string }; kind?: string; mime?: string; base64?: string }>('project.document.read', { projectId, target: pathToTry });
+      invokeRef.current<{ embedded?: { kind?: string; mime?: string; base64?: string }; kind?: string; mime?: string; base64?: string }>('project.document.read', { projectId, target: pathToTry });
     void tryRead(resolved)
       .catch(() => (resolved !== target ? tryRead(target) : Promise.reject(new Error('not found'))))
       .then(res => {
         if (cancelled) return;
         const emb = res?.embedded ?? (res?.kind === 'image' ? res : undefined);
         if (emb?.kind === 'image' && emb.base64) {
-          setSrc(`data:${emb.mime || 'image/png'};base64,${emb.base64}`);
+          const url = `data:${emb.mime || 'image/png'};base64,${emb.base64}`;
+          docImageCache.set(cacheKey, url);
+          setSrc(url);
         } else {
           setFailed(true);
         }
       })
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
-  }, [projectId, docPath, target, invoke]);
+  }, [cacheKey, projectId, resolved, target]);
   if (failed) return <span className="md-image-chip" title={target}>🖼️ {label}</span>;
   if (!src) return <span className="md-image-chip" title={target}>🖼️ {label}…</span>;
   return (
