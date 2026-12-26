@@ -161,7 +161,7 @@ export function TarotStage({
     draggingRef.current = null;
   };
 
-  const radiusX = count === 1 ? 0 : Math.min(680, Math.max(250, stageWidth * 0.43));
+  const radiusX = count === 1 ? 0 : Math.min(440, Math.max(240, stageWidth * 0.28));
   const frontMember = members[frontIndex];
 
   return (
@@ -193,11 +193,11 @@ export function TarotStage({
 
           const x = sin * radiusX;
           const y = (1 - depth) * -22;
-          const scale = 0.68 + depth * 0.42;
-          const rotY = -sin * 34;
-          const blur = isFront && depth > 0.96 ? 0 : Math.pow(1 - depth, 1.5) * 5.2;
-          const opacity = isFront ? 1 : 0.36 + Math.pow(depth, 1.15) * 0.6;
-          const brightness = isFront ? 1.02 : 0.64 + depth * 0.36;
+          const scale = 0.74 + depth * 0.36;
+          const rotY = -sin * 28;
+          const blur = isFront && depth > 0.96 ? 0 : Math.pow(1 - depth, 1.8) * 2.2;
+          const opacity = isFront ? 1 : 0.58 + Math.pow(depth, 1.1) * 0.42;
+          const brightness = isFront ? 1.02 : 0.82 + depth * 0.2;
           const zIndex = Math.round(depth * 100) + (isFront ? 20 : 0);
 
           const info = providers.find((item) => item.id === member.executor);
