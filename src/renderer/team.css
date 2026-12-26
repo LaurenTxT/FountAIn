@@ -2927,8 +2927,8 @@ body.is-fullscreen .app-shell.modern-sidebar-shell .studio-welcome > .room-backd
   flex: none;
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 4px 0 6px;
+  gap: 8px;
+  margin: 6px 0 12px;
 }
 .sidebar-search-pill {
   flex: 1;
@@ -2964,8 +2964,8 @@ body.is-fullscreen .app-shell.modern-sidebar-shell .studio-welcome > .room-backd
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px;
+  gap: 4px;
+  padding: 3px;
   border-radius: 9px;
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
@@ -2977,7 +2977,7 @@ body.is-fullscreen .app-shell.modern-sidebar-shell .studio-welcome > .room-backd
 .sidebar-quick-attention > button,
 .sidebar-quick-attention .room-entry {
   position: relative;
-  width: 30px !important;
+  width: 32px !important;
   height: 28px !important;
   min-height: 0 !important;
   margin: 0 !important;
