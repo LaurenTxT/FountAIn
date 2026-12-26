@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { ArrowLeft, Download, ImagePlus, LoaderCircle, Plus, RotateCcw, Save, Trash2, UserRound } from 'lucide-react';
 import { BUILTIN_MEMBERS, PORTRAIT_SCALE, PORTRAIT_TEMPLATES, PROVIDER_NAMES } from '../shared/defaults';
 import type { AcpExecutor, MemberProfile, PermissionMember, Snapshot, UserProfile } from '../shared/types';
-import { Avatar, Portrait, UserAvatar, buildTeam, hasChristmasSkin, useTeam, type TeamMember } from './members';
+import { Avatar, Portrait, UserAvatar, buildTeam, hasChristmasSkin, supportsCostumes, useTeam, type TeamMember } from './members';
 import { providerSummary, runnable, type Invoke, type Notify } from './ui';
 import { AcpFields, emptyAcpDraft, type AcpDraft } from './executors';
 import { MemoryEditor } from './memory';
@@ -187,7 +187,7 @@ export function CardEditor({ snapshot, memberId, invoke, notify, onBack, onCance
       </aside>
       <div className="card-fields">
         <label className="field">人物立绘模板<select aria-label="人物立绘模板" value={draft.templateId??''} onChange={event=>{const template=PORTRAIT_TEMPLATES.find(item=>item.id===event.target.value);const builtInMatch=BUILTIN_MEMBERS.find(item=>item.id===event.target.value);if(!existing){set({id:builtInMatch&&!snapshot.members.some(item=>item.id===builtInMatch.id)&&!snapshot.removedMembers?.some(item=>item.id===builtInMatch.id)?builtInMatch.id:'',templateId:template?.id,name:template?.name??draft.name,color:template?.color??draft.color,motto:template?.motto??draft.motto,portrait:undefined,portraitScale:undefined,portraitOffset:undefined,face:undefined});}else{set({templateId:template?.id,portrait:template?undefined:draft.portrait,portraitScale:undefined,portraitOffset:undefined,face:undefined});}}}><option value="">自动匹配（按程序/名字）</option>{PORTRAIT_TEMPLATES.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><small>{existing?'可自由切换内置的 9 套人物立绘，或留空按执行端/名称自动匹配。':'仅填入形象和名称，执行端由你选择。'}</small></label>
-        {hasChristmasSkin(draft) && <label className="field">时装<select aria-label="人物时装" value={draft.portraitSkin ?? 'original'} onChange={event => set({ portraitSkin: event.target.value === 'christmas' ? 'christmas' : undefined })}><option value="original">原版立绘</option><option value="christmas">圣诞限定</option></select></label>}
+        {supportsCostumes(draft) && <label className="field">时装<select aria-label="人物时装" value={hasChristmasSkin(draft) ? draft.portraitSkin ?? 'original' : 'original'} onChange={event => set({ portraitSkin: event.target.value === 'christmas' ? 'christmas' : undefined })}><option value="original">原版立绘</option><option value="christmas" disabled={!hasChristmasSkin(draft)}>{hasChristmasSkin(draft) ? "圣诞限定" : "暂无可用时装"}</option></select></label>}
         <div className="card-field-row">
           <label className="field">名字<input value={draft.name} maxLength={40} onChange={event => set({ name: event.target.value })} placeholder="例如：小雪" /></label>
           {existing ? <label className="field">使用的程序<select aria-label="使用的程序" value={draft.executor} onChange={event=>set({executor:event.target.value as PermissionMember,model:undefined,effort:undefined})}>{executors.map(id=><option key={id} value={id}>{PROVIDER_NAMES[id]} · {connectionLabel(id,snapshot.executors?.find(item=>item.id===id))}</option>)}</select>

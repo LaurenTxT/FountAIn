@@ -5,10 +5,6 @@ import claudiaArt from './assets/members/claudia.webp';
 import gptiaArt from './assets/members/gptia.webp';
 import dsArt from './assets/members/ds.webp';
 import geminiArt from './assets/members/gemini.webp';
-import geminiChristmas from './assets/members/gemini-christmas.png';
-import claudeChristmas from './assets/members/claude-christmas.png';
-import codexChristmas from './assets/members/codex-christmas.png';
-import dshChristmas from './assets/members/dsh-christmas.png';
 import qwenArt from './assets/members/qwen.webp';
 import kimiArt from './assets/members/kimi.webp';
 import glmArt from './assets/members/glm.jpg';
@@ -27,12 +23,12 @@ const BUILTIN_ART: Record<PortraitTemplateId, { art: string; face: { x: number; 
   grok: { art: grokArt, face: { x: 0.56, y: 0.21, zoom: 3.6 }, aspect: 1433 / 800 },
   minimax: { art: minimaxArt, face: { x: 0.47, y: 0.135, zoom: 3.4 }, aspect: 1433 / 800 },
 };
-const CHRISTMAS_ART: Partial<typeof BUILTIN_ART> = {
-  gemini: { art: geminiChristmas, aspect: 1.5, face: { x: .51, y: .169, zoom: 4.1 } },
-  claude: { art: claudeChristmas, aspect: 1.5, face: { x: .49, y: .139, zoom: 4.6 } },
-  codex: { art: codexChristmas, aspect: 1.5, face: { x: .55, y: .178, zoom: 4.6 } },
-  dsh: { art: dshChristmas, aspect: 1.5, face: { x: .485, y: .159, zoom: 4.2 } },
-};
+// Seasonal assets can be registered here when a costume collection is released.
+const CHRISTMAS_ART: Partial<typeof BUILTIN_ART> = {};
+export function supportsCostumes(card: MemberProfile) {
+  const key = inferArtKey(card);
+  return key === 'gemini' || key === 'claude' || key === 'codex' || key === 'dsh';
+}
 export function hasChristmasSkin(card: MemberProfile) {
   const key = inferArtKey(card);
   return !!key && !!CHRISTMAS_ART[key];
