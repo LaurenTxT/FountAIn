@@ -475,19 +475,6 @@ export function SideThreadDrawer({
           )}
         </div>
         <div className="side-thread-head-actions">
-          {lastAssistantText && (
-            <button
-              type="button"
-              className="button small quiet"
-              title="把这条追问结论带回主会议室输入框"
-              onClick={() => {
-                onBringBack(`【分支追问结论（${member?.name ?? '成员'}）】\n${lastAssistantText.slice(0, 600)}`);
-                handleClose();
-              }}
-            >
-              <CornerUpLeft size={12} />带回主线
-            </button>
-          )}
           {turns.length > 0 && (
             <button type="button" className="icon-button" title="清空此分支记录" aria-label="清空分支记录" onClick={handleClear}>
               <Trash2 size={13} />
