@@ -224,8 +224,11 @@ export default function App() {
   const loungeId = snapshot.projects.find(project => project.kind === 'lounge')?.id;
   const workProjects = useMemo(() => snapshot.projects.filter(project => !project.kind), [snapshot.projects]);
   const [unreadRooms, setUnreadRooms] = useState<Set<string>>(() => new Set());
+  const [errorRooms, setErrorRooms] = useState<Set<string>>(() => new Set());
   const roomLastMsgRef = useRef<Map<string, string>>(new Map());
   const roomBaselineReadyRef = useRef(false);
+  const seenFailedRunsRef = useRef<Set<string>>(new Set());
+  const failedRunsReadyRef = useRef(false);
   const currentViewedRoomId = view === 'room' ? 'global' : view === 'project' && projectId ? `project:${projectId}` : '';
 
   useEffect(() => {
@@ -236,7 +239,49 @@ export default function App() {
       next.delete(currentViewedRoomId);
       return next;
     });
+    setErrorRooms(prev => {
+      if (!prev.has(currentViewedRoomId)) return prev;
+      const next = new Set(prev);
+      next.delete(currentViewedRoomId);
+      return next;
+    });
   }, [currentViewedRoomId]);
+
+  // Track newly failed runs after startup so only real live faults light up red
+  useEffect(() => {
+    if (!loaded || !snapshot.backendReady) return;
+    const failed = (snapshot.runs ?? []).filter(r => r.status === 'failed');
+    if (!failedRunsReadyRef.current) {
+      seenFailedRunsRef.current = new Set(failed.map(r => r.id));
+      failedRunsReadyRef.current = true;
+      return;
+    }
+    const newlyFailedRooms: string[] = [];
+    for (const run of failed) {
+      if (seenFailedRunsRef.current.has(run.id)) continue;
+      seenFailedRunsRef.current.add(run.id);
+      const rid = run.projectId ? `project:${run.projectId}` : 'global';
+      if (rid !== currentViewedRoomId) newlyFailedRooms.push(rid);
+    }
+    if (newlyFailedRooms.length > 0) {
+      setErrorRooms(prev => {
+        if (newlyFailedRooms.every(id => prev.has(id))) return prev;
+        const next = new Set(prev);
+        for (const id of newlyFailedRooms) next.add(id);
+        return next;
+      });
+    }
+  }, [loaded, snapshot.backendReady, snapshot.runs, currentViewedRoomId]);
+
+  const attentionErrorRooms = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of snapshot.attention?.items ?? []) {
+      if (item.kind !== 'unknown' && item.kind !== 'merge-conflict') continue;
+      if (item.projectId) set.add(`project:${item.projectId}`);
+      else if (item.roomId === 'global') set.add('global');
+    }
+    return set;
+  }, [snapshot.attention]);
 
   useEffect(() => {
     if (!loaded || !snapshot.backendReady) return;
@@ -560,7 +605,7 @@ export default function App() {
       <nav className="place-list" aria-label="房间">
       <button type="button" className={`room-entry ${view === 'room' ? 'selected' : ''} ${snapshot.room.state.active ? 'active' : ''}`} aria-current={view==='room'?'page':undefined} title={snapshot.room.state.active ? `${team.get(snapshot.room.state.speaking)?.name ?? '大家'} 正在说话…` : snapshot.room.messages.length ? `${snapshot.room.messages.length} 条消息` : '闲聊或开会，不绑定项目'} onClick={() => setView('room')}>
         <MessagesSquare size={16} /><span><strong>茶歇室</strong></span>
-        {Boolean(snapshot.room.state.speaking || snapshot.room.state.speakingIds?.length || snapshot.room.state.compressing || snapshot.room.state.generatingImage) ? <span className="status-dot sidebar-working-dot" title="正在发言…" /> : unreadRooms.has('global') ? <span className="sidebar-unread-dot" title="已完成，有新消息" /> : null}
+        {errorRooms.has('global') || attentionErrorRooms.has('global') ? <span className="sidebar-error-dot" title="有异常或失败待处理" /> : Boolean(snapshot.room.state.speaking || snapshot.room.state.speakingIds?.length || snapshot.room.state.compressing || snapshot.room.state.generatingImage) ? <span className="status-dot sidebar-working-dot" title="正在处理中…" /> : unreadRooms.has('global') ? <span className="sidebar-unread-dot" title="已完成，有新消息" /> : null}
       </button>
       <button type="button" className={'room-entry '+(view==='roundtable'?'selected':'')} aria-current={view==='roundtable'?'page':undefined} title={snapshot.roundtable?.topics.length?snapshot.roundtable.topics.length+' 个议题':'独立评审、比稿与方案比较'} onClick={()=>{setView('roundtable');setSessionId('');}}><Users size={16}/><span><strong>圆桌</strong></span></button>
       <AttentionEntry summary={snapshot.attention} onOpen={openAttention} onIgnore={item=>invoke('attention.dismiss',{id:item.id,fingerprint:item.fingerprint})} />
@@ -603,9 +648,11 @@ export default function App() {
               <span className="project-item-name">{item.name}</span>
               {(() => {
                 const checkIds = hasChildren && collapsedProjects.has(item.id) ? descendantIds(workProjects, item.id) : [item.id];
+                const hasError = checkIds.some(id => errorRooms.has(`project:${id}`) || attentionErrorRooms.has(`project:${id}`));
                 const isActive = checkIds.some(id => activeProjectRooms.has(id));
                 const isUnread = checkIds.some(id => unreadRooms.has(`project:${id}`));
-                if (isActive) return <span className="status-dot sidebar-working-dot" title="正在工作中…" />;
+                if (hasError) return <span className="sidebar-error-dot" title="有异常或失败待处理" />;
+                if (isActive) return <span className="status-dot sidebar-working-dot" title="正在处理中…" />;
                 if (isUnread) return <span className="sidebar-unread-dot" title="已完成，有新消息" />;
                 return null;
               })()}

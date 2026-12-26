@@ -2519,16 +2519,25 @@ button.md-image-chip:hover {
 }
 
 
-/* Sidebar status dots for project rooms & lounge: red = working, green = done/unread */
+/* Sidebar status dots for project rooms & lounge: amber = working, red = error/fault, green = done/unread */
 .sidebar-working-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   flex: none !important;
   overflow: visible !important;
-  background: #ef4444 !important;
-  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.24);
+  background: #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.26);
   animation: glow 1.4s ease-in-out infinite;
+}
+.sidebar-error-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none !important;
+  overflow: visible !important;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.28);
 }
 .sidebar-unread-dot {
   width: 7px;
