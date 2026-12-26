@@ -679,11 +679,24 @@ export function plainText(text: string) {
     .trim();
 }
 
+const BOX_TO_ASCII: Record<string, string> = {
+  '─': '-', '━': '-', '│': '|', '┃': '|',
+  '┼': '+', '┴': '+', '┬': '+', '├': '+', '┤': '+', '┌': '+', '┐': '+', '└': '+', '┘': '+',
+  '●': 'o', '○': 'o', '•': 'o', '→': '>', '←': '<', '↑': '^', '↓': 'v',
+};
+
+function normalizeDiagramText(lang: string, text: string): string {
+  if (lang && !/^(?:text|txt|ascii|plain|diagram)$/i.test(lang)) return text;
+  if (!/[─━│┃┼┴┬├┤┌┐└┘●]/.test(text)) return text;
+  return text.replace(/[─━│┃┼┴┬├┤┌┐└┘●○•→←↑↓]/g, (ch) => BOX_TO_ASCII[ch] ?? ch);
+}
+
 function CodeBlock({ lang, text }: { lang: string; text: string }) {
   const [copied, setCopied] = useState(false);
+  const display = normalizeDiagramText(lang, text);
   return <div className="md-code">
     <div className="md-code-bar"><span>{lang || '代码'}</span><button type="button" aria-label="复制代码" onClick={() => { void copyText(text).then(ok => { if (ok) { setCopied(true); window.setTimeout(() => setCopied(false), 1400); } }); }}>{copied ? <Check size={12} /> : <Copy size={12} />}{copied ? '已复制' : '复制'}</button></div>
-    <pre><code>{text}</code></pre>
+    <pre><code>{display}</code></pre>
   </div>;
 }
 
