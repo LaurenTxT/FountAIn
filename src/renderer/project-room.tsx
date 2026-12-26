@@ -822,7 +822,6 @@ export function ProjectRoom({ snapshot, project, invoke, onOpenSession,onRoundta
       {flow!.dispatchMode !== 'running' && <li className="paused">已暂停派发</li>}</ol>}
     {onOpenReport && <ReportSwitcher entries={reports} onOpen={onOpenReport} />}
     {parentProject&&<button type="button" className="button small quiet" title="只读查看 ROOM_BRIEF.md 与 HANDOFF.md" onClick={()=>void invoke<StudyRoomDocuments|null>('projectFlow.study.documents',{projectId:project.id}).then(result=>{if(result)setStudyDocs(result);else setMissingStudy(project.id);}).catch(reason=>setError((reason as Error).message))}><ScrollText size={13}/>门牌</button>}
-    <button type="button" className="button small quiet project-subbar-pill" title="命令面板 (Ctrl+K)" onClick={()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))}><Sparkles size={12}/>命令 <kbd>⌘K</kbd></button>
     </div>
     {missingStudy===project.id&&parentProject&&<Modal title="初始化任务房" subtitle={project.name} onClose={()=>{if(!busy)setMissingStudy(undefined);}}>
       <div className="modal-body"><p>补齐 00–03 目录、房间门牌、交接日志和讨论白板。已存在的文件会保留。</p>{error&&<p role="alert">{error}</p>}</div>
