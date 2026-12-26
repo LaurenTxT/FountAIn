@@ -138,24 +138,30 @@ function NotebookImage({
     }
     let alive = true;
     setFailed(false);
-    void invoke<{ embedded?: { kind?: string; mime?: string; base64?: string }; kind?: string; mime?: string; base64?: string }>('project.document.read', {
-      projectId,
-      target,
-    })
-      .then((res) => {
-        if (!alive) return;
-        const emb = res?.embedded ?? (res?.kind === 'image' ? res : undefined);
-        if (emb?.kind === 'image' && emb.base64) {
-          const url = `data:${emb.mime || 'image/png'};base64,${emb.base64}`;
-          notebookImageCache.set(cacheKey, url);
-          setSrc(url);
-        } else {
-          setFailed(true);
-        }
-      })
-      .catch(() => {
-        if (alive) setFailed(true);
+    const tryRead = (pathToTry: string) =>
+      invoke<{ embedded?: { kind?: string; mime?: string; base64?: string }; kind?: string; mime?: string; base64?: string }>('project.document.read', {
+        projectId,
+        target: pathToTry,
       });
+    const cleanTarget = target.replace(/^\.?\//, '');
+    const candidates = [target, `02_Reviews_and_Debug/${cleanTarget}`, `01_Drafts_and_Code/${cleanTarget}`];
+    (async () => {
+      for (const candidate of candidates) {
+        if (!alive) return;
+        try {
+          const res = await tryRead(candidate);
+          if (!alive) return;
+          const emb = res?.embedded ?? (res?.kind === 'image' ? res : undefined);
+          if (emb?.kind === 'image' && emb.base64) {
+            const url = `data:${emb.mime || 'image/png'};base64,${emb.base64}`;
+            notebookImageCache.set(cacheKey, url);
+            setSrc(url);
+            return;
+          }
+        } catch {}
+      }
+      if (alive) setFailed(true);
+    })();
     return () => {
       alive = false;
     };
