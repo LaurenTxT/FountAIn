@@ -138,13 +138,13 @@ function NotebookImage({
     }
     let alive = true;
     setFailed(false);
-    void invoke<{ embedded?: { kind?: string; mime?: string; base64?: string } }>('project.document.read', {
+    void invoke<{ embedded?: { kind?: string; mime?: string; base64?: string }; kind?: string; mime?: string; base64?: string }>('project.document.read', {
       projectId,
       target,
     })
       .then((res) => {
         if (!alive) return;
-        const emb = res?.embedded;
+        const emb = res?.embedded ?? (res?.kind === 'image' ? res : undefined);
         if (emb?.kind === 'image' && emb.base64) {
           const url = `data:${emb.mime || 'image/png'};base64,${emb.base64}`;
           notebookImageCache.set(cacheKey, url);
