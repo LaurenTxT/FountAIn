@@ -593,7 +593,7 @@ export default function App() {
               }} aria-selected={item.id===projectId} aria-expanded={hasChildren?!collapsedProjects.has(item.id):undefined} style={{paddingLeft:Math.min(depth,6)*12}} onContextMenu={event => openMenu(event, projectMenuItems(item))}>
               {hasChildren?<button type="button" className="project-tree-toggle" aria-label={(collapsedProjects.has(item.id)?'展开':'收起')+' '+item.name+' 的子项目'} onClick={()=>setCollapsedProjects(old=>{const next=new Set(old);if(next.has(item.id))next.delete(item.id);else next.add(item.id);return next;})}>{collapsedProjects.has(item.id)?<ChevronRight size={13}/>:<ChevronDown size={13}/>}</button>:<span className="project-tree-spacer"/>}
               <button type="button" className="list-row-main" onClick={() => openProject(item)} onDoubleClick={() => { window.clearTimeout(inviteTimer.current); setRenaming({ kind: 'project', id: item.id, value: item.name }); }} title={treePath.join(' / ')+' · '+item.directory}>
-                {item.id === projectId ? <FolderOpen size={15} /> : <Folder size={15} />}
+                {(hasChildren ? !collapsedProjects.has(item.id) : item.id === projectId) ? <FolderOpen size={15} /> : <Folder size={15} />}
                 <span className="project-item-name">{item.name}</span>
                 {(() => {
                   const checkIds = hasChildren && collapsedProjects.has(item.id) ? descendantIds(workProjects, item.id) : [item.id];
