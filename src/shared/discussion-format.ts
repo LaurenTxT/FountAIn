@@ -98,7 +98,7 @@ export function discussionObject(text: string): Record<string, any> {
 
 function partialString(raw: string, complete: boolean): string | undefined {
   if (!raw.startsWith('"')) return;
-  if (complete) { try { const value = JSON.parse(raw); return typeof value === 'string' ? value : undefined; } catch { return; } }
+  if (complete) { try { const value = parseCompatibleJson(raw); return typeof value === 'string' ? value : undefined; } catch { return; } }
   const escapes: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
   let body = '';
   for (let i = 1; i < raw.length; i++) {

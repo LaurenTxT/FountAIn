@@ -178,7 +178,18 @@ export function parseCompatibleJson(raw:string):unknown{
   let normalized='',quoted=false,escaped=false;
   for(let index=0;index<raw.length;index++){
     const char=raw[index];
-    if(quoted){normalized+=!escaped&&['\n','\r','\t'].includes(char)?JSON.stringify(char).slice(1,-1):char;if(escaped)escaped=false;else if(char==='\\')escaped=true;else if(char==='"')quoted=false;continue;}
+    if(quoted){
+      if(escaped){
+        const validEscape=['"','\\','/','b','f','n','r','t'].includes(char)||(char==='u'&&/^[0-9a-fA-F]{4}/.test(raw.slice(index+1,index+5)));
+        normalized+=validEscape?char:'\\'+char;
+        escaped=false;
+        continue;
+      }
+      if(char==='\\'){normalized+=char;escaped=true;continue;}
+      if(char==='"'){normalized+=char;quoted=false;continue;}
+      normalized+=['\n','\r','\t'].includes(char)?JSON.stringify(char).slice(1,-1):char;
+      continue;
+    }
     if(char==='"')quoted=true;
     if(char===','){let next=index+1;while(/\s/.test(raw[next]??'')&&next<raw.length)next++;if(raw[next]==='}'||raw[next]===']')continue;}
     normalized+=char;
