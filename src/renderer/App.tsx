@@ -500,24 +500,22 @@ export default function App() {
         </button>
       </div>
 
-      <button type="button" className="sidebar-search-pill" onClick={() => setSwitcher(true)} title="快速搜索与跳转 (Ctrl+K)">
-        <Search size={13} />
-        <span>搜索项目或消息…</span>
-        <kbd>Ctrl K</kbd>
-      </button>
-
-      <div className="sidebar-quick-pills" role="navigation" aria-label="快捷入口">
-        <button type="button" className={`sidebar-quick-pill ${view === 'room' ? 'active' : ''}`} onClick={() => setView('room')} title="茶歇室 · 公共群聊">
-          <MessagesSquare size={13} />
-          <span>茶歇室</span>
-          {globalRoomHasError ? <span className="dock-dot error" /> : globalRoomWorking ? <span className="dock-dot working" /> : globalRoomUnread ? <span className="dock-dot unread" /> : null}
+      <div className="sidebar-top-bar">
+        <button type="button" className="sidebar-search-pill" onClick={() => setSwitcher(true)} title="快速搜索与跳转 (Ctrl+K)" aria-label="快速搜索">
+          <Search size={14} />
+          <kbd>Ctrl K</kbd>
         </button>
-        <button type="button" className={`sidebar-quick-pill ${view === 'roundtable' ? 'active' : ''}`} onClick={() => { setView('roundtable'); setSessionId(''); }} title="圆桌 · 独立评审与比稿">
-          <Users size={13} />
-          <span>圆桌</span>
-        </button>
-        <div className="sidebar-quick-attention">
-          <AttentionEntry summary={snapshot.attention} onOpen={openAttention} onIgnore={item=>invoke('attention.dismiss',{id:item.id,fingerprint:item.fingerprint})} />
+        <div className="sidebar-quick-pills" role="navigation" aria-label="快捷入口">
+          <button type="button" className={`sidebar-quick-pill ${view === 'room' ? 'active' : ''}`} onClick={() => setView('room')} title="茶歇室" aria-label="茶歇室">
+            <MessagesSquare size={15} />
+            {globalRoomHasError ? <span className="dock-dot error" /> : globalRoomWorking ? <span className="dock-dot working" /> : globalRoomUnread ? <span className="dock-dot unread" /> : null}
+          </button>
+          <button type="button" className={`sidebar-quick-pill ${view === 'roundtable' ? 'active' : ''}`} onClick={() => { setView('roundtable'); setSessionId(''); }} title="圆桌" aria-label="圆桌">
+            <Users size={15} />
+          </button>
+          <div className="sidebar-quick-attention" title="待你处理">
+            <AttentionEntry summary={snapshot.attention} onOpen={openAttention} onIgnore={item=>invoke('attention.dismiss',{id:item.id,fingerprint:item.fingerprint})} />
+          </div>
         </div>
       </div>
 
