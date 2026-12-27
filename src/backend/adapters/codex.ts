@@ -277,10 +277,7 @@ export class CodexAdapter implements Adapter {
       this.rpc.onRequest = message => this.serverRequest(message);
       this.rpc.onNotification = (method, params) => this.notification(method, params);
       if (this.stopping) return { stopped: true };
-      context.emit('status', `已确认 ChatGPT 订阅认证${connected.isolated ? '，使用 FountAIn 独立官方登录目录' : ''}。`, { auth: 'subscription', modelProvider: 'openai', isolatedAuthDirectory: connected.isolated }, 'derived');
-      if (this.stopping) return { stopped: true };
       if(connected.windowsSandbox&&!connected.windowsSandbox.ready){policy.approvalPolicy='untrusted';context.emit('warning',connected.windowsSandbox.detail||'Windows 沙箱尚未确认，命令使用原生审批',undefined,'derived');}
-      if(policy.sandbox==='danger-full-access')context.emit('status',policy.approvalPolicy==='never'?'ChatGPT 自动工作：完全访问，不询问操作审批；未准备 Windows 沙箱。':'ChatGPT 完全访问：未准备 Windows 沙箱，操作按原生审批设置处理。',{sandbox:policy.sandbox,approvalPolicy:policy.approvalPolicy},'derived');
       this.declineCommands = policy.declineCommands;
       const parameters: Record<string, unknown> = {
         // Values follow `codex app-server generate-json-schema` (AskForApproval, SandboxMode are kebab-case).
