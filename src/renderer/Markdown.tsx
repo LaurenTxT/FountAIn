@@ -5,6 +5,37 @@ import 'katex/dist/katex.min.css';
 import { copyText } from './ui';
 import { projectFileLink } from '../shared/round-results';
 
+if (typeof document !== 'undefined' && !(window as unknown as Record<string, unknown>).__fountainKatexCopyHooked) {
+  (window as unknown as Record<string, unknown>).__fountainKatexCopyHooked = true;
+  document.addEventListener('copy', (ev) => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    const commonEl = range.commonAncestorContainer instanceof HTMLElement
+      ? range.commonAncestorContainer
+      : range.commonAncestorContainer.parentElement;
+    if (!commonEl) return;
+    const singleMath = commonEl.closest('[data-tex]') as HTMLElement | null;
+    if (singleMath?.dataset.tex) {
+      ev.clipboardData?.setData('text/plain', singleMath.dataset.tex);
+      ev.preventDefault();
+      return;
+    }
+    const frag = range.cloneContents();
+    const mathNodes = frag.querySelectorAll('[data-tex]');
+    if (!mathNodes.length) return;
+    mathNodes.forEach(node => {
+      const tex = (node as HTMLElement).dataset.tex;
+      if (tex) node.replaceWith(document.createTextNode(tex));
+    });
+    const out = frag.textContent;
+    if (out) {
+      ev.clipboardData?.setData('text/plain', out);
+      ev.preventDefault();
+    }
+  });
+}
+
 function renderKatex(tex: string, displayMode: boolean, key: string): ReactNode {
   try {
     const html = katex.renderToString(tex, {
