@@ -603,7 +603,7 @@ export function highlightMentions(segment: string, keyPrefix: string): ReactNode
 }
 
 const MATH_GLYPH = '[∈∉⊆⊂⊇⊃∪∩∅Ø∀∃¬∧∨≤≥≠≈≡⇒⇐⇔→←↔×÷±∞∂∇∑∏∫√∘∣∗α-ωΑ-Ω]';
-const MATH_ATOM = `[A-Za-z0-9_{}()\\[\\]|*+^'′<>·=/\\-−,…⋯₀-₉⁰¹²³⁴⁵⁶⁷⁸⁹₊₋₌₍₎⁺⁻⁼⁽⁾ⁿⁱ]|\\.\\.\\.|${MATH_GLYPH}`;
+const MATH_ATOM = `[A-Za-z0-9_{}()\\[\\]|*+^'′<>·=/\\-−,…⋯₀-₉⁰¹²³⁴⁵⁶⁷⁸⁹₊₋₌₍₎⁺⁻⁼⁽⁾ⁿⁱʲᵗᵏᵐᵃ-ᵍᵒᵖʳˢᵘᵛʷˣʸᶻₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ]|\\.\\.\\.|${MATH_GLYPH}`;
 const BARE_UNICODE_MATH = new RegExp(
   `(?:(?:${MATH_ATOM})+(?:\\s+(?:${MATH_ATOM})+)*\\s*)?${MATH_GLYPH}(?:(?:${MATH_ATOM})*(?:\\s+(?:${MATH_ATOM})+)*)?`,
   'g',
