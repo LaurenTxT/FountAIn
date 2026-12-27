@@ -593,6 +593,14 @@ select option {
   border-bottom-color: color-mix(in srgb, var(--member-accent, #2563eb) 8%, rgba(15, 23, 42, 0.07)) !important;
 }
 
+.md-code.md-code-diagram pre {
+  text-align: center;
+}
+.md-code.md-code-diagram pre > code {
+  display: inline-block;
+  text-align: left;
+}
+
 
 /* Sleek Linear-style Context Compression Hairline Divider */
 .room-system-divider {

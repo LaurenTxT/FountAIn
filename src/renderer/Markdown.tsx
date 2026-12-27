@@ -764,7 +764,8 @@ function normalizeDiagramText(lang: string, text: string): string {
 function CodeBlock({ lang, text }: { lang: string; text: string }) {
   const [copied, setCopied] = useState(false);
   const display = normalizeDiagramText(lang, text);
-  return <div className="md-code">
+  const isDiagram = /^(?:text|txt|ascii|plain|diagram)$/i.test(lang.trim());
+  return <div className={isDiagram ? 'md-code md-code-diagram' : 'md-code'}>
     <div className="md-code-bar"><span>{lang || '代码'}</span><button type="button" aria-label="复制代码" onClick={() => { void copyText(text).then(ok => { if (ok) { setCopied(true); window.setTimeout(() => setCopied(false), 1400); } }); }}>{copied ? <Check size={12} /> : <Copy size={12} />}{copied ? '已复制' : '复制'}</button></div>
     <pre><code>{display}</code></pre>
   </div>;
