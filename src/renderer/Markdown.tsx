@@ -327,6 +327,34 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
   while (i < s.length) {
     const ch = s[i];
     if (ch in LATEX_LITERAL_VALUES) { buf += LATEX_LITERAL_VALUES[ch]; i++; continue; }
+    if ('∑∏∫∮⋃⋂'.includes(ch)) {
+      let p = i + 1;
+      let sub: string | undefined;
+      let sup: string | undefined;
+      for (let pass = 0; pass < 2; pass++) {
+        while (/\s/.test(s[p] ?? '') && p < s.length) p++;
+        if (s[p] === '_' && sub === undefined) {
+          const arg = mathArgument(s, p + 1);
+          if (arg) { sub = arg.content; p = arg.end; continue; }
+        } else if (s[p] === '^' && sup === undefined) {
+          const arg = mathArgument(s, p + 1);
+          if (arg) { sup = arg.content; p = arg.end; continue; }
+        }
+        break;
+      }
+      if (sub !== undefined || sup !== undefined) {
+        flush();
+        const id = `${keyPrefix}-op-${k++}`;
+        out.push(
+          <span key={id} className="md-math-bigop">
+            {sup !== undefined && <span className="md-math-bigop-top">{renderLatexNodes(sup, `${id}-t`)}</span>}
+            <span className="md-math-bigop-sym">{ch}</span>
+            {sub !== undefined && <span className="md-math-bigop-bot">{renderLatexNodes(sub, `${id}-b`)}</span>}
+          </span>
+        );
+        i = p; continue;
+      }
+    }
     const textStyle = s.slice(i).match(/^\\(textbf|textit|emph|texttt|textrm|textsf|textnormal|textup|textsc)(?![a-zA-Z])\s*(?=\{)/);
     if (textStyle) {
       const argument = mathArgument(s, i + textStyle[0].length);
