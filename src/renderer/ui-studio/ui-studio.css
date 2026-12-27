@@ -601,6 +601,24 @@ select option {
   text-align: left;
 }
 
+.composer-mode button,
+.composer-pace-pill,
+.composer-minutes,
+.stop-button,
+.room-midturn-immediate {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+}
+.composer-mode button svg,
+.composer-pace-pill svg,
+.composer-minutes svg,
+.stop-button svg,
+.room-midturn-immediate svg {
+  display: block;
+}
+
 
 /* Sleek Linear-style Context Compression Hairline Divider */
 .room-system-divider {
