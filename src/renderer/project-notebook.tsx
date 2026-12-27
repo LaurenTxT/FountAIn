@@ -755,6 +755,11 @@ export function ProjectNotebook({
         handleRedo();
         return;
       }
+      if (k === 'u') {
+        e.preventDefault();
+        commitBlocks((prev) => prev.map((b) => (b.id === block.id ? { ...b, content: '' } : b)));
+        return;
+      }
       if (k === 'f') {
         e.preventDefault();
         setSearchOpen(true);
@@ -870,10 +875,28 @@ export function ProjectNotebook({
   };
 
   const handleContainerKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === 'f') {
       e.preventDefault();
       setSearchOpen(true);
       requestAnimationFrame(() => searchInputRef.current?.focus());
+      return;
+    }
+    if (k === 's') {
+      e.preventDefault();
+      void flushSave();
+      return;
+    }
+    if (k === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      handleUndo();
+      return;
+    }
+    if (k === 'y' || (k === 'z' && e.shiftKey)) {
+      e.preventDefault();
+      handleRedo();
+      return;
     }
   };
 
