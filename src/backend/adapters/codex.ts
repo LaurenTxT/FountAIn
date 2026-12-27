@@ -280,7 +280,6 @@ export class CodexAdapter implements Adapter {
       context.emit('status', `已确认 ChatGPT 订阅认证${connected.isolated ? '，使用 FountAIn 独立官方登录目录' : ''}。`, { auth: 'subscription', modelProvider: 'openai', isolatedAuthDirectory: connected.isolated }, 'derived');
       if (this.stopping) return { stopped: true };
       if(connected.windowsSandbox&&!connected.windowsSandbox.ready){policy.approvalPolicy='untrusted';context.emit('warning',connected.windowsSandbox.detail||'Windows 沙箱尚未确认，命令使用原生审批',undefined,'derived');}
-      else if(connected.windowsSandbox)context.emit('status','ChatGPT 使用免管理员 Windows 沙箱；限制命令写入，不隔离读取。禁网时关闭命令与网页工具。',connected.windowsSandbox,'derived');
       if(policy.sandbox==='danger-full-access')context.emit('status',policy.approvalPolicy==='never'?'ChatGPT 自动工作：完全访问，不询问操作审批；未准备 Windows 沙箱。':'ChatGPT 完全访问：未准备 Windows 沙箱，操作按原生审批设置处理。',{sandbox:policy.sandbox,approvalPolicy:policy.approvalPolicy},'derived');
       this.declineCommands = policy.declineCommands;
       const parameters: Record<string, unknown> = {
