@@ -224,6 +224,7 @@
 
 /* AI Replies: completely borderless clean prose directly on matte obsidian canvas */
 .room-line:not(.mine) .room-bubble {
+  width: 100% !important;
   padding: 2px 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
