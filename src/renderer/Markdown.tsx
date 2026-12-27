@@ -12,6 +12,7 @@ function renderKatex(tex: string, displayMode: boolean, key: string): ReactNode 
       throwOnError: false,
       strict: false,
       trust: false,
+      output: 'html',
     });
     return (
       <span
