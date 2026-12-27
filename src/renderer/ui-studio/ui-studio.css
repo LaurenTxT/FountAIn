@@ -570,6 +570,29 @@ select option {
   border: none !important;
 }
 
+.markdown .md-table {
+  border-color: color-mix(in srgb, var(--member-accent, #6ea2f8) 22%, rgba(255, 255, 255, 0.08)) !important;
+}
+.markdown .md-table th {
+  background: color-mix(in srgb, var(--member-accent, #6ea2f8) 12%, rgba(255, 255, 255, 0.03)) !important;
+  color: color-mix(in srgb, var(--member-accent, #6ea2f8) 45%, #f4f4f5) !important;
+  border-bottom-color: color-mix(in srgb, var(--member-accent, #6ea2f8) 22%, rgba(255, 255, 255, 0.08)) !important;
+}
+.markdown .md-table td {
+  border-bottom-color: color-mix(in srgb, var(--member-accent, #6ea2f8) 10%, rgba(255, 255, 255, 0.06)) !important;
+}
+:root[data-theme="light"] .markdown .md-table {
+  border-color: color-mix(in srgb, var(--member-accent, #2563eb) 20%, rgba(15, 23, 42, 0.1)) !important;
+}
+:root[data-theme="light"] .markdown .md-table th {
+  background: color-mix(in srgb, var(--member-accent, #2563eb) 8%, #f8fafc) !important;
+  color: color-mix(in srgb, var(--member-accent, #1d4ed8) 65%, #0f172a) !important;
+  border-bottom-color: color-mix(in srgb, var(--member-accent, #2563eb) 18%, rgba(15, 23, 42, 0.1)) !important;
+}
+:root[data-theme="light"] .markdown .md-table td {
+  border-bottom-color: color-mix(in srgb, var(--member-accent, #2563eb) 8%, rgba(15, 23, 42, 0.07)) !important;
+}
+
 
 /* Sleek Linear-style Context Compression Hairline Divider */
 .room-system-divider {
