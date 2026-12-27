@@ -595,9 +595,11 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     const frag = range.cloneContents();
     frag.querySelectorAll('[data-tex]').forEach(node => {
       const tex = (node as HTMLElement).dataset.tex;
-      if (tex) node.replaceWith(document.createTextNode(tex));
+      if (tex) node.replaceWith(document.createTextNode(tex.startsWith('$$') ? `\n${tex}\n` : ` ${tex} `));
     });
-    return (frag.textContent || sel.toString()).trim();
+    frag.querySelectorAll('td, th').forEach(cell => cell.appendChild(document.createTextNode(' | ')));
+    frag.querySelectorAll('p, tr, li, h1, h2, h3, h4, h5, h6, blockquote').forEach(el => el.appendChild(document.createTextNode('\n')));
+    return (frag.textContent || sel.toString()).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   };
   const openSideThread = (target: SideThreadTarget) => {
     let resolvedTarget = target;
