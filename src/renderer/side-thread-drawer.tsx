@@ -367,17 +367,26 @@ export function SideThreadDrawer({
         setSessionId(sid);
 
         const priorBranch = turns.slice(-6).map(t => `${t.role === 'user' ? '用户' : member.name}：${t.text.slice(0, 400)}`).join('\n');
+        const compressedMsg = [...recentMessages]
+          .reverse()
+          .find(m => m.text.trim() && (
+            (m as unknown as { summary?: boolean; compressed?: boolean }).summary
+            || (m as unknown as { summary?: boolean; compressed?: boolean }).compressed
+            || (m.system && /压缩|摘要|summary|compact/i.test(m.text))
+          ));
+        const compressedSummary = compressedMsg ? compressedMsg.text.trim().slice(0, 1800) : '';
         const contextLines = recentMessages
-          .slice(-6)
-          .filter(m => m.text.trim())
-          .map(m => `${m.author === 'user' ? '用户' : (m.authorName || m.author)}：${m.text.replace(/\s+/g, ' ').slice(0, 260)}`)
+          .filter(m => m.text.trim() && m.id !== compressedMsg?.id && !m.system)
+          .slice(-10)
+          .map(m => `${m.author === 'user' ? '用户' : (m.authorName || m.author)}：${m.text.replace(/\s+/g, ' ').slice(0, 300)}`)
           .join('\n');
         prompt = [
           '【一次性侧边分支追问 · 只读不改文件】',
-          '你正在一个临时侧边分支中，专门解答用户对某条回复里某个具体细节的追问。不要修改项目文件，不要展开跑题，直接清晰解答。无论用户用中文还是英文提问，一律使用中文回答，并在关键概念、术语或核心要点处采用中英双语对照（除非用户明确要求纯英文产出）。若需要画 ```text 字符图，图内一律只用纯英文和标准 ASCII 符号（| - + o >），禁止混入中文或宽窄不一的 Unicode 符号，防止对齐错位。',
-          contextLines ? `\n【最近上下文摘要】\n${contextLines}` : '',
-          `\n【被追问的完整回复（${target.message.authorName || target.message.author}）】\n${target.message.text.slice(0, 3000)}`,
-          target.excerpt ? `\n【用户特别划选聚焦的片段】\n${target.excerpt}` : '',
+          '你正在一个临时侧边分支中，专门解答用户对某条回复里某个具体细节的追问。你可以参考下方主房间的压缩历史上下文和最近对话，但回答重点必须紧扣【被追问的完整回复】以及【用户特别划选聚焦的片段】。不要修改项目文件，不要展开跑题，直接清晰解答。无论用户用中文还是英文提问，一律使用中文回答，并在关键概念、术语或核心要点处采用中英双语对照（除非用户明确要求纯英文产出）。若需要画 ```text 字符图，图内一律只用纯英文和标准 ASCII 符号（| - + o >），禁止混入中文或宽窄不一的 Unicode 符号，防止对齐错位。',
+          compressedSummary ? `\n【主房间压缩历史上下文】\n${compressedSummary}` : '',
+          contextLines ? `\n【主房间最近上下文】\n${contextLines}` : '',
+          `\n【重点 · 被追问的完整回复（${target.message.authorName || target.message.author}）】\n${target.message.text.slice(0, 3500)}`,
+          target.excerpt ? `\n【核心聚焦 · 用户特别划选的片段】\n${target.excerpt}` : '',
           priorBranch ? `\n【本分支此前追问记录】\n${priorBranch}` : '',
           `\n【用户追问】\n${q}`,
         ].filter(Boolean).join('\n');
