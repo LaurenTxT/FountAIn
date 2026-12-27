@@ -138,13 +138,15 @@ export function SideThreadDrawer({
   const [pendingStartedAt, setPendingStartedAt] = useState<number>(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [box, setBox] = useState(() => {
-    const w = Math.min(440, window.innerWidth - 36);
-    const h = Math.min(560, window.innerHeight - 96);
+    const w = Math.min(720, Math.max(540, Math.round(window.innerWidth * 0.44)), window.innerWidth - 48);
+    const h = Math.min(820, Math.round(window.innerHeight * 0.84), window.innerHeight - 64);
+    const maxX = Math.max(24, window.innerWidth - w - 24);
+    const maxY = Math.max(32, window.innerHeight - h - 24);
     return {
       w,
       h,
-      x: Math.max(18, window.innerWidth - w - 18 - stackIndex * 42),
-      y: Math.min(Math.max(48, window.innerHeight - h - 24), 64 + stackIndex * 28),
+      x: Math.max(24, Math.min(maxX, Math.round((window.innerWidth - w) / 2) + 80 - stackIndex * 32)),
+      y: Math.max(32, Math.min(maxY, Math.round((window.innerHeight - h) / 2) + stackIndex * 24)),
     };
   });
   const sessionIdRef = useRef<string | null>(initialSessionId);
