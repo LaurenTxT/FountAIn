@@ -1370,7 +1370,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                 return <div className="room-branch-list">
                   {branches.map(b => {
                     const label = b.excerpt
-                      ? `${b.excerpt.replace(/\s+/g, ' ').slice(0, 18)}${b.excerpt.length > 18 ? '…' : ''}`
+                      ? `${plainText(b.excerpt).slice(0, 18)}${plainText(b.excerpt).length > 18 ? '…' : ''}`
                       : '分支追问';
                     return <button key={b.key} type="button" className="room-branch-pill" title={b.excerpt ? `继续追问：${b.excerpt}` : '打开已保存的分支追问'} onClick={() => openSideThread({ message, excerpt: b.excerpt })}>
                       <GitBranch size={11} />
@@ -1651,7 +1651,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               return <div className="room-branch-list">
                 {branches.map(b => {
                   const label = b.excerpt
-                    ? `${b.excerpt.replace(/\s+/g, ' ').slice(0, 18)}${b.excerpt.length > 18 ? '…' : ''}`
+                    ? `${plainText(b.excerpt).slice(0, 18)}${plainText(b.excerpt).length > 18 ? '…' : ''}`
                     : '分支追问';
                   return <button key={b.key} type="button" className="room-branch-pill" title={b.excerpt ? `继续追问：${b.excerpt}` : '打开已保存的分支追问'} onClick={() => openSideThread({ message, excerpt: b.excerpt })}>
                     <GitBranch size={11} />
