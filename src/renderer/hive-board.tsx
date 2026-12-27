@@ -581,23 +581,61 @@ export function HiveBoard({
           </SortableContext>
         </DndContext>
 
-        {/* Compact Recharts Telemetry Card */}
+        {/* Member-colored live status bars */}
         <div className="collab-telemetry-card">
           <div className="collab-telemetry-head">
             <span className="collab-telemetry-title">
               <Activity size={12} />
-              {totalRunning > 0 || totalTasks > 0 ? '成员实时推进度' : '团队就绪度概览'}
+              {totalRunning > 0 || totalTasks > 0 ? '成员实时状态' : '团队状态概览'}
             </span>
             <span className="collab-telemetry-meta">
-              {totalRunning > 0 ? `${progressPct}% 总进度` : `${onlineCount} 位已就绪`}
+              {totalRunning > 0 ? `${totalRunning} 位工作中` : `${onlineCount} 位已就绪`}
             </span>
           </div>
-          <ActivityChart
-            data={chartData}
-            color={center.color || '#6d7cff'}
-            title=""
-            compact
-          />
+          <div style={{ display: 'grid', gap: 7, paddingTop: 6 }}>
+            {orderedMembers.map(member => {
+              const info = memberData.get(member.id);
+              const accent = member.color || '#6d7cff';
+              const running = info?.state === 'running';
+              const ready = info?.state !== 'offline';
+              const fillPct = running
+                ? Math.max(28, info?.progress || 65)
+                : (info?.total ?? 0) > 0
+                  ? Math.max(12, info?.progress ?? 100)
+                  : ready ? 100 : 8;
+              return (
+                <div
+                  key={member.id}
+                  onClick={() => onSelectMember(member.id)}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '76px 1fr 56px',
+                    alignItems: 'center',
+                    gap: 10,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink)', fontWeight: running ? 600 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: ready ? accent : 'var(--ink-3)', boxShadow: running ? `0 0 8px ${accent}` : 'none', flexShrink: 0 }} />
+                    {member.name}
+                  </span>
+                  <div style={{ height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+                    <div style={{
+                      height: '100%',
+                      width: `${fillPct}%`,
+                      borderRadius: 999,
+                      background: running ? accent : `color-mix(in srgb, ${accent} ${ready ? '42%' : '15%'}, transparent)`,
+                      transition: 'width 300ms ease, background 300ms ease',
+                    }} />
+                  </div>
+                  <span style={{ textAlign: 'right', fontSize: 11, color: running ? accent : 'var(--ink-3)', fontWeight: running ? 600 : 400, whiteSpace: 'nowrap' }}>
+                    {info?.badge || (ready ? '已就绪' : '离线')}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 
