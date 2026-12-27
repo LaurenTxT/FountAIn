@@ -1,7 +1,33 @@
 import { createElement, useState, type ReactNode } from 'react';
 import { Check, Copy } from 'lucide-react';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
 import { copyText } from './ui';
 import { projectFileLink } from '../shared/round-results';
+
+function renderKatex(tex: string, displayMode: boolean, key: string): ReactNode {
+  try {
+    const html = katex.renderToString(tex, {
+      displayMode,
+      throwOnError: false,
+      strict: false,
+      trust: false,
+    });
+    return (
+      <span
+        key={key}
+        className={displayMode ? 'md-math md-math-display md-katex-display' : 'md-math md-katex-inline'}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    );
+  } catch {
+    return (
+      <span key={key} className={displayMode ? 'md-math md-math-display' : 'md-math'}>
+        {renderLatexNodes(tex, key)}
+      </span>
+    );
+  }
+}
 
 // Member output is rendered as React nodes only. No HTML from a member is ever parsed or executed.
 
@@ -519,7 +545,7 @@ export function renderUnicodeSubSup(text: string, keyPrefix: string): ReactNode 
 function renderInlineCode(code: string, keyPrefix: string, onDocument?: DocumentLink): ReactNode {
   // Recover a complete piecewise formula accidentally wrapped in backticks.
   // Fenced code blocks continue to display the original source verbatim.
-  if (!code.includes('$') && mathEnvironment(code)) return <span key={keyPrefix} className="md-math">{renderLatexNodes(code, keyPrefix)}</span>;
+  if (!code.includes('$') && mathEnvironment(code)) return renderKatex(code, false, keyPrefix);
   if (isFilePathCode(code)) {
     const trimmed = code.trim();
     const local = projectFileLink(trimmed);
@@ -537,7 +563,7 @@ function renderInlineCode(code: string, keyPrefix: string, onDocument?: Document
   let k = 0;
   while ((m = re.exec(code))) {
     if (m.index > last) parts.push(code.slice(last, m.index));
-    parts.push(<span key={`${keyPrefix}-m-${k++}`} className="md-math">{renderLatexNodes(m[1].trim(), `${keyPrefix}-m-${k}`)}</span>);
+    parts.push(renderKatex(m[1].trim(), false, `${keyPrefix}-m-${k++}`));
     last = re.lastIndex;
   }
   if (last < code.length) parts.push(code.slice(last));
@@ -663,9 +689,9 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink, rende
     if (match.index > last) nodes.push(text.slice(last, match.index));
     const id = `${key}-${count++}`;
     if (match[2] !== undefined) nodes.push(renderInlineCode(match[2], id, onDocument));
-    else if (match[3] !== undefined || match[13] !== undefined) nodes.push(<span key={id} className="md-math md-math-display">{renderLatexNodes((match[3] ?? match[13]).trim(), id)}</span>);
+    else if (match[3] !== undefined || match[13] !== undefined) nodes.push(renderKatex((match[3] ?? match[13]).trim(), true, id));
     else if (match[4] !== undefined || match[14] !== undefined) {
-      nodes.push(<span key={id} className="md-math">{renderLatexNodes((match[4] ?? match[14]).trim(), id)}</span>);
+      nodes.push(renderKatex((match[4] ?? match[14]).trim(), false, id));
     }
     else if (match[5] !== undefined || match[6] !== undefined) nodes.push(<strong key={id}>{inline(match[5] ?? match[6], id, onDocument)}</strong>);
     else if (match[7] !== undefined) nodes.push(<del key={id}>{inline(match[7], id, onDocument)}</del>);
