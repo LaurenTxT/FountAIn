@@ -730,6 +730,14 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink, rende
   }) : [node]);
 }
 
+const PLAIN_SUP: Record<string, string> = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '+': '⁺', '-': '⁻', '=': '⁼', '(': '⁽', ')': '⁾', 'n': 'ⁿ', 'i': 'ⁱ' };
+const PLAIN_SUB: Record<string, string> = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉', '+': '₊', '-': '₋', '=': '₌', '(': '₍', ')': '₎', 'a': 'ₐ', 'e': 'ₑ', 'i': 'ᵢ', 'j': 'ⱼ', 'k': 'ₖ', 'm': 'ₘ', 'n': 'ₙ', 'o': 'ₒ', 'x': 'ₓ' };
+function toPlainScript(s: string, map: Record<string, string>, fallbackPrefix: string): string {
+  const chars = [...s];
+  if (chars.length > 0 && chars.every(c => c in map)) return chars.map(c => map[c]).join('');
+  return `${fallbackPrefix}${s}`;
+}
+
 /** Plain one-line text for previews: markdown punctuation removed and LaTeX symbols normalized. */
 export function plainText(text: string) {
   return text
@@ -744,6 +752,10 @@ export function plainText(text: string) {
     .replace(/\\\[|\\\]|\\\(|\\\)/g, '')
     .replace(/\\([{}])/g, '$1')
     .replace(/(?<![\w:\\/])\\([A-Za-z]+)\b/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
+    .replace(/\^\{([^{}]+)\}/g, (_, s: string) => toPlainScript(s, PLAIN_SUP, '^'))
+    .replace(/_\{([^{}]+)\}/g, (_, s: string) => toPlainScript(s, PLAIN_SUB, '_'))
+    .replace(/\^([0-9ni+-])/g, (_, s: string) => PLAIN_SUP[s] ?? `^${s}`)
+    .replace(/(?<=[A-Za-z0-9)\]}α-ωΑ-Ω])_([0-9aeijkmnx])/g, (_, s: string) => PLAIN_SUB[s] ?? `_${s}`)
     .replace(/[*_`~>#|$]+/g, '')
     .replace(/\s+/g, ' ')
     .trim();
