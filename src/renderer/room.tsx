@@ -1359,7 +1359,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
                 const clean = plainText(quoted.text);
                 return `${name(quoted)}：${clean.slice(0, 72)}${clean.length > 72 ? '…' : ''}`;
               })() : '较早消息'}</div>}
-              <div className="room-bubble" onContextMenu={event => openMessageMenu(event, messageMenu(message, false))}>{highlightMentions(message.text, `u-${message.id}`)}</div>
+              <div className="room-bubble" onContextMenu={event => openMessageMenu(event, messageMenu(message, false))}>{/\$\$[\s\S]+?\$\$|(?<!\\)\$[^$\n]+?\$|\\\[[\s\S]+?\\\]|\\\([^\n]+?\\\)/.test(message.text) ? <Markdown text={message.text} onDocument={onDocument} /> : highlightMentions(message.text, `u-${message.id}`)}</div>
               <AttachmentList items={message.attachments} invoke={invoke} align="end" />
               {!archived && (() => {
                 void sideThreadTick;
