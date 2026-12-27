@@ -3067,3 +3067,21 @@ body.is-fullscreen .app-shell.modern-sidebar-shell .studio-welcome > .room-backd
   transform-origin: center top;
   margin-top: 14px;
 }
+
+/* Stacked Mathematical Fractions (\frac, \dfrac, \tfrac) */
+.md-math-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 2px;
+  line-height: 1.15;
+  font-size: 0.88em;
+}
+.md-math-frac-num {
+  padding: 0 3px 1px;
+  border-bottom: 1px solid currentColor;
+}
+.md-math-frac-den {
+  padding: 1px 3px 0;
+}

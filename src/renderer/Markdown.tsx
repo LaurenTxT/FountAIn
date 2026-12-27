@@ -314,7 +314,6 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
     .replace(/\\(?:mathrm|mathit|mathsf|mathtt|mathcal|mathbb)(?![a-zA-Z])\s+([A-Za-z0-9])/g, '$1')
     .replace(/\\xrightarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '—$1→')
     .replace(/\\xleftarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '←$1—')
-    .replace(/\\(?:d|t)?frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)')
     .replace(/\\([a-zA-Z]+)/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
     .replace(/\\([{}_^%$&#])/g, (_, literal: string) => LATEX_LITERAL_ESCAPES[literal] ?? literal)
     .replace(/\\[,;:! ]/g, ' ');
@@ -356,6 +355,21 @@ function renderLatexNodes(expr: string, keyPrefix: string): ReactNode[] {
           {!over && <>{mark}{annotation}</>}
         </span>);
         i = label?.end ?? body.end; continue;
+      }
+    }
+    const frac = s.slice(i).match(/^\\(?:d|t)?frac\s*(?=\{)/);
+    if (frac) {
+      const num = mathArgument(s, i + frac[0].length);
+      if (num) {
+        let denStart = num.end;
+        while (/\s/.test(s[denStart] ?? '') && denStart < s.length) denStart++;
+        const den = mathArgument(s, denStart);
+        if (den) {
+          flush();
+          const id = `${keyPrefix}-frac-${k++}`;
+          out.push(<span key={id} className="md-math-frac"><span className="md-math-frac-num">{renderLatexNodes(num.content, `${id}-n`)}</span><span className="md-math-frac-den">{renderLatexNodes(den.content, `${id}-d`)}</span></span>);
+          i = den.end; continue;
+        }
       }
     }
     const boxed = s.slice(i).match(/^\\(?:boxed|fbox)\s*(?=\{)/);
