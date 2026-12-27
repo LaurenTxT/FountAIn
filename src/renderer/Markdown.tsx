@@ -17,6 +17,7 @@ function renderKatex(tex: string, displayMode: boolean, key: string): ReactNode 
     return (
       <span
         key={key}
+        data-tex={displayMode ? `$$${tex}$$` : `$${tex}$`}
         className={displayMode ? 'md-math md-math-display md-katex-display' : 'md-math md-katex-inline'}
         dangerouslySetInnerHTML={{ __html: html }}
       />

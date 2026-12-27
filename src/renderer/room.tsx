@@ -584,11 +584,26 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   }, [global, messages, snapshot.approvals, snapshot.events, snapshot.runs]);
   const hasSpeaking = messages.some(message => message.status === 'speaking');
   const [sideThreads, setSideThreads] = useState<(SideThreadTarget & { _id: string })[]>([]);
+  const extractSelectionText = (sel: Selection): string => {
+    if (sel.rangeCount === 0) return sel.toString().trim();
+    const range = sel.getRangeAt(0);
+    const commonEl = range.commonAncestorContainer instanceof HTMLElement
+      ? range.commonAncestorContainer
+      : range.commonAncestorContainer.parentElement;
+    const singleMath = commonEl?.closest('[data-tex]') as HTMLElement | null;
+    if (singleMath?.dataset.tex) return singleMath.dataset.tex;
+    const frag = range.cloneContents();
+    frag.querySelectorAll('[data-tex]').forEach(node => {
+      const tex = (node as HTMLElement).dataset.tex;
+      if (tex) node.replaceWith(document.createTextNode(tex));
+    });
+    return (frag.textContent || sel.toString()).trim();
+  };
   const openSideThread = (target: SideThreadTarget) => {
     let resolvedTarget = target;
     if (!target.excerpt && !target.image) {
       const sel = window.getSelection();
-      const selText = sel?.toString().trim() ?? '';
+      const selText = sel ? extractSelectionText(sel) : '';
       if (sel && selText.length >= 1 && sel.rangeCount > 0) {
         const range = sel.getRangeAt(0);
         const candidates = [sel.anchorNode, sel.focusNode, range.commonAncestorContainer]
@@ -622,7 +637,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       if (e?.target instanceof Element && e.target.closest('.side-thread-sel-pill')) return;
       window.requestAnimationFrame(() => {
         const sel = window.getSelection();
-        const text = sel?.toString().trim() ?? '';
+        const text = sel ? extractSelectionText(sel) : '';
         if (!sel || text.length < 1 || sel.rangeCount === 0) { setSelectionAsk(null); return; }
         const range = sel.getRangeAt(0);
         const candidates = [sel.anchorNode, sel.focusNode, range.commonAncestorContainer]
