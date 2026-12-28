@@ -1104,7 +1104,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
   ];
   if (surface?.recordActions) surface.recordActions.current = recordItems;
   const Root = project || personal ? 'section' : 'main';
-  async function selectTopic(id:string){if(personal){try{await invoke('room.select',{threadId:id});afterTopicChange();}catch{}}else setArchiveId(id===currentId?undefined:id);}
+  async function selectTopic(id:string){if(personal||global){if(busy||id===currentId)return;setBusy(true);try{await invoke('room.select',{threadId:id});afterTopicChange();}catch{}finally{setBusy(false);}}else setArchiveId(id===currentId?undefined:id);}
   const stageCast = useMemo<TeamMember[]>(() => {
     if (personal) { const target = team.get(personal.memberId); return target ? [target] : []; }
     const ids = invited.length ? invited : team.members.map(member => member.id);
@@ -1265,10 +1265,10 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
         </div>
       </form>
     </Modal>}
-    {personal?.kind!=='report'&&<div className="room-topic-bar"><label className="topic-picker"><select aria-label="话题记录" value={selectedId} disabled={busy||noTopic||Boolean(personal&&state.active)} onChange={event => void selectTopic(event.target.value)}>{noTopic&&<option value="">当前文件夹暂无话题</option>}{threads.map(item => <option key={item.id} value={item.id}>{item.archivedAt ? '归档 · ' : '当前 · '}{item.title}</option>)}</select></label>
+    {personal?.kind!=='report'&&<div className="room-topic-bar"><label className="topic-picker"><select aria-label="话题记录" value={selectedId} disabled={busy||noTopic||Boolean((personal||global)&&state.active)} onChange={event => void selectTopic(event.target.value)}>{noTopic&&<option value="">当前文件夹暂无话题</option>}{threads.map(item => <option key={item.id} value={item.id}>{item.id===currentId ? '当前 · ' : item.archivedAt ? '归档 · ' : ''}{item.title}</option>)}</select></label>
       {thread && <button type="button" className="icon-button topic-edit" aria-label="编辑话题名称" title="编辑话题名称" disabled={busy || !snapshot.backendReady} onClick={() => setTopicEdit({ id: thread.id, title: thread.title })}><Pencil size={14} /></button>}
-      {archived ? <span className="topic-archived">归档记录 · 只读 <button type="button" className="link-button" onClick={() => setArchiveId(undefined)}>回到当前话题</button><button type="button" className="link-button" disabled={busy || state.active || Boolean(compressing)} onClick={() => thread && setNewTopic({ from: thread })}><FileStack size={12} />接着聊</button></span>
-        : <button type="button" className="button small secondary" disabled={busy || state.active || Boolean(compressing) || (!personal&&!messages.length) || !snapshot.backendReady} onClick={() => setNewTopic({})}><MessageSquarePlus size={14} />开新话题</button>}
+      {archived ? <span className="topic-archived">历史记录 <button type="button" className="link-button" onClick={() => setArchiveId(undefined)}>回到当前话题</button><button type="button" className="link-button" disabled={busy || state.active || Boolean(compressing)} onClick={() => thread && void selectTopic(thread.id)}><FileStack size={12} />接着聊</button></span>
+        : <button type="button" className="button small secondary" disabled={busy || state.active || Boolean(compressing) || !snapshot.backendReady} onClick={() => setNewTopic({})}><MessageSquarePlus size={14} />开新话题</button>}
       <button type="button" className={`icon-button topic-more ${panel ? 'pressed' : ''}`} aria-label="话题操作" aria-haspopup="menu" title="话题管理、压缩、导出和清空" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMenu({ x: rect.left, y: rect.bottom + 6, items: [
         { label: panel ? '收起话题管理' : '话题管理', icon: <Layers size={14} />, onSelect: () => setPanel(value => !value) },
         ...(!archived && messages.length > 0 ? [{ label: '压缩上下文', icon: <Sparkles size={14} />, disabled: busy || state.active || Boolean(compressing) || !summarizer.member || !snapshot.backendReady || historyOnly, onSelect: () => void compressCurrent() }] : []),
@@ -1977,7 +1977,7 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     </aside>}
     </div>
     {panel && <TopicPanel onChanged={() => setReloads(n => n + 1)} snapshot={personal?{...snapshot,room}:snapshot} personal={Boolean(personal)} historyOnly={historyOnly} selectedId={selectedId} usable={writers} invoke={invoke} busy={busy}
-      onSelect={id => { void selectTopic(id); setPanel(false); }} onContinue={item => personal?void selectTopic(item.id):setNewTopic({ from: item })}
+      onSelect={id => { void selectTopic(id); setPanel(false); }} onContinue={item => void selectTopic(item.id)}
       onExport={id => void exportTopic(id)} onClear={() => void manage('clear')} onClose={() => setPanel(false)} />}
     {questionDialog&&questionDialog.discussionId===discussion?.id&&!archived&&(() => {
       const activeQuestion = questionDialog.questionId ? ownerQuestions.find(item => item.id === questionDialog.questionId) : undefined;

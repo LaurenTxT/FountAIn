@@ -42,23 +42,22 @@ export function SummaryNote({ thread, compact = false }: { thread: RoomThread; c
 /** Start a new topic: archive the current one, optionally carrying a summary of it (or of an archived topic). */
 export function NewTopicDialog({ snapshot, current, from, usable, invoke, onClose, onDone, personal=false }: { snapshot: Snapshot; current: RoomThread; from?: RoomThread; usable: TeamMember[]; invoke: Invoke; onClose: () => void; onDone: () => void; personal?:boolean }) {
   const source = from ?? current;
-  const hasMessages = (current.count ?? snapshot.room.messages.length) > 0;
-  const [title, setTitle] = useState(personal||current.title === '当前话题' ? '' : current.title);
-  const [inherit, setInherit] = useState(!personal);
+  const [title, setTitle] = useState('');
+  const [inherit, setInherit] = useState(false);
   const [busy, setBusy] = useState(false);
   const summarizer = useSummarizer(usable);
   async function confirm() {
     setBusy(true);
     try {
       if(personal&&inherit)await invoke('room.compress',{threadId:current.id});
-      await invoke('room.archive', { title: title.trim() || undefined, inherit: Boolean(from) || inherit, memberId: summarizer.member?.id, from: from?.id }, from ? `新话题会接着「${from.title}」聊。` : inherit ? '已归档，新话题会带上摘要。' : '已归档，开始新话题。');
+      await invoke('room.archive', { title: title.trim() || undefined, inherit: Boolean(from) || inherit, memberId: summarizer.member?.id, from: from?.id }, from ? `新话题会接着「${from.title}」聊。` : inherit ? '新话题会带上摘要。' : '已创建独立话题。');
       onDone();
     } catch {} finally { setBusy(false); }
   }
   const needsWriter = (Boolean(from) || inherit) && !source.summary;
   return <Modal title={from ? '接着聊' : '开新话题'} onClose={() => { if (!busy) onClose(); }} className="topic-dialog">
     <div className="modal-body">
-      {(hasMessages||personal) && <label className="field">{personal?'话题名称':'当前话题命名'}<input aria-label={personal?'话题名称':'当前话题命名'} value={title} maxLength={64} onChange={event => setTitle(event.target.value)} placeholder={personal?'当前话题':current.title} /></label>}
+      {<label className="field">新话题名称<input aria-label="新话题名称" value={title} maxLength={64} onChange={event => setTitle(event.target.value)} placeholder="新话题" /></label>}
       {!from && (!personal||current.id) && <label className="check-row"><input type="checkbox" checked={inherit} onChange={event => setInherit(event.target.checked)} /><span><strong>继承压缩摘要</strong></span></label>}
       {(from || inherit) && (needsWriter || source.summary) && <div className="info-card"><Sparkles size={16} /><div>
         <SummarizerSelect usable={usable} member={summarizer.member} onChange={summarizer.choose} />
@@ -97,9 +96,9 @@ export function TopicPanel({ snapshot, selectedId, usable, invoke, busy, onSelec
           <div className="topic-item-head">
             {renaming?.id === thread.id ? <input className="topic-rename" autoFocus aria-label="话题名称" value={renaming.title} maxLength={64} onChange={event => setRenaming({ id: thread.id, title: event.target.value })} onKeyDown={event => { if (event.key === 'Enter') rename(); if (event.key === 'Escape') setRenaming(null); }} onBlur={rename} />
               : <strong title={thread.title}>{thread.title}</strong>}
-            <span className={`topic-badge ${current ? 'current' : ''}`}>{current ? '当前' : '归档'}</span>
+            <span className={`topic-badge ${current ? 'current' : ''}`}>{current ? '当前' : thread.archivedAt ? '归档' : '话题'}</span>
           </div>
-          <small className="topic-meta">{thread.count ?? 0} 条消息 · {current ? `开始于 ${dateTime(thread.createdAt)}` : `归档于 ${dateTime(thread.archivedAt)}`}</small>
+          <small className="topic-meta">{thread.count ?? 0} 条消息 · {thread.archivedAt ? `归档于 ${dateTime(thread.archivedAt)}` : `开始于 ${dateTime(thread.createdAt)}`}</small>
           <SummaryNote thread={thread} />
           <div className="topic-actions">
             {!selected && <button type="button" className="button small quiet" disabled={personal&&locked} onClick={() => onSelect(thread.id)}><Eye size={13} />{personal?'打开话题':'查看'}</button>}
@@ -108,6 +107,7 @@ export function TopicPanel({ snapshot, selectedId, usable, invoke, busy, onSelec
             <button type="button" className="button small quiet" disabled={locked || empty} onClick={() => onExport(thread.id)}><Download size={13} />导出</button>
             {current ? <><button type="button" className="button small quiet" disabled={locked || empty || historyOnly} onClick={onClear}><Eraser size={13} />清空</button>{personal&&<button type="button" className="button small quiet danger" disabled={locked} onClick={()=>remove(thread)}><Trash2 size={13}/>删除</button>}</>
               : <><button type="button" className="button small quiet" disabled={locked} onClick={() => onContinue(thread)}><FileStack size={13} />接着聊</button>
+                {!personal && !thread.archivedAt && <button type="button" className="button small quiet" disabled={locked} onClick={() => void run(thread.id, () => invoke('room.archiveExisting', {threadId:thread.id}))}>归档</button>}
                 <button type="button" className="button small quiet danger" disabled={locked} onClick={() => remove(thread)}><Trash2 size={13} />删除</button></>}
           </div>
         </li>;

@@ -419,7 +419,7 @@ export class Store {
   }
   removeArchivedRoomThread(threadId:string,removeRecords?:()=>void) {
     const thread=this.get<RoomThread>('room_threads',threadId);
-    if(!thread?.archivedAt||threadId===this.currentRoomThread().id)throw new Error('只能删除已归档的话题');
+    if(!thread||(thread.roomId??'global')!=='global'||threadId===this.currentRoomThread().id)throw new Error('只能删除非当前茶歇室话题');
     this.db.exec('BEGIN IMMEDIATE');
     try { this.clearRoomThread(threadId);removeRecords?.();this.delete('room_threads',threadId);this.db.exec('COMMIT'); }
     catch(error){this.db.exec('ROLLBACK');throw error;}

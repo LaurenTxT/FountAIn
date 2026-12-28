@@ -84,6 +84,7 @@ export const RENDERER_METHODS: readonly string[] = [
   'window.control',
   'attachment.reveal',
   'room.archive',
+  'room.archiveExisting',
   'room.delete',
   'room.history',
   'room.export',

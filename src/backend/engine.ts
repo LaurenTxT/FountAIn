@@ -3608,6 +3608,17 @@ export class Engine {
         }
         return { dismissed: true };
       }
+      case "room.archiveExisting":
+        return this.changeRoom(async () => {
+          if (this.roomId !== "global") throw new Error("仅茶歇室支持归档话题");
+          const thread = this.roomThread(String(params.threadId ?? ""));
+          if (thread.id === this.roomStore.currentRoomThread().id) throw new Error("请先切换到其他话题");
+          this.roomStore.put("room_threads", thread.id, { ...thread, archivedAt: now() });
+          this.broadcast();
+          return { archived: true };
+        });
+      case "room.select":
+        return this.roomSelect(String(params.threadId ?? ""));
       case "room.archive":
         return this.roomArchive(
           params.title,
@@ -7072,51 +7083,37 @@ export class Engine {
       return next;
     });
   }
-  /** Archive the current topic and start a new one; optionally the new topic continues from a summary
-   *  of the current topic or of an archived one (`from`), written first if missing or out of date. */
-  private roomArchive(
-    title: unknown,
-    inherit: boolean,
-    memberId: unknown,
-    from?: string,
-  ) {
+  /** Switch to an existing tea-room topic, including previously archived records. */
+  private roomSelect(threadId: string) {
     return this.changeRoom(async () => {
-      if (this.roomId !== "global")
-        throw new Error("项目会议室使用固定话题，无需归档");
-      const current = this.roomStore.currentRoomThread(),
-        hasMessages = this.roomStore.roomMessages(1).length > 0;
-      const source = from ? this.roomThread(from) : current;
-      const name =
-        typeof title === "string" && title.trim()
-          ? title.trim().replace(/\s+/g, " ").slice(0, 64)
-          : undefined;
-      if (!hasMessages && !inherit)
-        throw new Error("当前话题没有消息，无需归档");
+      if (this.roomId !== "global") throw new Error("项目会议室使用固定话题");
+      const target = this.roomThread(threadId);
+      if (target.id === this.roomStore.currentRoomThread().id) return target;
+      await this.resetRoomSessions();
+      const next = { ...target, archivedAt: undefined };
+      this.roomStore.put("room_threads", next.id, next);
+      this.roomStore.put("room", "current", { id: next.id });
+      this.setRoomState({ active: false, mode: "chat", topic: undefined, speaking: undefined, discussion: undefined });
+      this.broadcast();
+      return next;
+    });
+  }
+  /** Create a separate topic, optionally inheriting a deliberately selected summary. */
+  private roomArchive(title: unknown, inherit: boolean, memberId: unknown, from?: string) {
+    return this.changeRoom(async () => {
+      if (this.roomId !== "global") throw new Error("项目会议室使用固定话题");
+      const source = from ? this.roomThread(from) : this.roomStore.currentRoomThread();
+      const name = typeof title === "string" ? title.trim().replace(/\s+/g, " ").slice(0, 64) : "";
       let inherited: RoomThread["inherited"];
       if (inherit) {
-        const summary = this.summaryCurrent(source)
-          ? source.summary!
-          : await this.compressThread(source.id, memberId);
-        inherited = {
-          threadId: source.id,
-          title: source.id === current.id && name ? name : source.title,
-          text: summary.text,
-        };
+        const summary = this.summaryCurrent(source) ? source.summary! : await this.compressThread(source.id, memberId);
+        inherited = { threadId: source.id, title: source.title, text: summary.text };
       }
       await this.resetRoomSessions();
-      let next: RoomThread;
-      if (hasMessages) next = this.roomStore.archiveRoom(name, inherited);
-      else {
-        next = { ...current, inherited };
-        this.roomStore.put("room_threads", current.id, next);
-      }
-      this.setRoomState({
-        active: false,
-        mode: "chat",
-        topic: undefined,
-        speaking: undefined,
-        discussion: undefined,
-      });
+      const next: RoomThread = { id: randomUUID(), title: name || "当前话题", autoTitle: !name, createdAt: now(), roomId: "global", ...(inherited ? { inherited } : {}) };
+      this.roomStore.put("room_threads", next.id, next);
+      this.roomStore.put("room", "current", { id: next.id });
+      this.setRoomState({ active: false, mode: "chat", topic: undefined, speaking: undefined, discussion: undefined });
       this.broadcast();
       return next;
     });
@@ -7464,7 +7461,6 @@ export class Engine {
   private async roomDelete(threadId: string) {
     const thread = this.roomThread(threadId);
     if (
-      !thread.archivedAt ||
       threadId === this.roomStore.currentRoomThread().id
     )
       throw new Error("当前话题请使用“清空当前话题”，不能删除");
