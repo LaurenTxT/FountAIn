@@ -1,3 +1,4 @@
+import { chatPdfSnapshot, inspectChatPdfs } from './chat-pdf-preflight';
 import { createHash } from 'node:crypto';
 import type {
   Adapter, AdapterContext, Project, ProviderId, Run, Session, Settings, TimelineEvent,
@@ -299,9 +300,26 @@ export async function executeRun(host: RunExecutionHost, active: RunExecutionAct
           active.replyExpired = true;
         },
       );
-    const result = await (active.replyWatchdog
+    const pdfBefore = ctx.session.writeMode && !ctx.run.flowOperationId && !ctx.run.automatic ? await chatPdfSnapshot(ctx.cwd) : undefined;
+    let result = await (active.replyWatchdog
       ? active.replyWatchdog.run(start)
       : start());
+    if (pdfBefore && !active.stopping && !result.failure && !result.stopped && !result.unknown) {
+      let check = await inspectChatPdfs(ctx.cwd, pdfBefore);
+      if (check.errors.length && !active.stopping) {
+        host.emit(ctx, "status", "PDF 自动检查发现问题，原成员正在修复（最多一次）。", {issues:check.errors}, "derived");
+        ctx.session = host.require<Session>("sessions", ctx.session.id);
+        const repair = await active.adapter.start(ctx, nativeInput + "\n\n[本地 PDF 检查] 前一次工作已经完成，只修复以下 PDF 排版或文件错误，保留原任务内容和权限，重新导出并核验。已有其他成果无需重做。结束时遵守原回复格式。\n" + check.errors.join("\n"));
+        if (!repair.failure && !repair.stopped && !repair.unknown) {
+          result = repair;
+          check = await inspectChatPdfs(ctx.cwd, pdfBefore);
+        } else {
+          check.notes.push("自动修复未完成，已停止重试，原成果保留。");
+        }
+      }
+      if (check.errors.length || check.notes.length)
+        host.emit(ctx, "warning", "PDF 待核对：" + [...check.errors,...check.notes].join("；"), undefined, "derived");
+    }
     host.flushRun(ctx.run.id);
     const current = host.require<Run>("runs", ctx.run.id);
     if (!active.stopping && result.failure) {
