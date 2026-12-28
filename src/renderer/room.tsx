@@ -285,6 +285,18 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
     return () => window.removeEventListener(SIDE_THREADS_EVENT, sync);
   }, []);
   const [archiveId, setArchiveId] = useState<string>();
+  const [topicEdit, setTopicEdit] = useState<{ id: string; title: string } | null>(null);
+  const [topicSaving, setTopicSaving] = useState(false);
+  async function saveTopicTitle() {
+    if (!topicEdit?.title.trim() || topicSaving) return;
+    setTopicSaving(true);
+    try {
+      await invoke('room.rename', { threadId: topicEdit.id, title: topicEdit.title }, '话题名称已更新。');
+      setTopicEdit(null);
+    } catch {} finally {
+      setTopicSaving(false);
+    }
+  }
   const [panel, setPanel] = useState(false), [newTopic, setNewTopic] = useState<{ from?: RoomThread } | null>(null);
   // Anyone ready may write a summary, even if they are not invited to the current conversation.
   const writers = team.members.filter(member => ready(member.executor)&&(!personal||member.id===personal.memberId));
@@ -1239,7 +1251,22 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
       </div>
     </header>
     {personal?.kind==='report'&&personal.subbar&&<div className="room-topic-bar">{personal.subbar}</div>}
+    {topicEdit && <Modal title="编辑话题名称" onClose={() => { if (!topicSaving) setTopicEdit(null); }}>
+      <form onSubmit={event => { event.preventDefault(); void saveTopicTitle(); }}>
+        <div className="modal-body">
+          <label className="field">话题名称
+            <input autoFocus aria-label="话题名称" value={topicEdit.title} maxLength={64} disabled={topicSaving}
+              onChange={event => setTopicEdit({ ...topicEdit, title: event.target.value })} />
+          </label>
+        </div>
+        <div className="modal-footer">
+          <button type="button" className="button secondary" disabled={topicSaving} onClick={() => setTopicEdit(null)}>取消</button>
+          <button type="submit" className="button primary" disabled={topicSaving || !topicEdit.title.trim()}>{topicSaving ? '保存中…' : '保存'}</button>
+        </div>
+      </form>
+    </Modal>}
     {personal?.kind!=='report'&&<div className="room-topic-bar"><label className="topic-picker"><select aria-label="话题记录" value={selectedId} disabled={busy||noTopic||Boolean(personal&&state.active)} onChange={event => void selectTopic(event.target.value)}>{noTopic&&<option value="">当前文件夹暂无话题</option>}{threads.map(item => <option key={item.id} value={item.id}>{item.archivedAt ? '归档 · ' : '当前 · '}{item.title}</option>)}</select></label>
+      {thread && <button type="button" className="icon-button topic-edit" aria-label="编辑话题名称" title="编辑话题名称" disabled={busy || !snapshot.backendReady} onClick={() => setTopicEdit({ id: thread.id, title: thread.title })}><Pencil size={14} /></button>}
       {archived ? <span className="topic-archived">归档记录 · 只读 <button type="button" className="link-button" onClick={() => setArchiveId(undefined)}>回到当前话题</button><button type="button" className="link-button" disabled={busy || state.active || Boolean(compressing)} onClick={() => thread && setNewTopic({ from: thread })}><FileStack size={12} />接着聊</button></span>
         : <button type="button" className="button small secondary" disabled={busy || state.active || Boolean(compressing) || (!personal&&!messages.length) || !snapshot.backendReady} onClick={() => setNewTopic({})}><MessageSquarePlus size={14} />开新话题</button>}
       <button type="button" className={`icon-button topic-more ${panel ? 'pressed' : ''}`} aria-label="话题操作" aria-haspopup="menu" title="话题管理、压缩、导出和清空" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMenu({ x: rect.left, y: rect.bottom + 6, items: [
