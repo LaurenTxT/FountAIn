@@ -303,6 +303,15 @@ export class RoomDiscussionController {
         ? d!.members.filter(id => !resting.has(id))
         : mentions.ids.filter(id=>this.host.working?.(id));
     if (!participants.length) throw new Error(resting.size ? '当前没有可参会的成员，请先邀请成员或请休息中的成员回来。' : '请至少邀请一位成员');
+    if (continuing && d!.style !== 'chat' && !command && !params.materialContext && !mentions.ids.length) {
+      const eligible = participants.filter(id => this.host.quotaPreference?.(id) !== 0 &&
+        team.some(member => member.id === id && this.host.available?.(member) !== false));
+      const previous = [...this.store.allRoomMessages(this.store.currentRoomThread().id)]
+        .reverse().find(message => message.status === 'done' && !message.system && eligible.includes(message.author));
+      const recipient = previous?.author ?? eligible.find(id => !this.host.working?.(id)) ?? eligible[0];
+      if (!recipient) throw new Error('当前没有可回答的成员。');
+      mentions.ids = [recipient];
+    }
     const absent=mentions.ids.filter(id=>!participants.includes(id)&&!this.host.working?.(id));
     if (absent.length) throw new Error(`请先在顶部「在场」栏点一下邀请 ${absent.map(id=>team.find(m=>m.id===id)!.name).join('、')}，再点名。`);
     if (!continuing) {
