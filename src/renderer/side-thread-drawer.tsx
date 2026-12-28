@@ -1,3 +1,4 @@
+import { chatImage } from './project-document';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GitBranch, Send, CornerUpLeft, StopCircle, Trash2, X } from 'lucide-react';
@@ -541,7 +542,7 @@ export function SideThreadDrawer({
           const renderedIds = new Set<string>();
           const renderInlineImage = (imgTarget: string, _label: string, key: string) => {
             const found = matchKnownImage(imgTarget);
-            if (!found) return null;
+            if (!found) return chatImage(projectId, invoke, onDocument, imgTarget, _label, key);
             renderedIds.add(found.id);
             return <GeneratedImages key={key} images={[found]} allImages={turnImages} captions={turnCaptions} invoke={invoke} />;
           };

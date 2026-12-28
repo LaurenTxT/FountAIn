@@ -727,9 +727,9 @@ export function inline(text: string, key = 'i', onDocument?: DocumentLink, rende
     else if (match[4] !== undefined || match[14] !== undefined) {
       nodes.push(renderKatex((match[4] ?? match[14]).trim(), false, id));
     }
-    else if (match[5] !== undefined || match[6] !== undefined) nodes.push(<strong key={id}>{inline(match[5] ?? match[6], id, onDocument)}</strong>);
-    else if (match[7] !== undefined) nodes.push(<del key={id}>{inline(match[7], id, onDocument)}</del>);
-    else if (match[8] !== undefined) nodes.push(<em key={id}>{inline(match[8], id, onDocument)}</em>);
+    else if (match[5] !== undefined || match[6] !== undefined) nodes.push(<strong key={id}>{inline(match[5] ?? match[6], id, onDocument, renderImage)}</strong>);
+    else if (match[7] !== undefined) nodes.push(<del key={id}>{inline(match[7], id, onDocument, renderImage)}</del>);
+    else if (match[8] !== undefined) nodes.push(<em key={id}>{inline(match[8], id, onDocument, renderImage)}</em>);
     else if (match[10] !== undefined) {
       const target = match[10];
       const local = projectFileLink(target);

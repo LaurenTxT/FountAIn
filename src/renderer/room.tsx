@@ -1,3 +1,4 @@
+import { chatImage } from './project-document';
 import { MemberSelect } from './member-select';
 import { SideThreadDrawer, SIDE_THREADS_EVENT, listMessageSideThreads, type SideThreadTarget } from './side-thread-drawer';
 import {readableContent} from '../shared/content-presentation';
@@ -1432,14 +1433,12 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
               return <GeneratedImages key={key} images={matched} allImages={message.generatedImages} captions={imageCaptions} invoke={invoke} onEdit={editGeneratedImage} onAsk={askGeneratedImage} />;
             }
           : undefined;
-        const renderInlineImage = message.generatedImages?.length
-          ? (target: string, label: string, key: string) => {
+        const renderInlineImage = (target: string, label: string, key: string) => {
               const found = matchGeneratedImage(target);
-              if (!found) return null;
+              if (!found) return chatImage(gitProjectId, rawInvoke, onDocument, target, label, key);
               const mergedCaptions = label.trim() && !imageCaptions[found.id] ? { ...imageCaptions, [found.id]: label.trim() } : imageCaptions;
               return <GeneratedImages key={key} images={[found]} allImages={message.generatedImages} captions={mergedCaptions} invoke={invoke} onEdit={editGeneratedImage} onAsk={askGeneratedImage} />;
-            }
-          : undefined;
+            };
         const reactable = !archived && snapshot.backendReady && ['done', 'failed', 'stopped'].includes(message.status ?? 'done');
         const long = message.status !== 'speaking' && isLong(text), folded = long && expanded.has(message.id);
         const canReply = !archived && message.status === 'done';

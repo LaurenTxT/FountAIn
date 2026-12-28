@@ -264,7 +264,12 @@ function resolveDocImageTarget(docPath: string, target: string): string {
 
 const docImageCache = new Map<string, string>();
 
-function DocInlineImage({ projectId, docPath, target, label, invoke }: { projectId: string; docPath: string; target: string; label: string; invoke: Invoke }) {
+export function chatImage(projectId: string | undefined, invoke: Invoke, open: ((path: string) => void) | undefined, target: string, label: string, key: string) {
+  if (!projectId || !open || !/\.(png|jpe?g|gif|webp|bmp)$/i.test(target) || /^(?:[a-z]+:|[\\/])/i.test(target)) return null;
+  return <DocInlineImage key={key + projectId + target} projectId={projectId} docPath="" target={target} label={label} invoke={invoke} open={open} />;
+}
+
+function DocInlineImage({ projectId, docPath, target, label, invoke, open }: { open?: (path: string) => void; projectId: string; docPath: string; target: string; label: string; invoke: Invoke }) {
   const resolved = resolveDocImageTarget(docPath, target);
   const cacheKey = `${projectId}:${resolved}`;
   const invokeRef = useRef(invoke);
@@ -294,6 +299,14 @@ function DocInlineImage({ projectId, docPath, target, label, invoke }: { project
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
   }, [cacheKey, projectId, resolved, target]);
+  if (open) return (
+    <button type="button" className="md-document-link" title={target} onClick={() => open(target)}
+      style={{ display: 'block', maxWidth: '100%', margin: '8px 0', padding: 0 }}>
+      {src && !failed ? <img src={src} alt={label} onError={() => setFailed(true)}
+        style={{ display: 'block', maxWidth: '100%', maxHeight: 480, borderRadius: 8 }} />
+        : failed ? label + ' · 点击查看文件' : label + '…'}
+    </button>
+  );
   if (failed) return <span className="md-image-chip" title={target}>🖼️ {label}</span>;
   if (!src) return <span className="md-image-chip" title={target}>🖼️ {label}…</span>;
   return (

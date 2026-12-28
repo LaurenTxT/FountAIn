@@ -593,15 +593,15 @@ export function HiveBoard({
             </span>
           </div>
           <div style={{ display: 'grid', gap: 7, paddingTop: 6 }}>
-            {orderedMembers.map(member => {
-              const info = memberData.get(member.id);
+            {allCards.map(({ member, data: info }) => {
+              const percent = Math.round(info.progress * 100);
               const accent = member.color || '#6d7cff';
-              const running = info?.state === 'running';
-              const ready = info?.state !== 'offline';
+              const running = info.state === 'active';
+              const ready = info.state !== 'off';
               const fillPct = running
-                ? Math.max(28, info?.progress || 65)
+                ? Math.max(28, percent || 65)
                 : (info?.total ?? 0) > 0
-                  ? Math.max(12, info?.progress ?? 100)
+                  ? Math.max(12, percent)
                   : ready ? 100 : 8;
               return (
                 <div

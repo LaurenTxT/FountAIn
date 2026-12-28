@@ -885,7 +885,7 @@ export function ProjectNotebook({
     }
     if (k === 's') {
       e.preventDefault();
-      void flushSave();
+      void flushSave(latestMarkdownRef.current);
       return;
     }
     if (k === 'z' && !e.shiftKey) {
