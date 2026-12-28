@@ -211,6 +211,7 @@ import { writeBackup } from "./backup-writer";
 import type { BackupReason } from "../shared/backup";
 import { ProjectFlowController } from "./project-flow";
 import { copyMeetingMaterials, copyProjectMaterials, projectMaterialCatalog } from "./project-materials";
+import { projectPdfRules } from "./project-pdf-rules";
 import { workspaceProfileInstructions } from "./workspace-profile";
 import {
   migrateFlowCards,
@@ -8083,7 +8084,7 @@ export class Engine {
       roomProjectDirectory: projectRoomDir,
       boundProjectDirectory: projectRoomDir ?? (project.kind ? undefined : project.directory),
       settings: runSettings,
-      persona: [personaInstructions(member,this.store.profile(),this.store.members()),workspaceProfile].filter(Boolean).join("\n\n"),
+      persona: [personaInstructions(member,this.store.profile(),this.store.members()),workspaceProfile,projectPdfRules(workspaceProjectId)].filter(Boolean).join("\n\n"),
       ...(run.attachments?.length
         ? {
             attachments: run.attachments.map((item) => ({
