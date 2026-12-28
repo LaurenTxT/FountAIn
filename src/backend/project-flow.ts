@@ -4124,6 +4124,7 @@ export class ProjectFlowController {
       supersededOperation: (op) => this.supersededOperation(op),
       failOperation: (op, error) => this.failOperation(op, error),
       adjudicateTask: (task, submission) => this.adjudicateTask(task, submission),
+      pdfDecision: (flow, task, reason) => this.reviewDecision(flow, task, reason),
       skipTaskReview: (task) => this.skipTaskReview(task),
       reviewTask: (task, submission) => this.reviewTask(task, submission),
     }, initial);

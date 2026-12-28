@@ -1,3 +1,4 @@
+import { inspectPdfs } from "./pdf-preflight";
 import type { Session, RoomId } from "../shared/types";
 import {
   FlowError,
@@ -51,6 +52,7 @@ export interface FlowTaskExecutionHost {
   supersededOperation(op: FlowOperation): boolean;
   failOperation(op: FlowOperation, error: unknown): void;
   adjudicateTask(task: Task, submission: Submission): Promise<unknown>;
+  pdfDecision(flow: ProjectFlow, task: Task, reason: string): void;
   skipTaskReview(task: Task): boolean;
   reviewTask(task: Task, submission: Submission): Promise<unknown>;
 }
@@ -212,6 +214,7 @@ export async function executeFlowTask(host: FlowTaskExecutionHost, initial: Task
           },
           {
             task,
+            pdfRepairInstruction: task.pdfRepair && "原提交 PDF 自动检查发现问题，见 task.pdfRepair。只修所列问题，保留文件路径、内容及许可范围，重新导出并核对；若为误报说明原因。仅一次自动修复，仍按原协议提交完整结果。",
             fixes: host.store
               .list<Review>("flow_reviews")
               .filter(
@@ -287,6 +290,12 @@ export async function executeFlowTask(host: FlowTaskExecutionHost, initial: Task
         outOfScopeChanges = changes.filter(
           (c) => !task.allowedPaths.some((s) => pathWithin(c.path, s)),
         );
+      const pdf = await inspectPdfs(snapshot.root, outOfScopeChanges.length ? [] : changes);
+      const pdfFiles = changes.filter(c => c.kind !== "deleted" && /\.pdf$/i.test(c.path)).map(c => c.path);
+      if (!outOfScopeChanges.length && task.pdfRepair) {
+        for (const file of task.pdfRepair.files)
+          if (!pdfFiles.includes(file)) pdf.errors.push(file + " 修复后未见该交付文件");
+      }
       await host.settleSupplements(task.id);
       if (!host.validOperation(op, result.runId)) {
         await host.artifacts.remove(snapshot);
@@ -301,6 +310,22 @@ export async function executeFlowTask(host: FlowTaskExecutionHost, initial: Task
           "REQUIREMENTS_CHANGED",
           "捕获成果时新增了补充，先修正再提交。",
         );
+      }
+      if (pdf.errors.length && !task.pdfRepair) {
+        host.store.transaction(() => {
+          host.update("flow_operations", op, {state:"done", result:{pdfIssues:pdf.errors}});
+          task = host.update("flow_tasks", host.need<Task>("flow_tasks",task.id), {
+            pdfRepair:{issues:pdf.errors,files:pdfFiles}, status:"queued", activeRunId:undefined,
+          });
+        });
+        await host.artifacts.remove(snapshot);
+        continue;
+      }
+      const pdfNotes = [...pdf.errors, ...pdf.notes];
+      if (pdfNotes.length) {
+        const warning = "PDF 待核对：" + pdfNotes.join("；");
+        result.payload.userSummary = [result.payload.userSummary || result.payload.summary,warning].join("\n");
+        result.payload.replyNotes = [...(result.payload.replyNotes ?? []),warning];
       }
       markRoomRead(
         host.store,
@@ -344,7 +369,7 @@ export async function executeFlowTask(host: FlowTaskExecutionHost, initial: Task
             host.update("flow_submissions", old, { status: "superseded" });
         }
         task = host.update("flow_tasks", task, {
-          status: outOfScopeChanges.length ? "blocked" : "awaiting_review",
+          status: outOfScopeChanges.length || pdf.errors.length ? "blocked" : "awaiting_review",
           reviewLevelAtSubmission: host.taskLevel(task),
           latestSubmissionId: submission.id,
           activeRunId: undefined,
@@ -369,6 +394,10 @@ export async function executeFlowTask(host: FlowTaskExecutionHost, initial: Task
           "修改范围需要确认",
           submission.scopeExplanation ?? "提交包含超出许可范围的文件。",
         );
+        return;
+      }
+      if (pdf.errors.length) {
+        host.pdfDecision(flow,task,"PDF 自动修复一次后仍需核对，已停止自动重试："+pdf.errors.join("；"));
         return;
       }
       submitted = submission;
