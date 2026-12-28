@@ -1,4 +1,4 @@
-import { chatPdfSnapshot, inspectChatPdfs } from './chat-pdf-preflight';
+import { chatFileChanges, chatPdfSnapshot, inspectChatPdfs } from './chat-pdf-preflight';
 import { createHash } from 'node:crypto';
 import type {
   Adapter, AdapterContext, Project, ProviderId, Run, Session, Settings, TimelineEvent,
@@ -300,7 +300,8 @@ export async function executeRun(host: RunExecutionHost, active: RunExecutionAct
           active.replyExpired = true;
         },
       );
-    const pdfBefore = ctx.session.writeMode && !ctx.run.flowOperationId && !ctx.run.automatic ? await chatPdfSnapshot(ctx.cwd) : undefined;
+    const fileBefore = ctx.session.writeMode && !ctx.run.automatic ? await chatPdfSnapshot(ctx.cwd,true) : undefined;
+    const pdfBefore = !ctx.run.flowOperationId && fileBefore ? new Map([...fileBefore].filter(([name])=>/\.pdf$/i.test(name))) : undefined;
     let result = await (active.replyWatchdog
       ? active.replyWatchdog.run(start)
       : start());
@@ -319,6 +320,10 @@ export async function executeRun(host: RunExecutionHost, active: RunExecutionAct
       }
       if (check.errors.length || check.notes.length)
         host.emit(ctx, "warning", "PDF 待核对：" + [...check.errors,...check.notes].join("；"), undefined, "derived");
+    }
+    if (fileBefore) {
+      const changes = await chatFileChanges(ctx.cwd,fileBefore);
+      if (changes) host.persistRun(ctx.run,{observedFileChanges:changes.slice(0,500)});
     }
     host.flushRun(ctx.run.id);
     const current = host.require<Run>("runs", ctx.run.id);

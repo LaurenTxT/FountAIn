@@ -1588,7 +1588,12 @@ export function RoomView({ snapshot, invoke: rawInvoke, onOpenSession, onDocumen
             <GeneratedImages images={message.generatedImages?.filter(img => !inlineImageIds.has(img.id))} allImages={message.generatedImages} captions={imageCaptions} invoke={invoke} onEdit={editGeneratedImage} onAsk={askGeneratedImage}/>
             {message.status === 'failed' && message.error && text && <small className="room-error">{message.error}</small>}
             {message.status !== 'speaking' && (() => {
-              const gitFiles = msgGitChanges.get(message.id);
+              const observed = run?.observedFileChanges?.map(change=>({
+                target:change.path.split('/').pop() || change.path, detail:change.path,
+                added:msgGitChanges.get(message.id)?.find(file=>file.detail===change.path)?.added ?? 0,
+                deleted:msgGitChanges.get(message.id)?.find(file=>file.detail===change.path)?.deleted ?? 0, created:change.kind==='added',
+              }));
+              const gitFiles = observed?.length ? observed : msgGitChanges.get(message.id);
               let files: { target: string; detail?: string; added: number; deleted: number; created?: boolean }[] = [];
               if (gitFiles && gitFiles.length > 0) {
                 if (isParallelMember) {

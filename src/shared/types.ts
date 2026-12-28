@@ -155,7 +155,7 @@ export interface Project { /** Independent default-off H3 record export. */ proj
 export interface Project { /** Logical ownership does not change the filesystem directory. */ parentId?:string;order?:number;hierarchyRevision?:number;/** Explicit relative write paths; absent means the entire directory. */ writeScopes?:string[];approvedPaths?:string[] }
 /** Frozen physical boundaries survive pauses and restarts; history without one remains conservative. */
 export interface WriteBoundary {directoryKey:string;writeScopes:string[];scopeKeys:string[]}
-export interface Run {writeBoundary?:WriteBoundary}
+export interface Run {writeBoundary?:WriteBoundary; observedFileChanges?: {path:string;kind:"added"|"modified"|"deleted"}[] }
 /** A file the user attached, copied into FountAIn's data folder as attachments/<id>/<name>; the original is untouched. */
 export interface Attachment { id: string; name: string; kind: 'image' | 'text' | 'file'; mime: string; size: number }
 /** A generated picture stored locally; native payloads and arbitrary paths never enter the snapshot. */
