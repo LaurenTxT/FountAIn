@@ -533,7 +533,7 @@ select option {
 }
 
 .markdown .md-math:not(.md-math-display) {
-  color: color-mix(in srgb, var(--member-accent, #6ea2f8) 42%, #f4f4f5) !important;
+  color: inherit;
   background: transparent !important;
   border: none !important;
   border-radius: 0 !important;
@@ -545,7 +545,7 @@ select option {
 
 .markdown .md-math-display {
   display: block;
-  color: color-mix(in srgb, var(--member-accent, #6ea2f8) 45%, #f4f4f5) !important;
+  color: inherit;
   background: transparent !important;
   border: none !important;
   border-radius: 0 !important;
@@ -560,12 +560,12 @@ select option {
   border-color: color-mix(in srgb, var(--member-accent, #2563eb) 12%, transparent) !important;
 }
 :root[data-theme="light"] .markdown .md-math:not(.md-math-display) {
-  color: color-mix(in srgb, var(--member-accent, #1d4ed8) 55%, #0f172a) !important;
+  color: inherit;
   background: transparent !important;
   border: none !important;
 }
 :root[data-theme="light"] .markdown .md-math-display {
-  color: color-mix(in srgb, var(--member-accent, #1d4ed8) 60%, #0f172a) !important;
+  color: inherit;
   background: transparent !important;
   border: none !important;
 }

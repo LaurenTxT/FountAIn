@@ -1345,7 +1345,7 @@
   font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, serif;
   font-size: 1.03em;
   padding: 0 2px;
-  color: var(--ink);
+  color: inherit;
 }
 .md-math sub,
 .md-math sup {
