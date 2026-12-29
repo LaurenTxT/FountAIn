@@ -778,7 +778,7 @@ export function plainText(text: string) {
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\\(?:d|t)?frac\{([^{}]+)\}\{([^{}]+)\}/g, (_, a: string, b: string) => `${/[+\-]/.test(a) ? `(${a})` : a}/${/[+\-]/.test(b) ? `(${b})` : b}`)
-    .replace(/\\(?:text|mathrm|mathbf|textbf|textit|emph|operatorname|boxed|fbox)\{([^{}]+)\}/g, '$1')
+    .replace(/\\(?:text|mathrm|mathbf|textbf|textit|emph|operatorname|boxed|fbox|overline|bar|hat|tilde|vec|dot|ddot|mathbb|mathcal|mathsf|mathtt|underline)\{([^{}]+)\}/g, '$1')
     .replace(/\\xrightarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '—$1→')
     .replace(/\\xleftarrow\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, '←$1—')
     .replace(/\\\[|\\\]|\\\(|\\\)/g, '')
