@@ -19,6 +19,8 @@
     "package:green": "node scripts/build.mjs && electron-builder --win --dir --config electron-builder.json && node scripts/package-green.mjs",
     "package:linux": "node scripts/build.mjs && electron-builder --linux AppImage deb --config electron-builder.json",
     "package:linux:dir": "node scripts/build.mjs && electron-builder --linux --dir --config electron-builder.json",
+    "package:mac": "node scripts/build.mjs && electron-builder --mac dmg zip --config electron-builder.json",
+    "package:mac:dir": "node scripts/build.mjs && electron-builder --mac --dir --config electron-builder.json",
     "package:signed": "node scripts/package-signed.mjs",
     "package:green:signed": "node scripts/package-signed.mjs --green",
     "postpackage": "node scripts/package-handoff.mjs",
