@@ -784,7 +784,7 @@ export function plainText(text: string) {
     .replace(/\\\[|\\\]|\\\(|\\\)/g, '')
     .replace(/\\[,;:! ]/g, ' ')
     .replace(/\\([{}])/g, '$1')
-    .replace(/(?<![\w:\\/])\\([A-Za-z]+)\b/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
+    .replace(/(?<![:\\/])\\([A-Za-z]+)/g, (full, cmd: string) => (cmd in LATEX_SYMBOLS ? LATEX_SYMBOLS[cmd] : full))
     .replace(/\^\{([^{}]+)\}/g, (_, s: string) => toPlainScript(s, PLAIN_SUP, '^'))
     .replace(/_\{([^{}]+)\}/g, (_, s: string) => toPlainScript(s, PLAIN_SUB, '_'))
     .replace(/\^([0-9ni+-])/g, (_, s: string) => PLAIN_SUP[s] ?? `^${s}`)
