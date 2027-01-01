@@ -114,7 +114,10 @@ export function MessageScrollRail({
     if (!item || !container) return;
     const el = container.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(item.id)}"]`);
     if (!el) return;
-    el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+    const cRect = container.getBoundingClientRect();
+    const eRect = el.getBoundingClientRect();
+    const targetTop = container.scrollTop + (eRect.top - cRect.top) - Math.max(24, (cRect.height - Math.min(eRect.height, cRect.height * 0.6)) * 0.3);
+    container.scrollTo({ top: Math.max(0, targetTop), behavior: smooth ? 'smooth' : 'auto' });
     setActiveIdx(idx);
   };
 
@@ -226,6 +229,12 @@ export function MessageScrollRail({
                 } as CSSProperties}
                 aria-label={`跳转到 ${item.authorLabel}：${item.preview}`}
                 onMouseEnter={() => setHoveredIdx(idx)}
+                onPointerDown={e => {
+                  if (e.button !== 0) return;
+                  e.stopPropagation();
+                  setHoveredIdx(idx);
+                  jumpToIndex(idx, true);
+                }}
                 onClick={e => {
                   e.stopPropagation();
                   jumpToIndex(idx, true);
